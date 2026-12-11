@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarnWay | Member experience</title>
+<link rel="icon" href="assets/logo-e.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#14110f;--paper:#f5efe6;--mute:#c4b5a8;--orange:#ff8351;--line:#504037;--serif:Fraunces,Georgia,serif;--mono:"JetBrains Mono",monospace}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.55 "Space Grotesk",system-ui,sans-serif}
+a{color:inherit;text-underline-offset:.25em} button,input,select{font:inherit;color:inherit} button{cursor:pointer}
+:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
+[hidden]{display:none!important}
+.wrap{width:min(1280px,calc(100% - 2 * clamp(16px,5vw,72px)));margin-inline:auto}
+header{border-bottom:1px solid var(--line)}
+nav,.foot{display:flex;align-items:center;justify-content:space-between;gap:8px 20px;flex-wrap:wrap;padding-block:12px}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font:700 25px var(--serif);min-height:44px}
+.brand img{width:34px;height:auto}.navlinks,.actions{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap}
+.navlinks a,.textlink{display:inline-flex;align-items:center;min-height:44px}
+h1,h2,h3,p{margin:0} h1,h2,h3{font-family:var(--serif);line-height:1.06}
+h1{font-size:clamp(64px,5.6vw,88px);letter-spacing:-.053em;text-wrap:balance}
+h2{font-size:clamp(38px,4vw,52px);letter-spacing:-.04em;text-wrap:balance}
+h3{font-size:clamp(22px,2.5vw,31px);letter-spacing:-.025em}
+p{max-width:63ch} p+p{margin-top:.6em}
+.mono,code,.price,.money{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{color:var(--accent,var(--orange));overflow-wrap:anywhere;font-size:.9rem}
+.cta{display:inline-flex;text-decoration:none;border:0;background:none;padding:0;text-align:center;max-width:100%}
+.cta>span,.control{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 17px;border-radius:4px}
+.cta>span{position:relative;overflow:hidden;background:#ff8654;color:#18110d;font-weight:700;transform:translate(var(--mx,0px),var(--my,0px));transition:transform .16s,background .16s}
+.cta>span::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 37%,#fff8 49%,transparent 61%);transform:translateX(-110%);pointer-events:none}
+.cta:is(:hover,:focus-visible)>span::after{animation:shine .32s ease-out}@keyframes shine{to{transform:translateX(110%)}}
+.cta:active>span{background:#ffad89}
+.control{background:transparent;border:1px solid var(--line)} .control[aria-pressed=true]{border-color:var(--orange);background:#382017}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;gap:clamp(24px,4vw,65px);padding-block:clamp(30px,6vw,80px)}
+.signature{display:flex;align-items:center;gap:10px;color:var(--orange);margin-bottom:14px}.signature::before{content:"";width:28px;height:9px;border:solid currentColor;border-width:1px 0 0 1px;transform:skewX(-40deg)}
+.hero p:not(.signature){margin-block:18px;color:var(--mute);font-size:18px}
+.counter{display:inline-block;text-align:right;min-width:2ch;font-variant-numeric:tabular-nums}
+.stage{margin:0;min-width:0}.scene{position:relative;height:clamp(380px,38vw,560px);isolation:isolate;touch-action:pan-y;cursor:grab;outline-offset:3px}
+.scene:active{cursor:grabbing}
+.scene::before{content:"";position:absolute;inset:10% 4%;background:repeating-linear-gradient(0deg,transparent 0 35px,#c38d6125 35px 36px),repeating-linear-gradient(90deg,transparent 0 35px,#c38d6125 35px 36px);mask-image:radial-gradient(ellipse,#000,transparent 73%);pointer-events:none}
+.scene::after{content:"";position:absolute;z-index:-1;inset:72% 12% 7%;background:radial-gradient(ellipse,#080503 3%,transparent 69%);pointer-events:none}
+.scene canvas,.fallback{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.fallback{object-fit:contain;top:13%;height:74%;padding-inline:10%;filter:drop-shadow(0 20px 20px #0008)}
+.scene[data-live=true] .fallback{visibility:hidden}
+.stage figcaption{min-height:53px;border-top:1px solid var(--line);padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
+.stage-tools{display:flex;flex-wrap:wrap;gap:6px}
+.stage-tools button{padding-inline:10px}
+.band{padding-block:clamp(46px,7vw,100px)}
+.paper{color-scheme:light;background:var(--paper);color:var(--ink);--accent:#a93312;--line:#c9b6a6}
+.intro{margin-bottom:28px}.intro p{margin-top:12px}
+.route{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;list-style:none;margin:0;padding:85px 0 0}
+.route-trace{position:absolute;left:0;top:0;width:100%;height:83px;overflow:visible;color:#a93312}
+.route-trace path{stroke-dasharray:1;stroke-dashoffset:0}.route-trace circle{fill:#e35b28}
+.route li{border-top:1px solid var(--line);padding-top:12px;min-width:0}.route li:nth-child(2n){margin-top:25px}
+.route h3{margin-block:6px 9px}.route p{margin-bottom:10px}.route .step{font:13px var(--mono);color:var(--accent)}
+.spur{display:block;margin-top:14px;padding:10px 0 10px 12px;border-left:2px dashed #a93312}
+@media(prefers-reduced-motion:no-preference){
+.route.run .route-trace path{animation:trace .42s ease-out both;animation-delay:var(--delay,0ms)}
+.route.run li{animation:rise .28s ease-out both;animation-delay:var(--delay,0ms)}
+}
+@keyframes trace{from{stroke-dashoffset:1}}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(22px,5vw,72px);align-items:start}
+.console{border:1px solid var(--line);background:#1f1915;border-radius:8px;padding:clamp(14px,3vw,32px)}
+.console-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.console-head strong{display:flex;align-items:center;gap:9px}.console-head img{width:25px}
+.muted,.console small{color:var(--mute)}
+.fields{display:grid;gap:9px;margin:0 0 16px}.fields div{display:grid;grid-template-columns:minmax(86px,1fr) minmax(0,2fr);gap:10px;padding-bottom:7px;border-bottom:1px solid var(--line)}.fields dd{margin:0;overflow-wrap:anywhere}
+.result{margin-top:14px;border-left:2px solid var(--orange);padding:10px 12px;background:#30221a}
+.plan-list{display:grid;gap:0;border-top:1px solid var(--line)}
+.plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) auto;align-items:start;gap:10px 24px;padding:19px 10px;border-bottom:1px solid var(--line);position:relative}
+.plan p,.plan ul{margin:0}.plan ul{padding-left:1.15em}
+.price{font-weight:700;font-size:clamp(19px,2.8vw,32px);white-space:nowrap;text-align:right}.price small{font-weight:400;font-size:13px}
+.glint::after{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,transparent,#f27543,transparent);opacity:0;transition:opacity .16s;pointer-events:none}
+@media(hover:hover) and (pointer:fine){.glint:hover::after{opacity:1}}
+.glint:focus-within::after{opacity:1;background:var(--accent,var(--orange))}
+.fork{margin-top:24px}.fork>h3{font:600 18px var(--mono)}
+.branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;gap:12px}
+.branches .plan{padding:16px;border:1px solid var(--line);border-top:3px solid #a93312;background:#fbf6ee;grid-template-columns:minmax(0,1fr) auto;align-content:start}
+.branches .plan ul{grid-column:1/-1}.plan-use{display:block;margin-top:5px;color:#8a2d13;font-weight:700}
+.summit{border-top:1px solid var(--line)}.summit h2{margin:10px 0 20px}.foot{border-top:1px solid var(--line);color:var(--mute)}
+.compare-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.compare-tools .control[aria-pressed=true]{color:var(--paper);border-color:#a93312}
+.compare{position:relative;display:grid;--wipe:0%}
+.compare-pane{grid-area:1/1;min-width:0;align-self:stretch;background:var(--paper)}
+.compare-pane>p{margin-bottom:12px}
+.before{z-index:1;clip-path:inset(0 calc(100% - var(--wipe)) 0 0)}
+.legacy-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.legacy-grid .plan{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:8px;padding:12px;background:#fff}
+.legacy-grid .plan h3{font:700 17px/1.25 "Space Grotesk",sans-serif}.legacy-grid .price{font-size:21px}.legacy-grid ul{font-size:14px}
+.wipe-control{position:absolute;z-index:2;left:clamp(22px,var(--wipe),calc(100% - 22px));top:0;bottom:0;width:44px;transform:translateX(-50%);touch-action:none;cursor:ew-resize;display:grid;place-items:center}
+.wipe-control::before{content:"";position:absolute;top:0;bottom:0;width:1px;background:#ab3817}
+.wipe-control span{z-index:1;background:#a93312;color:#fff;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;font-size:21px}
+.dashboard{border:1px solid var(--line);border-radius:10px;background:#1d1713;padding:clamp(14px,3vw,36px)}
+.income{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding-bottom:22px;margin-bottom:24px;border-bottom:1px solid var(--line);align-items:end}
+.income dl{display:flex;flex-wrap:wrap;gap:10px 22px;margin:0}.income dt,.income p{color:var(--mute)}.income dd{margin:0;font-family:var(--mono)}
+.money{font-size:clamp(42px,6vw,76px);line-height:1.12;color:var(--orange)}
+.create{margin-bottom:24px}.create .form-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,210px) auto;gap:8px;align-items:end;margin-top:10px}
+.create label{display:grid;gap:4px;min-width:0}
+input,select{width:100%;min-width:0;min-height:44px;padding:6px 9px;border:1px solid var(--line);border-radius:4px;background:var(--ink)}
+.links{display:grid;margin-top:12px}.lr{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:8px;padding:12px 8px;border-top:1px solid var(--line);position:relative;align-items:center}
+.lr>span{min-width:0;overflow-wrap:anywhere}.lr .unit{display:none}.lr.featured{background:#352117}.lr:target{outline:2px solid var(--orange);scroll-margin:16px}
+@media(max-width:900px){
+.hero,.split{grid-template-columns:minmax(0,1fr)} h1{font-size:clamp(40px,6.5vw,64px);max-width:17ch}
+.scene{height:clamp(220px,36svh,320px)}.wipe-control{display:none}
+.compare{grid-template-columns:minmax(0,1fr)}.compare-pane{grid-area:auto}.compare-pane[aria-hidden=true]{display:none}.before{clip-path:none}
+.legacy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+.navlinks{gap:6px 12px}.navlinks .cta>span{padding-inline:10px}
+.route{display:grid;grid-template-columns:minmax(0,1fr);padding:0 0 0 22px;gap:17px;border-left:1px solid #a93312;margin-left:5px}
+.route-trace{display:none}.route li:nth-child(n){margin-top:0;position:relative}.route li::before{content:"";position:absolute;left:-28px;top:-1px;width:10px;height:10px;border-radius:50%;background:#c64218}
+.plan{grid-template-columns:minmax(0,1fr) auto}.plan>ul{grid-column:1/-1;grid-row:2}
+.branches,.create .form-row,.income{grid-template-columns:minmax(0,1fr)}
+.lr{grid-template-columns:repeat(3,minmax(0,1fr))}.lr code{grid-column:1/-1}.lr.hd{display:none}.lr .unit{display:block;color:var(--mute);font-size:.74rem}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.cta>span{transform:none}}
+.income .money{color:var(--orange);font-variant-numeric:tabular-nums}
+.fork>h3{display:flex;align-items:center;gap:10px}
+.fork>h3::before{content:"";width:32px;height:18px;flex:none;background:linear-gradient(#a93312,#a93312) left center/50% 1px no-repeat,linear-gradient(32deg,transparent 44%,#a93312 45% 53%,transparent 54%) right top/50% 50% no-repeat,linear-gradient(-32deg,transparent 44%,#a93312 45% 53%,transparent 54%) right bottom/50% 50% no-repeat}
+@media(max-width:620px){
+  .stage figcaption{min-height:100px;align-content:start}
+  nav.wrap{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;column-gap:8px}
+  nav .brand{grid-area:1/1/2/3}
+  nav .navlinks{display:contents}
+  nav .navlinks>a:not(.cta){grid-row:2;font-size:clamp(13px,3.7vw,16px)}
+  nav .navlinks .cta{grid-area:1/3;justify-self:end}
+}
+@media(prefers-reduced-motion:no-preference){.route.run circle{animation:rise .28s ease-out both;animation-delay:var(--delay,0ms)}}
+.money .counter{min-width:3ch}
+
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.route ol{display:contents;list-style:none}
+.route li:nth-child(2n){margin-top:25px}
+.scene:not([data-live=true]) canvas{visibility:hidden}
+.scene:not([data-live=true]){cursor:default}
+#open-trend{margin-top:10px}
+.compare-pane[aria-hidden=true]{pointer-events:none}
+.member-hero .scene{height:clamp(360px,32vw,480px)}
+@media(max-width:900px){.member-hero .scene{height:clamp(220px,36svh,320px)}}
+@media(max-width:620px){.route li:nth-child(n){margin-top:0}}
+</style>
+</head>
+<body>
+<header>
+  <nav class="wrap" aria-label="Main navigation">
+    <a class="brand" href="index.html"><img src="assets/logo-e.png" alt="">EarnWay</a>
+    <div class="navlinks"><a href="#dashboard">Dashboard</a><a href="#compare">Compare plans</a><a href="index.html">Landing page</a><a class="cta" href="https://earnway.art/register"><span>Register</span></a></div>
+  </nav>
+</header>
+<main>
+<section class="wrap hero member-hero" aria-labelledby="hero-title">
+  <div>
+    <p class="signature">Peak of life</p>
+    <h1 id="hero-title">From short link to earnings.</h1>
+    <p>Follow the same link into the member dashboard to see which clicks earned revenue.</p>
+    <div class="actions"><a class="cta" href="#earbuds26"><span>See the link’s earnings</span></a><a class="textlink" href="#compare">Compare plan layouts</a></div>
+  </div>
+  <figure class="stage">
+    <div class="scene" role="group" aria-label="EarnWay mark" aria-describedby="stage-link">
+      <img class="fallback" src="data:image/webp;base64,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" alt="EarnWay gradient E">
+    </div>
+    <figcaption>
+      <a class="textlink" id="stage-link" href="#earbuds26"><code>earnway.art/earbuds26</code></a>
+      <div class="stage-tools" hidden>
+        <span class="muted" style="align-self:center">Drag to rotate</span>
+        <button type="button" class="control" id="reset-mark">Reset</button>
+        <button type="button" class="control" id="turntable">Pause</button>
+      </div>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="band paper" id="compare">
+  <div class="wrap">
+    <div class="intro"><h2>Compare the plan layouts.</h2><p>Both layouts show the same plans. In the new layout, the $200 choices sit side by side.</p></div>
+    <div class="compare-tools">
+      <button type="button" class="control" data-wipe="0" aria-pressed="true" aria-controls="new-plans">New layout</button>
+      <button type="button" class="control" data-wipe="100" aria-pressed="false" aria-controls="old-plans">Old layout</button>
+    </div>
+    <div class="compare">
+      <div class="compare-pane" id="new-plans">
+        <p>New layout</p>
+        <div class="plan-list"><article class="plan glint" tabindex="0"><div><h3>Free</h3></div><ul><li>Daily-task links</li><li>Member dashboard and EW rewards</li></ul><p class="price">$0<small>/mo</small></p></article>
+      <article class="plan glint" tabindex="0"><div><h3>Starter</h3></div><ul><li>Normal links with custom aliases</li><li>90-day retention</li></ul><p class="price">$5<small>/mo</small></p></article>
+      <article class="plan glint" tabindex="0"><div><h3>Standard</h3></div><ul><li>Larger daily quota</li><li>365-day retention and priority support</li></ul><p class="price">$100<small>/mo</small></p></article></div>
+    <div class="fork"><h3>Two ways to work at $200/mo</h3><div class="branches"><article class="plan glint" tabindex="0"><div><h3>Professional</h3><span class="plan-use">High-volume manual sharing</span></div><ul><li>High-volume link quota</li><li>365-day retention and priority support</li></ul><p class="price">$200<small>/mo</small></p></article>
+      <article class="plan glint" tabindex="0"><div><h3>API Integration</h3><span class="plan-use">Programmatic link creation</span></div><ul><li>3,600 Normal links per month via API</li><li>API documentation and 40% revenue share</li></ul><p class="price">$200<small>/mo</small></p></article></div></div>
+      </div>
+      <div class="compare-pane before" id="old-plans" aria-hidden="true">
+        <p>Old layout reconstruction</p>
+        <div class="legacy-grid"><article class="plan glint" tabindex="0"><div><h3>Free</h3></div><ul><li>Daily-task links</li><li>Member dashboard and EW rewards</li></ul><p class="price">$0<small>/mo</small></p></article>
+          <article class="plan glint" tabindex="0"><div><h3>Starter</h3></div><ul><li>Normal links with custom aliases</li><li>90-day retention</li></ul><p class="price">$5<small>/mo</small></p></article>
+          <article class="plan glint" tabindex="0"><div><h3>Standard</h3></div><ul><li>Larger daily quota</li><li>365-day retention and priority support</li></ul><p class="price">$100<small>/mo</small></p></article>
+          <article class="plan glint" tabindex="0"><div><h3>Professional</h3><span class="plan-use">High-volume manual sharing</span></div><ul><li>High-volume link quota</li><li>365-day retention and priority support</li></ul><p class="price">$200<small>/mo</small></p></article>
+          <article class="plan glint" tabindex="0"><div><h3>API Integration</h3><span class="plan-use">Programmatic link creation</span></div><ul><li>3,600 Normal links per month via API</li><li>API documentation and 40% revenue share</li></ul><p class="price">$200<small>/mo</small></p></article></div>
+      </div>
+      <div class="wipe-control" role="slider" tabindex="0" aria-label="Amount of old layout shown"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="New layout only">
+        <span aria-hidden="true">↔</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="dashboard">
+  <div class="wrap">
+    <div class="intro"><h2>Member dashboard</h2><p>Demo data</p></div>
+    <div class="dashboard">
+      <div class="console-head"><strong><img src="assets/logo-e.png" alt="">EarnWay earnings</strong><span>API Integration · 40% revenue share</span></div>
+      <div class="income">
+        <div>
+          <h3>Earned this month</h3>
+          <p class="money"><span aria-hidden="true">$<span class="counter" data-count="312">312</span></span><span class="sr">$312</span></p>
+        </div>
+        <dl>
+          <div><dt>Wallet balance</dt><dd>12,480 EW</dd></div>
+          <div><dt>Total short links</dt><dd>1,284</dd></div>
+          <div><dt>Total clicks</dt><dd>96,420</dd></div>
+        </dl>
+      </div>
+      <form class="create" id="create-link">
+        <h3>Create a short link</h3>
+        <div class="form-row">
+          <label>Destination URL<input name="destination" type="url" value="https://example.com/your-long-article-url" required></label>
+          <label>Link type<select name="kind"><option>Normal</option><option>Daily task</option></select></label>
+          <button class="cta" type="submit"><span>Shorten</span></button>
+        </div>
+        <p role="status" class="result" id="create-status" hidden></p>
+      </form>
+      <h3 id="recent-links">Recent links</h3>
+      <div class="links" role="table" aria-labelledby="recent-links">
+        <div class="lr hd" role="row"><span role="columnheader">Short link</span><span role="columnheader">Type</span><span role="columnheader">Clicks</span><span role="columnheader">Revenue</span></div>
+        <div id="earbuds26" class="lr glint featured" role="row" tabindex="0"><code role="cell">earnway.art/earbuds26</code><span role="cell"><small class="unit" aria-hidden="true">Type</small><span class="kind">Normal</span></span><span role="cell"><small class="unit" aria-hidden="true">Clicks</small><span class="clicks">11,860</span></span><span role="cell"><small class="unit" aria-hidden="true">Revenue</small><span class="revenue mono">$64.25</span></span></div>
+        <div class="lr glint" role="row" tabindex="0"><code role="cell">earnway.art/kVu</code><span role="cell"><small class="unit" aria-hidden="true">Type</small><span class="kind">Daily task</span></span><span role="cell"><small class="unit" aria-hidden="true">Clicks</small><span class="clicks">4,102</span></span><span role="cell"><small class="unit" aria-hidden="true">Revenue</small><span class="revenue mono">$18.40</span></span></div>
+        <div class="lr glint" role="row" tabindex="0"><code role="cell">earnway.art/gta6-news</code><span role="cell"><small class="unit" aria-hidden="true">Type</small><span class="kind">Normal</span></span><span role="cell"><small class="unit" aria-hidden="true">Clicks</small><span class="clicks">23,540</span></span><span role="cell"><small class="unit" aria-hidden="true">Revenue</small><span class="revenue mono">$121.90</span></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band summit">
+  <div class="wrap">
+    <code>earnway.art/earbuds26</code>
+    <h2>One link. $64.25 in demo revenue.</h2>
+    <div class="actions">
+      <a class="cta" href="https://earnway.art/register"><span>Create your first link</span></a>
+      <a class="textlink" href="#compare">Compare the two $200 plans</a>
+      <a class="textlink" href="index.html#route">Back to the link route</a>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="wrap foot"><span>EarnWay · Peak of life</span><a class="textlink" href="index.html">Landing page</a></footer>
+<script type="module">
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+
+document.querySelectorAll('.cta').forEach(button => {
+  const face = button.firstElementChild;
+  button.addEventListener('pointermove', event => {
+    if (motion.matches || !finePointer.matches || event.pointerType !== 'mouse') return;
+    const rect = button.getBoundingClientRect();
+    face.style.setProperty('--mx', (6 * ((event.clientX - rect.left) / rect.width - .5)) + 'px');
+    face.style.setProperty('--my', (6 * ((event.clientY - rect.top) / rect.height - .5)) + 'px');
+  });
+  button.addEventListener('pointerleave', () => {
+    face.style.removeProperty('--mx');
+    face.style.removeProperty('--my');
+  });
+});
+
+const entrance = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    entrance.unobserve(target);
+    if (motion.matches) continue;
+    if (target.classList.contains('route')) {
+      target.classList.add('run');
+      continue;
+    }
+    const finalValue = Number(target.dataset.count);
+    const start = performance.now();
+    function count(now) {
+      const progress = document.hidden || motion.matches ? 1 : Math.min(1, (now - start) / 650);
+      target.textContent = Math.round(finalValue * (1 - (1 - progress) ** 3)).toLocaleString('en-US');
+      if (progress < 1) requestAnimationFrame(count);
+    }
+    requestAnimationFrame(count);
+  }
+}, {threshold: .12});
+document.querySelectorAll('.route,[data-count]').forEach(target => entrance.observe(target));
+
+const compare = document.querySelector('.compare');
+const handle = document.querySelector('.wipe-control');
+const oldPlans = document.querySelector('#old-plans');
+const newPlans = document.querySelector('#new-plans');
+const layoutButtons = document.querySelectorAll('[data-wipe]');
+const compact = matchMedia('(max-width: 900px)');
+let wipe = 0;
+let dragging = null;
+
+function setWipe(value) {
+  wipe = Math.max(0, Math.min(100, Math.round(value)));
+  compare.style.setProperty('--wipe', wipe + '%');
+  handle.setAttribute('aria-valuenow', String(wipe));
+  handle.setAttribute('aria-valuetext', wipe === 0 ? 'New layout only' :
+    wipe === 100 ? 'Old layout only' : wipe + '% old layout');
+  oldPlans.inert = wipe !== 100;
+  newPlans.inert = wipe !== 0;
+  oldPlans.setAttribute('aria-hidden', String(oldPlans.inert));
+  newPlans.setAttribute('aria-hidden', String(newPlans.inert));
+  layoutButtons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.wipe) === wipe)));
+}
+
+layoutButtons.forEach(button => button.addEventListener('click', () => setWipe(Number(button.dataset.wipe))));
+function updateFromPointer(event) {
+  const rect = compare.getBoundingClientRect();
+  setWipe((event.clientX - rect.left) / rect.width * 100);
+}
+handle.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  dragging = event.pointerId;
+  handle.setPointerCapture(dragging);
+});
+handle.addEventListener('pointermove', event => {
+  if (event.pointerId === dragging) updateFromPointer(event);
+});
+handle.addEventListener('lostpointercapture', () => { dragging = null; });
+handle.addEventListener('keydown', event => {
+  const values = {ArrowLeft: wipe - 5, ArrowDown: wipe - 5, ArrowRight: wipe + 5,
+    ArrowUp: wipe + 5, Home: 0, End: 100};
+  if (!Object.hasOwn(values, event.key)) return;
+  event.preventDefault();
+  setWipe(values[event.key]);
+});
+compact.addEventListener('change', () => {
+  if (compact.matches) setWipe(wipe < 50 ? 0 : 100);
+});
+setWipe(0);
+
+const create = document.querySelector('#create-link');
+const createStatus = document.querySelector('#create-status');
+const recent = document.querySelector('.links');
+let nextDemo = 1;
+create.addEventListener('submit', event => {
+  event.preventDefault();
+  const values = new FormData(create);
+  const url = new URL(values.get('destination'));
+  const input = create.elements.destination;
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    input.setCustomValidity('Enter an HTTP or HTTPS destination URL.');
+    input.reportValidity();
+    return;
+  }
+  const shortCode = 'earnway.art/demo-' + String(nextDemo++).padStart(2, '0');
+  const row = document.querySelector('#earbuds26').cloneNode(true);
+  row.removeAttribute('id');
+  row.classList.remove('featured');
+  row.querySelector('code').textContent = shortCode;
+  row.querySelector('.kind').textContent = values.get('kind');
+  row.querySelector('.clicks').textContent = '0';
+  row.querySelector('.revenue').textContent = '$0.00';
+  recent.firstElementChild.after(row);
+  createStatus.hidden = false;
+  createStatus.textContent = 'Demo link created: ' + shortCode;
+});
+create.elements.destination.addEventListener('input', event => event.target.setCustomValidity(''));
+
+const stage = document.querySelector('.scene');
+const sceneControls = document.querySelector('.stage-tools');
+const rotateButton = document.querySelector('#turntable');
+const mobile = matchMedia('(max-width: 900px), (pointer: coarse)');
+const radians = degrees => degrees * Math.PI / 180;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+async function mountMark() {
+  const T = await import('./assets/three.module.js');
+  const renderer = new T.WebGLRenderer({alpha: true, antialias: !mobile.matches, powerPreference: 'low-power'});
+  renderer.setClearColor(0x000000, 0);
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(34, 1, .1, 20);
+  const mark = new T.Group();
+  mark.rotation.order = 'YXZ';
+  scene.add(mark, new T.HemisphereLight(0xffebdb, 0x59404f, 2.15));
+  const key = new T.DirectionalLight(0xffede0, 2.1);
+  key.position.set(-3, 5, 5);
+  const rim = new T.DirectionalLight(0x8e98ff, .7);
+  rim.position.set(4, 1, -3);
+  scene.add(key, rim);
+
+  // Trace the opaque contour of logo-e.png in its source pixel coordinates.
+  const profile = new T.Shape();
+  const start = (x, y) => profile.moveTo((x - 102) / 160, (80 - y) / 160);
+  const line = (x, y) => profile.lineTo((x - 102) / 160, (80 - y) / 160);
+  const curve = (a, b, c, d, x, y) =>
+    profile.bezierCurveTo((a - 102) / 160, (80 - b) / 160, (c - 102) / 160, (80 - d) / 160, (x - 102) / 160, (80 - y) / 160);
+  start(22, 42);
+  curve(39, 5, 54, -6, 94, 2);
+  curve(132, 10, 159, 15, 181, 4);
+  curve(166, 47, 127, 49, 76, 50);
+  curve(69, 50, 68, 52, 68, 59);
+  line(68, 87);
+  curve(87, 85, 106, 87, 113, 93);
+  curve(107, 100, 85, 101, 68, 99);
+  line(68, 122);
+  curve(68, 131, 70, 135, 84, 136);
+  curve(125, 135, 157, 137, 178, 160);
+  line(109, 159);
+  curve(91, 143, 37, 160, 36, 128);
+  line(36, 55);
+  curve(36, 24, 92, 39, 105, 19);
+  curve(78, 32, 44, 25, 22, 42);
+  profile.closePath();
+
+  const body = new T.ExtrudeGeometry(profile, {
+    depth: .136, bevelEnabled: true, bevelSegments: 2, bevelSize: .012,
+    bevelThickness: .012, curveSegments: 9
+  });
+  body.translate(0, 0, -.068);
+  const positions = body.getAttribute('position');
+  const rgb = new Float32Array(positions.count * 3);
+  const red = new T.Color('#e80442');
+  const orange = new T.Color('#ff501c');
+  const indigo = new T.Color('#2e43a7');
+  const color = new T.Color();
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const z = positions.getZ(i);
+    color.copy(red).lerp(orange, clamp(.39 + .62 * x + .32 * y, 0, 1));
+    const lowerEdge = clamp((-y - .31) * 5 + x * 1.5, 0, 1);
+    const depth = clamp((.05 - z) / .14, 0, 1);
+    color.lerp(indigo, Math.max(lowerEdge * .92, depth * .75));
+    color.toArray(rgb, i * 3);
+  }
+  body.setAttribute('color', new T.BufferAttribute(rgb, 3));
+  const face = new T.MeshStandardMaterial({vertexColors: true, roughness: .52, metalness: .22});
+  const edge = new T.MeshStandardMaterial({vertexColors: true, roughness: .30, metalness: .22});
+  const flowTime = {value: 0};
+  edge.onBeforeCompile = shader => {
+    shader.uniforms.flowTime = flowTime;
+    shader.vertexShader = 'varying vec3 markPosition;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nmarkPosition = position;');
+    shader.fragmentShader = 'uniform float flowTime;\nvarying vec3 markPosition;\n' + shader.fragmentShader
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float phase = mod(flowTime, 6.0);
+        float positionOnEdge = (markPosition.y + 0.5) + markPosition.x * 0.3;
+        float sweep = 1.0 - smoothstep(0.02, 0.14, abs(positionOnEdge - (phase * 0.85 - 0.2)));
+        totalEmissiveRadiance += vec3(0.26, 0.035, 0.007) * sweep * step(0.001, flowTime);
+      `);
+  };
+  mark.add(new T.Mesh(body, [face, edge]));
+
+  // The route crosses the lower stroke, turns up the stem, and exits over the shoulder.
+  const routePoints = [[151,151,.070],[114,145,.071],[64,144,.072],[47,131,.075],
+    [47,104,.075],[47,55,.075],[54,45,.075],[94,41,.075],[136,32,.073],[174,12,.061]]
+    .map(([x,y,z]) => new T.Vector3((x - 102) / 160, (80 - y) / 160, z + .012));
+  const route = new T.CatmullRomCurve3(routePoints, false, 'centripetal');
+  const groove = new T.TubeGeometry(route, 72, .008, 6, false);
+  mark.add(new T.Mesh(groove, new T.MeshBasicMaterial({color: 0x621a1b})));
+  const filament = new T.TubeGeometry(route, 72, .0022, 5, false);
+  filament.translate(0, 0, .0075);
+  mark.add(new T.Mesh(filament, new T.MeshBasicMaterial({color: 0xff9856})));
+  const halo = new T.Mesh(new T.SphereGeometry(.018, 12, 8),
+    new T.MeshBasicMaterial({color: 0xff6330, transparent: true, opacity: .23, depthWrite: false}));
+  const beacon = new T.Mesh(new T.SphereGeometry(.009, 12, 8),
+    new T.MeshBasicMaterial({color: 0xffd19c}));
+  mark.add(halo, beacon);
+
+  const dustPositions = new Float32Array(48 * 3);
+  for (let i = 0; i < 48; i++) {
+    const point = route.getPoint((i + .5) / 48);
+    point.x += Math.sin(i * 15.77) * .10;
+    point.y += Math.cos(i * 21.31) * .10;
+    point.z += .045 + Math.sin(i * 3.1) * .035;
+    point.toArray(dustPositions, i * 3);
+  }
+  const dustGeometry = new T.BufferGeometry();
+  dustGeometry.setAttribute('position', new T.BufferAttribute(dustPositions, 3));
+  const dustMaterial = new T.PointsMaterial({color: 0xffa16d, size: .006, transparent: true, opacity: .45, depthWrite: false});
+  mark.add(new T.Points(dustGeometry, dustMaterial));
+
+  const restYaw = radians(18);
+  const restPitch = radians(8);
+  let yaw = restYaw, pitch = restPitch, velocity = 0, spinTime = 0;
+  let pointer = null, idleAt = -Infinity, frame = 0, lastTime = 0;
+  let visible = false, lost = false, paused = false, dirty = true;
+  let aimX = 0, aimY = 0, offsetX = 0, offsetY = 0;
+  const samples = Array.from({length: 121}, (_, i) => route.getPoint(i / 120));
+
+  function draw() {
+    mark.rotation.set(pitch + offsetY, yaw + offsetX, 0);
+    flowTime.value = spinTime;
+    const progress = clamp((spinTime % 6) / 1.35, 0, 1);
+    beacon.position.copy(samples[Math.round(120 * (.14 + .79 * progress))]);
+    halo.position.copy(beacon.position);
+    halo.scale.setScalar(1 + .32 * Math.sin(progress * Math.PI));
+    dustMaterial.opacity = .32 + .14 * Math.sin(spinTime * 2);
+    renderer.render(scene, camera);
+    dirty = false;
+  }
+
+  function schedule() {
+    if (!frame && visible && !document.hidden && !lost) frame = requestAnimationFrame(tick);
+  }
+
+  function tick(now) {
+    frame = 0;
+    if (!visible || document.hidden || lost) return;
+    const dt = lastTime ? Math.min(.05, (now - lastTime) / 1000) : 0;
+    lastTime = now;
+    const ambient = !motion.matches && !paused;
+    if (!pointer && !motion.matches) {
+      yaw += velocity * dt;
+      velocity *= 2 ** (-dt / .22);
+      if (Math.abs(velocity) < .001) velocity = 0;
+    }
+    if (ambient) {
+      if (!pointer) yaw += radians(5) * clamp((now - idleAt - 1800) / 600, 0, 1) * dt;
+      spinTime += dt;
+    }
+    const easing = 1 - Math.exp(-dt * 10);
+    offsetX = ambient && !pointer ? offsetX + (aimX - offsetX) * easing : 0;
+    offsetY = ambient && !pointer ? offsetY + (aimY - offsetY) * easing : 0;
+    if (ambient || dirty || velocity) draw();
+    if (ambient || velocity) schedule();
+    else lastTime = 0;
+  }
+
+  function syncVisibility() {
+    if (!visible || document.hidden || lost) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      lastTime = 0;
+      velocity = 0;
+      return;
+    }
+    dirty = true;
+    schedule();
+  }
+
+  function resize() {
+    const {clientWidth: width, clientHeight: height} = stage;
+    camera.aspect = width / height;
+    camera.position.z = Math.max(2.46, 2.12 / camera.aspect);
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile.matches ? 1.25 : 1.75));
+    renderer.setSize(width, height, false);
+    dustGeometry.setDrawRange(0, mobile.matches ? 12 : 48);
+    dirty = true;
+    schedule();
+  }
+
+  function clearParallax() {
+    aimX = aimY = 0;
+  }
+
+  stage.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || lost) return;
+    velocity = 0;
+    pointer = {id: event.pointerId, x: event.clientX, y: event.clientY,
+      active: event.pointerType !== 'touch', touch: event.pointerType === 'touch',
+      history: [[event.timeStamp, yaw]]};
+    if (pointer.active) stage.setPointerCapture(pointer.id);
+    clearParallax();
+    dirty = true;
+    schedule();
+  });
+
+  stage.addEventListener('pointermove', event => {
+    if (!pointer) {
+      if (!finePointer.matches || event.pointerType !== 'mouse' || paused || motion.matches) return;
+      const rect = stage.getBoundingClientRect();
+      aimX = radians(2) * clamp((event.clientX - rect.left) / rect.width * 2 - 1, -1, 1);
+      aimY = radians(1) * clamp((event.clientY - rect.top) / rect.height * 2 - 1, -1, 1);
+      return;
+    }
+    if (pointer.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    if (!pointer.active) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        pointer = null;
+        return;
+      }
+      pointer.active = true;
+      stage.setPointerCapture(pointer.id);
+    }
+    yaw += radians(dx * .30);
+    if (!pointer.touch) pitch = clamp(pitch + radians(dy * .16), radians(-18), radians(18));
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    const history = pointer.history;
+    history.push([event.timeStamp, yaw]);
+    while (history.length > 2 && history[1][0] < event.timeStamp - 80) history.shift();
+    dirty = true;
+    schedule();
+  });
+
+  function release(event) {
+    if (pointer?.id !== event.pointerId) return;
+    const history = pointer.history;
+    if (event.type === 'pointerup' && pointer.active && !motion.matches && history.length > 1) {
+      const end = history.at(-1);
+      const cutoff = event.timeStamp - 80;
+      let [time, angle] = history[0];
+      if (history[1][0] > cutoff && time < cutoff) {
+        const [nextTime, nextAngle] = history[1];
+        angle += (nextAngle - angle) * (cutoff - time) / (nextTime - time);
+        time = cutoff;
+      }
+      const seconds = (event.timeStamp - time) / 1000;
+      if (seconds > 0 && end[0] > cutoff) {
+        velocity = clamp((end[1] - angle) / seconds, radians(-95), radians(95));
+      }
+    }
+    pointer = null;
+    idleAt = performance.now();
+    dirty = true;
+    schedule();
+  }
+
+  stage.addEventListener('pointerleave', event => {
+    clearParallax();
+    if (pointer && !pointer.active) release(event);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(type, release);
+
+  stage.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    yaw += radians(event.key === 'ArrowLeft' ? -10 : 10);
+    velocity = 0;
+    idleAt = performance.now();
+    dirty = true;
+    schedule();
+  });
+
+  document.querySelector('#reset-mark').addEventListener('click', () => {
+    yaw = restYaw;
+    pitch = restPitch;
+    velocity = offsetX = offsetY = 0;
+    clearParallax();
+    idleAt = performance.now();
+    dirty = true;
+    schedule();
+  });
+
+  function updateMotion() {
+    rotateButton.disabled = motion.matches;
+    rotateButton.textContent = motion.matches ? 'Auto-rotate off' : paused ? 'Resume' : 'Pause';
+    clearParallax();
+    offsetX = offsetY = velocity = 0;
+    if (motion.matches) spinTime = 0;
+    idleAt = performance.now();
+    dirty = true;
+    schedule();
+  }
+
+  rotateButton.addEventListener('click', () => {
+    paused = !paused;
+    updateMotion();
+  });
+  motion.addEventListener('change', updateMotion);
+  document.addEventListener('visibilitychange', syncVisibility);
+
+  renderer.domElement.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    lost = true;
+    pointer = null;
+    stage.dataset.live = 'false';
+    stage.removeAttribute('tabindex');
+    stage.setAttribute('aria-label', 'EarnWay mark');
+    sceneControls.hidden = true;
+    syncVisibility();
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    try {
+      if (renderer.getContext().isContextLost()) return;
+      lost = false;
+      resize();
+      draw();
+      activate();
+      syncVisibility();
+    } catch {
+      lost = true;
+      syncVisibility();
+    }
+  });
+
+  function activate() {
+    stage.dataset.live = 'true';
+    stage.tabIndex = 0;
+    stage.setAttribute('aria-label', 'EarnWay 3D mark. Use the left and right arrow keys to rotate.');
+    sceneControls.hidden = false;
+    updateMotion();
+  }
+
+  stage.append(renderer.domElement);
+  resize();
+  draw();
+  activate();
+  new ResizeObserver(resize).observe(stage);
+  mobile.addEventListener('change', resize);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    syncVisibility();
+  }).observe(stage);
+}
+
+mountMark().catch(() => {
+  // The figure keeps its brand still and link when WebGL or the module is unavailable.
+});
+</script>
+</body>
+</html>
