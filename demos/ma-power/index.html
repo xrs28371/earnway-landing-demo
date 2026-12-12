@@ -69,6 +69,16 @@ ul{padding:0;margin:17px 0 22px;list-style:none}li{display:flex;gap:10px;align-i
 small{font-weight:400}
 form{padding:30px;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px #1027420c;display:grid;gap:16px;background:white}
 label{font-weight:bold;font-size:15px}input,textarea,select{display:block;width:100%;background:white;color:inherit;padding:13px;border:1px solid #b9c5d1;border-radius:6px;margin-top:6px;font:16px Arial}textarea{resize:vertical}
+#enquiry,#enquiry label,#enquiry select{min-width:0}
+#enquiry small{display:block;color:#b42318;font-size:14px;overflow-wrap:anywhere}
+#enquiry small:not(:empty){margin-top:5px}
+#enquiry small.covered{color:#13733d}
+#enquiry [aria-invalid="true"]{border-color:#b42318;outline-color:#b42318}
+@media(max-width:680px){
+ #enquiry :is(input,select,textarea,button){scroll-margin-bottom:calc(90px + env(safe-area-inset-bottom))}
+ #enquiry button{padding:8px}
+ body.quote-button-visible .mobile{display:none}
+}
 .contact a{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:bold}
 .contact a:first-of-type{font-size:23px}
 details{padding:20px 0;border-top:1px solid #cdd7df}
@@ -151,10 +161,12 @@ footer{padding-bottom:calc(90px + env(safe-area-inset-bottom))}footer .row{flex-
 <g transform="translate(325 243)"><use href="#terrace"/><use href="#terrace" x="67"/><use href="#terrace" x="134"/><use href="#terrace" x="201"/></g><g id="pins"></g><text x="14" y="317" font-size="12" fill="#0A2A4D">Illustration only</text></svg>
 </div></section>
 <section class="email"><div class="wrap row"><svg class="icon"><use href="#mail"/></svg><h3>A company email on every quote and invoice</h3><a href="mailto:info@mapowersolutions.co.uk">info@mapowersolutions.co.uk <small>(sample)</small></a></div></section>
-<section id="quote"><div class="wrap split"><div class="contact"><div class="tag">Get a quote</div><h2>Tell us about the job</h2><p class="lead">Fill in the details and we’ll put them into a WhatsApp message. Attach your photos in WhatsApp before you send it.</p><a href="tel:+447731596358"><svg class="icon"><use href="#phone"/></svg>07731 596358</a><a href="mailto:info@mapowersolutions.co.uk"><svg class="icon"><use href="#mail"/></svg>info@mapowersolutions.co.uk <small>(sample)</small></a></div>
-<form id="enquiry"><label>Service<select name="service" required><option value="">Select a service</option></select></label>
-<label>Area or postcode<input name="area" required pattern=".*\S.*" placeholder="e.g. Enfield, EN2" maxlength="100"></label>
-<label>How soon do you need us?<select name="urgency"><option>Flexible</option><option>This week</option><option>As soon as possible</option></select></label>
+<section id="quote"><div class="wrap split"><div class="contact"><div class="tag">Get a quote</div><h2>Tell us about the job</h2><p class="lead">We check your area and job details first, so we can avoid wasted calls and get straight to your quote. Attach your photos in WhatsApp before you send it.</p><a href="tel:+447731596358"><svg class="icon"><use href="#phone"/></svg>07731 596358</a><a href="mailto:info@mapowersolutions.co.uk"><svg class="icon"><use href="#mail"/></svg>info@mapowersolutions.co.uk <small>(sample)</small></a></div>
+<form id="enquiry" novalidate>
+<label>Service<select name="service" required><option value="">Select a service</option></select></label>
+<label>Area or postcode<input name="area" required placeholder="e.g. Enfield, EN2" maxlength="100"></label>
+<label>How soon do you need us?<select name="timing" required><option value="">Select timing</option><option>Emergency today</option><option>As soon as possible</option><option>This week</option><option>Flexible</option></select></label>
+<label>Urgency<select name="urgency" required><option value="">Select urgency</option><option>Emergency</option><option>Urgent</option><option>Not urgent</option></select></label>
 <label>Job details<textarea name="details" rows="4" required maxlength="1200" placeholder="What do you need help with?"></textarea></label>
 <button class="btn wa"><svg class="icon"><use href="#whatsapp"/></svg>Continue to WhatsApp</button></form></div></section>
 <section id="faq" class="soft"><div class="wrap"><div class="tag">FAQ</div><h2>Before you book</h2>
@@ -180,12 +192,73 @@ jobs.forEach(([name,description,list,path],i)=>{
  document.querySelector('.cards').insertAdjacentHTML('beforeend',`<article><div><svg class="icon" viewBox="0 0 24 24"><path d="${path}"/></svg><h3>${name}</h3></div><p>${description}</p><ul>${list.map(item=>'<li><svg class="icon"><use href="#tick"/></svg>'+item+'</li>').join('')}</ul><a href="#quote" class="link" data-index="${i}">Get a quote<svg class="icon"><use href="#arrow"/></svg></a></article>`)
 })
 service.add(new Option('Other / not sure','Other / not sure'))
-document.querySelectorAll('.link').forEach(link=>link.onclick=()=>service.selectedIndex=1+Number(link.dataset.index))
+const places=new Set([
+ 'london','greater london','north london','east london','west london','south london','central london',
+ 'hertfordshire','herts','enfield','hackney','barnet','walthamstow','tottenham','islington',
+ 'st albans','saint albans','watford','harlow','cheshunt','stevenage','hemel hempstead','hertford',
+ 'welwyn garden city','hatfield','borehamwood','hitchin','potters bar','hoddesdon','ware','broxbourne',
+ 'camden','stratford','edmonton','wood green','harrow','wembley','ilford','croydon','bromley',
+ 'ealing','greenwich','waltham forest','haringey','westminster','romford','finchley','dalston'
+])
+const districts={E:20,EC:4,N:22,NW:11,SE:28,SW:20,W:14,WC:2,EN:11,HA:9,IG:11,RM:14,AL:10,WD:25,SG:14,HP:4,BR:7,CR:9,TW:14,KT:9,SM:7,UB:11,DA:18}
+function coverage(area){
+ const key=area.toLowerCase().replace(/\./g,'').replace(/\s+/g,' ')
+ const code=key.match(/(?:^|[ ,])([a-z]{1,2})([1-9]\d?|0)([a-z]?)(?: *\d[a-z]{2})?$/i)
+ if(code){
+  const prefix=code[1].toUpperCase(), n=Number(code[2])
+  if(code[3] && !/^(ec[1-4]|wc[12]|w1|sw1|e1|n1|se1|nw1)$/i.test(code[1]+n)) return 'unknown'
+  if(prefix==='CM' && [17,18,19,20,21,23].includes(n)) return 'covered'
+  if(prefix==='HP' && n===23) return 'covered'
+  return n<=districts[prefix] && (n>0 || prefix==='HA') ? 'covered' : 'outside'
+ }
+ if(places.has(key.replace(/,? +(london|hertfordshire|herts)$/,'')) || Object.hasOwn(districts,key.toUpperCase())) return 'covered'
+ if(/^(manchester|birmingham|edinburgh|cardiff|leeds|liverpool|bristol|glasgow|oxford|cambridge|sheffield|nottingham|newcastle|brighton|leicester|coventry|reading|belfast)(,? (uk|england|scotland|wales))?$/.test(key)) return 'outside'
+ return 'unknown'
+}
+const missing={service:'Select a service.',area:'Enter your area or postcode.',timing:'Select when you need us.',urgency:'Select how urgent the job is.',details:'Describe the work you need.'}
+function fieldError(name,value){
+ if(!value) return missing[name]
+ if(name==='area'){
+  const status=coverage(value)
+  if(status==='outside') return "Sorry, we don't cover "+value+". We cover London & Hertfordshire including Enfield & Hackney."
+  if(status==='unknown') return 'Please enter your full postcode so we can check coverage.'
+ }
+ return ''
+}
+const fields=Object.keys(missing).map(name=>form.elements[name])
+function check(field){
+ const value=field.value.trim(), error=fieldError(field.name,value)
+ const hint=field.nextElementSibling
+ const covered=field.name==='area' && !error
+ field.setAttribute('aria-invalid',String(!!error))
+ hint.classList.toggle('covered',covered)
+ hint.textContent=error || (covered ? '✓ We cover '+value+' — you can continue.' : '')
+ return !error
+}
+for(const field of fields){
+ const hint=document.createElement('small')
+ hint.id=field.name+'-hint'
+ hint.setAttribute('aria-live','polite')
+ field.setAttribute('aria-describedby',hint.id)
+ field.after(hint)
+ field.addEventListener('input',()=>check(field))
+}
+document.querySelectorAll('.link').forEach(link=>link.onclick=()=>{
+ service.selectedIndex=1+Number(link.dataset.index)
+ check(service)
+})
 form.onsubmit=e=>{
  e.preventDefault()
- const data=new FormData(form)
- const message=['Hello MA Power Solutions, could I get a quote?','Service: '+data.get('service'),'Area: '+data.get('area').trim(),'Timing: '+data.get('urgency'),'Details: '+data.get('details').trim()].join('\n')
+ const invalid=fields.filter(field=>!check(field))
+ if(invalid.length){invalid[0].focus(); return}
+ const lines=fields.map(field=>field.name[0].toUpperCase()+field.name.slice(1)+': '+field.value.trim())
+ const message=['Hello MA Power Solutions, could I get a quote?',...lines,'Reminder: attach job photos before sending.'].join('\n')
  window.open('https://wa.me/447731596358?text='+encodeURIComponent(message),'_blank','noopener,noreferrer')
+}
+if('IntersectionObserver' in window){
+ new IntersectionObserver(([entry])=>{
+  document.body.classList.toggle('quote-button-visible',entry.isIntersecting)
+ }).observe(form.querySelector('button'))
 }
 const menu=document.querySelector('#menu'),nav=document.querySelector('nav')
 menu.onclick=()=>menu.setAttribute('aria-expanded',nav.classList.toggle('open'))
