@@ -340,6 +340,26 @@ body:has(#splash) .hero:after{border-bottom:2px solid #bcf;box-shadow:0 4px 25px
  .hero .intro{padding-top:77vw}
  .hero h1{font-size:15vw}
 }
+#modalBody{overflow-wrap:anywhere}
+#modalBody h2{font-size:clamp(26px,7vw,35px)}
+#modalBody small{display:block;color:#e7d6ff;line-height:1.5}
+#modalBody button:disabled{opacity:.62}
+#notice{color:#ffacb8;font-size:14px;margin:12px 0;line-height:1.4}
+#digits{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1.6vw,8px)}
+#digits input{padding:0;height:52px;text-align:center;font-size:23px;font-weight:800}
+#digits input:focus{outline:2px solid #ff982e;outline-offset:0}
+#mailActions{display:flex;flex-wrap:wrap;justify-content:space-between;margin-top:8px}
+#mailActions button{background:none;border:none;padding:0 3px;font-size:13px;color:#ffd099;min-height:44px}
+#inbox{background:#190935;border:1px solid #9765d3;border-left:4px solid #ff922b;padding:12px 14px;border-radius:10px;margin:14px 0;font-size:13px}
+#inbox strong{display:block;letter-spacing:.18em;font-size:24px;color:#ffac51;margin:4px 0}
+#verified{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:#ff942c;color:#210939;font:bold 30px sans-serif;margin-top:16px}
+@media(prefers-reduced-motion:no-preference){
+ #verified{animation:claimCheck .45s ease-out}
+ #digits.invalid{animation:codeShake .3s}
+}
+@keyframes claimCheck{from{opacity:0;transform:scale(.3)}70%{transform:scale(1.2)}}
+@keyframes codeShake{25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
+@media(max-width:380px){dialog.box{padding:22px 16px}}
 </style>
 </head>
 <body id="top">
@@ -797,23 +817,150 @@ dialog.onclick=e=>{
 function account(success){
  const balance=100+Object.values(data.days).reduce((sum,r)=>sum+Math.floor(r.total/10),0);
  $('modalBody').innerHTML=`<div class="label">SideQuest / EarnWay</div>
+ ${success?'<div id="verified" aria-hidden="true">✓</div>':''}
  <h2 id="modalTitle">${success?'+100 points claimed!':'My points'}</h2>
- <p>${data.last?'Record saved.':'Your next record will be saved.'} Your demo balance includes your one-time sign-up reward.</p>
+ <p id="profile"></p><p>${data.last?'Record saved.':'Your next record will be saved.'} Your balance includes your one-time sign-up reward.</p>
  <h3 class="accent" style="margin:24px 0">${format(balance)} EarnWay points</h3><button class="primary" id="done">Done</button>`;
+ $('profile').textContent=[data.name,data.maskedEmail].filter(Boolean).join(' · ');
  $('done').onclick=()=>dialog.close();$('done').focus();
+}
+function registration(){
+ const body=$('modalBody');
+ let name='',email='',busy=false,timer,active=true;
+ dialog.addEventListener('close',()=>{
+  active=false;clearInterval(timer);
+  if(!dialog.open)body.replaceChildren();
+ },{once:true});
+
+ async function request(route,payload){
+  if(busy)return;
+  busy=true;
+  const form=body.querySelector('form'), button=form.querySelector('.primary');
+  const label=button.textContent;
+  button.textContent=route==='verify-code'?'Verifying…':$('resend')?'Resending…':'Sending…';
+  $('notice').textContent='';
+  for(const el of form.elements)el.disabled=true;
+  try{
+   const response=await fetch('https://selection-principle-soft-expressions.trycloudflare.com/sidequest-api/'+route,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+   });
+   const result=await response.json();
+   if(!active||!dialog.open)return;
+   if(response.ok && result.ok===true)return result;
+   $('notice').textContent=result.message||'Please try again.';
+   if(Number.isInteger(result.remaining)){
+    $('notice').textContent+=' '+result.remaining+' attempt'+(result.remaining===1?'':'s')+' left.';
+    const row=$('digits');
+    row.classList.remove('invalid');void row.offsetWidth;row.classList.add('invalid');
+    for(const box of row.children)box.value='';
+   }
+   if(result.error==='expired'||result.remaining===0)form.dataset.invalid='true';
+  }catch{
+   if(active&&dialog.open)$('notice').textContent="Couldn't reach the server. Check your connection and try again.";
+  }finally{
+   busy=false;
+   button.textContent=label;
+   for(const el of form.elements)el.disabled=false;
+   button.disabled=!!form.dataset.invalid;
+   if(form.tick)form.tick();
+   if(form.querySelector('#digits input')?.value==='')form.querySelector('input').focus();
+  }
+ }
+
+ async function sendCode(){
+  const result=await request('send-code',{name,email});
+  if(!result)return;
+  clearInterval(timer);
+  const [local,domain]=email.split('@');
+  const masked=local.slice(0,Math.min(2,local.length-1))+'•••@'+domain;
+  body.innerHTML=`<div class="label">Free registration</div>
+   <h2 id="modalTitle">Check your email</h2>
+   <p id="recipient"></p>
+   <form><div id="digits">${Array.from({length:6},(_,i)=>`<input aria-label="Digit ${i+1} of 6" inputmode="numeric" autocomplete="one-time-code" maxlength="6">`).join('')}</div>
+   <div id="notice" role="alert"></div><button class="primary">Verify</button>
+   <div id="mailActions"><button type="button" id="resend" disabled></button>
+   <button type="button" id="change">Change email</button></div></form>`;
+  $('recipient').textContent='We sent a 6-digit code to '+masked;
+  const form=body.querySelector('form'),boxes=[...$('digits').children];
+  if(result.mode==='demo'&&/^\d{6}$/.test(result.demo_code)){
+   form.insertAdjacentHTML('beforebegin',`<aside id="inbox"><b>✉ Demo inbox</b> · SideQuest<strong></strong>
+    <small>This preview disappears automatically when email delivery is configured.</small></aside>`);
+   $('inbox').querySelector('strong').textContent=result.demo_code;
+  }
+  const until=Date.now()+60000;
+  form.tick=()=>{
+   const left=Math.max(0,Math.ceil((until-Date.now())/1000));
+   const resend=form.querySelector('#resend');
+   resend.disabled=busy||left>0;
+   resend.textContent='Resend code'+(left?' ('+left+'s)':'');
+   if(!left)clearInterval(timer);
+  };
+  timer=setInterval(form.tick,250);form.tick();
+  $('resend').onclick=sendCode;
+  $('change').onclick=details;
+  function fill(i,value){
+   const digits=value.replace(/\D/g,'').slice(0,6);
+   if(digits.length===6)i=0;
+   if(!digits)boxes[i].value='';
+   [...digits].forEach((digit,j)=>{if(boxes[i+j])boxes[i+j].value=digit});
+   boxes[Math.min(5,i+digits.length)].focus();
+   $('notice').textContent='';
+  }
+  boxes.forEach((box,i)=>{
+   box.onfocus=box.onclick=()=>box.select();
+   box.onpaste=e=>{e.preventDefault();fill(i,e.clipboardData.getData('text'))};
+   box.oninput=e=>fill(i,e.data?.length===1?e.data:box.value);
+   box.onkeydown=e=>{
+    if(e.key==='Backspace'&&!box.value&&i){
+     e.preventDefault();boxes[i-1].value='';boxes[i-1].focus();
+    }
+   };
+  });
+  boxes[0].focus();
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(busy||form.dataset.invalid)return;
+   const code=boxes.map(box=>box.value).join('');
+   if(code.length!==6){
+    $('notice').textContent='Enter all six digits.';
+    boxes.find(box=>!box.value).focus();return;
+   }
+   if(!await request('verify-code',{email,code}))return;
+   clearInterval(timer);
+   Object.assign(data,{claimed:true,name,maskedEmail:masked});
+   save();refresh();account(true);
+   window.countVerifiedSignup?.(email);
+  };
+ }
+
+ function details(){
+  clearInterval(timer);
+  body.innerHTML=`<div class="label">Free registration</div>
+   <h2 id="modalTitle">Save your record &amp; claim 100 points</h2>
+   <form novalidate><label>Name<input required maxlength="50" autocomplete="given-name" placeholder="Your name"></label>
+   <label>Email<input required maxlength="254" type="email" autocomplete="email" placeholder="you@example.com"></label>
+   <small>We'll email you a 6-digit code. No password needed.</small>
+   <div id="notice" role="alert"></div><button class="primary">Email me a code</button></form>`;
+  const [person,address]=body.querySelectorAll('input');
+  person.value=name;address.value=email;
+  (email?address:person).focus();
+  body.querySelector('form').onsubmit=e=>{
+   e.preventDefault();
+   if(busy)return;
+   name=person.value.trim();email=address.value.trim().toLowerCase();
+   if(!name){$('notice').textContent='Enter your name.';person.focus();return}
+   if(!address.validity.valid||!/@[^@]+\.[^@]+$/.test(email)||/^\.|\.\.|\.@/.test(email)){
+    $('notice').textContent='Enter a valid email address.';address.focus();return;
+   }
+   sendCode();
+  };
+ }
+ details();
 }
 document.addEventListener('click',event=>{
  if(!event.target.closest('[data-claim]'))return;
  if(data.claimed)account(false);
- else{
-  $('modalBody').innerHTML=`<div class="label">Free registration</div>
-  <h2 id="modalTitle">Save your record &amp; claim 100 points</h2>
-  <p>Demo registration saves progress on this device. Your name and email won’t be stored.</p>
-  <form><label>Name<input required maxlength="50" pattern=".*\\S.*" autocomplete="given-name" placeholder="Your name"></label>
-  <label>Email<input required type="email" autocomplete="email" placeholder="you@example.com"></label>
-  <button class="primary">Claim 100 points</button></form>`;
-  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();data.claimed=true;save();refresh();account(true)};
- }
+ else registration();
  dialog.showModal();
 });
 </script>
@@ -833,7 +980,16 @@ document.addEventListener('click',event=>{
    if(e.target.closest('#start'))hit('plays','stat-plays');
    if(e.target.closest('#copy')||e.target.closest('#poster')||e.target.closest('.share-btn'))hit('shares',null);
  },true);
- document.addEventListener('submit',function(){hit('signups','stat-signups')},true);
+ window.countVerifiedSignup=function(email){
+   let hash=2166136261;
+   for(const c of email)hash=Math.imul(hash^c.charCodeAt(0),16777619);
+   const key='sq.signup.'+(hash>>>0).toString(36);
+   try{
+     if(localStorage.getItem(key))return;
+     localStorage.setItem(key,'1');
+   }catch{return}
+   hit('signups','stat-signups');
+ };
  var pkLink=location.origin+location.pathname+'?pk='+(localStorage.getItem('sq-code')||'friend');
  var msg=encodeURIComponent("I just played today's SideQuest. Can you beat my score? "+pkLink);
  var wa=document.getElementById('share-wa'),tg=document.getElementById('share-tg'),x=document.getElementById('share-x');
