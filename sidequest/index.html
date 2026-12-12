@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#150826">
 <title>SideQuest — Daily challenges by EarnWay</title>
+<meta name="description" content="SideQuest: a free daily challenge. Reaction, quiz and memory in one run. Play, share your score, dare a friend to beat it.">
+<meta property="og:title" content="SideQuest — Can you beat today's quest?">
+<meta property="og:description" content="Free daily challenge: reaction + quiz + memory. Play in 2 minutes, share your score, invite a friend.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://xrs28371.github.io/earnway-landing-demo/sidequest/">
+<meta name="twitter:card" content="summary">
+
 <style>
 :root{color-scheme:dark;--bg:#150826;--panel:#251044;--line:#bd95ff38;--dim:#d4c5e8;--hot:#ff8537;--violet:#a855f7;--cut:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
 *{box-sizing:border-box}
@@ -386,7 +393,12 @@ body:has(#splash) .hero:after{border-bottom:2px solid #bcf;box-shadow:0 4px 25px
 <div><span class="num">02 / Friend Arena</span><h2>Call out a friend.</h2>
 <p>Send your personal PK link. When a new friend signs up and finishes their first quest, they get a <b class="accent">50-point head start</b>. You earn a bonus worth <b class="accent">20%</b> of their first week’s quest points.</p>
 <div class="row copy"><input id="pk" readonly aria-label="Personal PK link"><button class="primary" id="copy" aria-live="polite">Copy link</button></div>
-<p class="note">Demo link for sharing. Invitations and rewards are simulated.</p></div>
+<div class="row" style="margin-top:14px;flex-wrap:wrap">
+<a class="btn share-btn" id="share-wa" target="_blank" rel="noopener">Share on WhatsApp</a>
+<a class="btn share-btn" id="share-tg" target="_blank" rel="noopener">Telegram</a>
+<a class="btn share-btn" id="share-x" target="_blank" rel="noopener">Post on X</a>
+</div>
+<p class="note">Share your PK link. Friends who arrive through it are counted in real time.</p></div>
 <div class="box duel"><div class="row between"><small>Head to head</small><small id="duelStatus">Exhibition</small></div>
 <div class="match"><div><span class="avatar">Y</span>You<b class="accent" id="mine">824</b></div><div class="vs">VS</div><div><span class="avatar">C</span>Challenger<b>792</b></div></div></div>
 </section>
@@ -819,9 +831,15 @@ document.addEventListener('click',event=>{
  info('plays','stat-plays');info('signups','stat-signups');
  document.addEventListener('click',function(e){
    if(e.target.closest('#start'))hit('plays','stat-plays');
-   if(e.target.closest('#copy')||e.target.closest('#poster'))hit('shares',null);
+   if(e.target.closest('#copy')||e.target.closest('#poster')||e.target.closest('.share-btn'))hit('shares',null);
  },true);
  document.addEventListener('submit',function(){hit('signups','stat-signups')},true);
+ var pkLink=location.origin+location.pathname+'?pk='+(localStorage.getItem('sq-code')||'friend');
+ var msg=encodeURIComponent("I just played today's SideQuest. Can you beat my score? "+pkLink);
+ var wa=document.getElementById('share-wa'),tg=document.getElementById('share-tg'),x=document.getElementById('share-x');
+ if(wa)wa.href='https://wa.me/?text='+msg;
+ if(tg)tg.href='https://t.me/share/url?url='+encodeURIComponent(pkLink)+'&text='+encodeURIComponent("Can you beat my SideQuest score?");
+ if(x)x.href='https://twitter.com/intent/tweet?text='+msg;
  // referral arrival
  var pk=new URLSearchParams(location.search).get('pk');
  if(pk&&!sessionStorage.getItem('sq-pk')){sessionStorage.setItem('sq-pk','1');hit('pk-arrivals',null)}
