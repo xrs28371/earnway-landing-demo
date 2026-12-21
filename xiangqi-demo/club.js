@@ -144,7 +144,7 @@ function roll(v) {
     t = performance.now();
   function frame(now) {
     let u = Math.min(1, (now - t) / 1650);
-    el.textContent = "+" + Math.round(v * (1 - (1 - u) ** 3));
+    el.textContent = (v >= 0 ? "+" : "") + Math.round(v * (1 - (1 - u) ** 3));
     if (u < 1 && el.isConnected) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

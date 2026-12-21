@@ -192,12 +192,14 @@ function play(i, j) {
       { duration: 195, delay: 120, fill: "forwards" },
     );
   el.classList.remove("lift");
-  el.style.cssText = position(j);
+  el.style.cssText = position(j) + ";transition:none";
+  const offset = (f,z) => ({
+    transform: `translate3d(${(X(i)-X(j))*1000/9.3*f}%,${dy*1000/9.3*f}%,${z}px)`
+  });
   el.animate(
     [
-      { transform: "translateZ(10px)" },
-      { transform: "translateZ(46px)" },
-      { transform: "translateZ(0)" },
+      offset(1,s===1?23:0), offset(.94,37), offset(.5,48),
+      offset(.04,32), offset(0,0),
     ],
     320,
   );
@@ -223,6 +225,8 @@ function play(i, j) {
     )
       c.end = "和棋";
     paint();
+    tone(dest ? 470 : 930, .066);
+    if (dest) burst(j);
     if (c.end) return settle();
     if (check(c.b, c.s)) flash("将军");
     if (dest) $(".last[data-j='" + j + "']").classList.add("strike");
@@ -316,7 +320,7 @@ function settle() {
   $("#review").innerHTML = btn("棋谱复盘", "review(0)", "mini");
   pop(
     c.end,
-    `<p>共 ${c.hist.length} 手　积分 ${v < 0 ? "" : "+"}${v}　${c.puzzle != null ? "残局挑战" : "段位分 " + (d > 0 ? "+" : "") + d}</p>` +
+    `<p>共 ${c.hist.length} 手　<br>积分 <strong id="total">0</strong><br>${c.puzzle != null ? "残局挑战" : "段位分 " + (d > 0 ? "+" : "") + d}</p>` +
       btn("棋谱复盘", "review(0)", "primary") +
       btn("再来一局", "chess(C.puzzle)") +
       btn(
@@ -324,7 +328,18 @@ function settle() {
         c.puzzle != null ? "levels()" : "home()",
       ),
   );
-  if (ok) celebrate(c.end.includes("将死") ? "绝杀" : "胜");
+  roll(v);
+  const reason = ["将死","困毙","超时"].find(w => c.end.includes(w));
+  if (ok) celebrate(c.puzzle != null ? "闯关成功" : reason || "胜");
+  else {
+    const layer = document.createElement("div");
+    layer.className = "celebrating";
+    layer.setAttribute("popover","manual");
+    modal.append(layer);
+    layer.showPopover?.();
+    flash(reason || (c.puzzle != null ? "惜败" : c.end),layer);
+    setTimeout(() => layer.remove(),1100);
+  }
 }
 function review(k) {
   modal.close();

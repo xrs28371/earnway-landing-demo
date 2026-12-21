@@ -192,7 +192,7 @@ function member() {
   );
 }
 function hills(){
-  return '<div class="hills wood">'+grid()+'</div>';
+  return '<div class="hills"></div>';
 }
 app.addEventListener("pointermove", (e) => {
   if (page || e.pointerType !== "mouse") return;
