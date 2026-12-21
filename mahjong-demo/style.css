@@ -1314,7 +1314,7 @@ body:has(.felt) .bar {
 .flight.tile{box-shadow:inset 0 -3px #c8b484,0 4px #1c6355,0 9px 9px #001a14aa!important}
 .afterglow{filter:sepia(1)}
 
-#intro{animation:fade .62s 7s both;container-type:inline-size}
+#intro{animation:none;container-type:inline-size}
 #intro canvas{position:absolute;inset:0;width:100%;height:100%}
 #intro .title{left:10%;right:auto;top:12%;font-size:min(10dvh,9vw);color:#fff3cd;text-shadow:0 2px 5px #121e1d,0 0 22px #153538}
 #intro .bird{width:clamp(48px,7vw,133px);filter:drop-shadow(1px 4px 4px #2e1c16aa)}
