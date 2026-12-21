@@ -128,11 +128,11 @@ function weekly(i) {
   effect("任务完成");
   tip("积分 +100");
 }
-function roll(v) {
+function roll(v, delay = 0) {
   const el = $("#total"),
-    t = performance.now();
+    t = performance.now() + delay;
   function frame(now) {
-    let u = Math.min(1, (now - t) / 1650);
+    let u = Math.max(0, Math.min(1, (now - t) / 900));
     el.textContent = "+" + Math.round(v * (1 - (1 - u) ** 3));
     if (u < 1 && el.isConnected) requestAnimationFrame(frame);
   }

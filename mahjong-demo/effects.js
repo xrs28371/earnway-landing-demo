@@ -8,12 +8,12 @@ const scores = {
   补杠: ["gather", "#cee49b", 410, 990, 7],
   听牌: ["petals", "#ffc1a0", 810, 900, 1],
   胡: ["storm", "#ffce61", 523, 2040, 15],
-  自摸: ["sun", "#ffe5a4", 660, 800, 4],
+  自摸: ["sun", "#ffe5a4", 660, 1420, 4],
   点炮: ["fuse", "#ff7746", 127, 810, 7],
   流局: ["mist", "#bacfc8", 320, 1200, 0],
   洗牌: ["whirl", "#94e3cd", 225, 900, 1],
   发牌: ["compass", "#ffe2a1", 460, 990, 2],
-  骰子: ["dice", "#ffae68", 355, 600, 3],
+  骰子: ["dice", "#ffae68", 355, 980, 3],
   结算: ["scroll", "#efd095", 384, 920, 2],
   晋级: ["crown", "#ffcf57", 510, 1560, 7],
   签到: ["coins", "#ffcf76", 690, 1090, 3],
@@ -131,6 +131,13 @@ function effect(word, anchor, delay = 0, caption = "") {
     start ??= now;
     const t = Math.max(0, (now - start) / life);
     if (letter) letter.currentTime = now - start;
+    if (layer.tileMotion) {
+      for (const animation of layer.tileMotion) animation.currentTime = now - start;
+      while (layer.notes.length && layer.notes[0][0] <= t && layer.isConnected) {
+        const [, frequency, duration] = layer.notes.shift();
+        tone(frequency, duration);
+      }
+    }
     if (
       t >= 1 ||
       !layer.isConnected ||
@@ -169,6 +176,62 @@ function effect(word, anchor, delay = 0, caption = "") {
       g.restore();
     }
     g.strokeStyle = color;
+    // 在动作原有的轨迹上叠加流光、星芒与两段扩散波。
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    const pulse = Math.sin(Math.PI * t);
+    const spokes = gold ? 12 : loud ? 8 : local ? 3 : 5;
+    const spin = hz % 2 ? 1 : -1;
+    const reach = size * (0.1 + q * (local ? 1.25 : 0.88));
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, reach);
+    glow.addColorStop(0, "#fff8dc99");
+    glow.addColorStop(0.35, color + "47");
+    glow.addColorStop(1, color + "00");
+    g.fillStyle = glow;
+    g.globalAlpha = (1-t)**2;
+    g.fillRect(-reach,-reach,2*reach,2*reach);
+    g.rotate(spin * (t * 2.8 + hz));
+    for(let j=0;j<spokes;j++){
+      g.rotate(tau/spokes);
+      const r=reach*(.8+.22*Math.sin(7*t+j*2));
+      const bend=spin*r*(.32+.25*Math.sin(j+5*t));
+      g.globalAlpha=.7*pulse;
+      const silk=g.createLinearGradient(0,0,r,0);
+      silk.addColorStop(0,color+"00");
+      silk.addColorStop(.78,color+"88");
+      silk.addColorStop(1,"#fff4ca");
+      g.fillStyle=silk;
+      g.beginPath();
+      g.moveTo(0,0);
+      g.bezierCurveTo(.42*r,-bend,.64*r,bend,r,0);
+      g.bezierCurveTo(.66*r,bend+.085*r,.42*r,-bend,0,0);
+      g.fill();
+      g.save();
+      g.translate(r,0);
+      g.rotate(t*5);
+      const flare=(local?10:loud?32:18)*(.7+.3*Math.cos(t*22+j));
+      g.fillStyle="#fff6cd";
+      for(let k=0;k<4;k++){
+        g.rotate(tau/4);
+        g.beginPath();
+        g.moveTo(-2,0);g.lineTo(0,flare);g.lineTo(2,0);g.fill();
+      }
+      g.restore();
+    }
+    g.restore();
+    g.save();
+    g.scale(1,.43);
+    for(const lag of [0,.21]){
+      if(t<lag) continue;
+      const p=(t-lag)/(1-lag);
+      g.globalAlpha=(1-p)**2;
+      g.strokeStyle=color;
+      g.lineWidth=1+(loud?12:5)*(1-p);
+      g.beginPath();
+      g.arc(0,0,size*(.1+1.6*Math.sqrt(p)),0,tau);
+      g.stroke();
+    }
+    g.restore();
     g.fillStyle = color;
     for (let k = 0; k < 3; k++) {
       let radius = size * (0.09 + q * (0.52 + k * 0.21));
@@ -315,4 +378,67 @@ function effect(word, anchor, delay = 0, caption = "") {
   }
   requestAnimationFrame(frame);
   return layer;
+}
+
+function hiddenFace() {
+  return '<span class="tile concealed"></span>';
+}
+
+
+function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
+  if (!layer.isConnected || !faces.length) return;
+  const win = word === "胡", ready = word === "听牌", kong = word.endsWith("杠");
+  const life = scores[word][3], unit = Math.min(innerWidth, innerHeight);
+  const size = Math.min(unit * (win ? .095 : .145), innerWidth * .86 / (faces.length + .6));
+  const y = innerHeight * .48 + unit * (win ? .31 : ready ? .19 : .245);
+  layer.classList.add("showcase");
+  layer.style.setProperty("--ink", scores[word][1]);
+  layer.insertAdjacentHTML("beforeend", '<div class="displayHand">' + faces.join("") + '</div>');
+  const row = layer.lastElementChild;
+  row.style.cssText = `top:${y}px;--size:${size}px`;
+  const cues = win ? [[.21,392],[.32,523],[.43,784],[.54,1046]]
+    : ready ? [[.32,1175],[.6,1568]]
+    : kong ? [[.24,210],[.44,440],[.59,880],[.86,590]]
+    : [[.24,155],[.28,320],[.85,460]];
+  layer.notes = cues.map(([at, freq]) => [at, freq, ready || win ? .36 : .11]);
+  layer.tileMotion = [];
+  [...row.children].forEach((el, i) => {
+    const mid = i - (faces.length - 1) / 2;
+    const extra = kong && i === 4;
+    if (extra) el.classList.add("replacement");
+    if (win && i === winningIndex) el.classList.add("highlight");
+    const rect = el.getBoundingClientRect(), dest = targets[i]?.getBoundingClientRect();
+    const land = dest ? `translate(${dest.left + dest.width/2 - rect.left - rect.width/2}px,${dest.top + dest.height/2 - rect.top - rect.height/2}px) scale(${dest.width/size})` : "translateY(-30%) scale(.84)";
+    const key = (offset, transform, opacity = 1, light = 1) =>
+      ({offset, transform, opacity, filter:`brightness(${light})`});
+    const beat = i * .014;
+    const frames = win ? [
+      key(beat,"perspective(400px) translateY(135%) rotateX(-95deg)",0),
+      key(.21+beat,"perspective(400px) translateY(-20%) rotateX(15deg)",1,1.65),
+      key(.29+beat,"none")
+    ] : ready ? [
+      key(0,"translateY(100%) scale(.1)",0),
+      key(.3,`translateY(${Math.abs(mid)*5-14}%) rotate(${mid*4}deg) scale(1.13)`,1,1.4),
+      key(.55,"none")
+    ] : word === "补杠" && i < 3 ? [
+      key(0, "scale(.45)", 0),
+      key(.15, "none"),
+      key(.24, "translateY(8%)", 1, 1.55),
+      key(.37, "none")
+    ] : extra ? [
+      key(.24,"translateY(-240%) rotateY(180deg)",0),
+      key(.43,"translateY(-35%) rotateY(180deg)"),
+      key(.51,"translateY(-48%) rotateY(90deg)"),
+      key(.62,"translateY(-12%) rotateY(0deg)",1,1.6)
+    ] : [
+      key(0, kong ? `translateY(${word==="暗杠" ? 290 : -290}%) rotate(${mid*26}deg)` :
+        `translate(${mid*48}vw,${mid ? -95 : 210}%) rotate(${mid*80}deg)`,0),
+      key(.24,`translateX(${-mid*10}%) scale(.98)`,1,1.9),
+      key(.34,`translate(${mid*12}%,-15%) rotate(${mid*6}deg)`),
+      key(.46,"none")
+    ];
+    const motion = el.animate([...frames,key(win ? .68 : .72,"none"),key(.96,land,dest ? .95 : 0),key(1,land,0)],{duration:life,fill:"both"});
+    motion.pause();
+    layer.tileMotion.push(motion);
+  });
 }

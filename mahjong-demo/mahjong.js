@@ -136,11 +136,11 @@ function extendKong(t) {
   group.push(...M.h[0].splice(k, 1));
   M.sel = -1;
   M.claim = 0;
-  effect("补杠");
+  M.move = ["补杠", t];
   draw(0, true);
 }
 function kong(i, t) {
-  effect("暗杠");
+  M.move = ["暗杠", t];
   M.sel = -1;
   M.claim = i;
   let a = M.h[i];
@@ -209,7 +209,7 @@ function respond(action, j = 0) {
     a.push(t);
     return endM(j, false);
   }
-  effect(action === "杠" ? "明杠" : action);
+  m.move = [action === "杠" ? "明杠" : action, t];
   m.claim = j;
   let n = action === "碰" ? 3 : 4;
   for (let k = 1; k < n; k++) a.splice(a.indexOf(t), 1);
@@ -245,12 +245,12 @@ function endM(j, self) {
       : seats[j] +
           (self ? " · 自摸" : " · 胡牌 · " + seats[m.last[0]] + " 点炮"),
     `<div class="settle"><small>${rooms[m.r]}　/　场次倍率 ×${multi[m.r]}</small>
- ${j < 0 ? "牌墙已空" : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${0.35 + i * 0.24}s">${n}<b>+${x} 番</b></div>`).join("")}
+ ${j < 0 ? "牌墙已空" : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${2.15 + i * 0.28}s">${n}<b>+${x} 番</b></div>`).join("")}
  <div class="row"><span>本局积分<small>共 ${f} 番 · 每番 ${20 * multi[m.r]} 分</small></span><strong id="total">+0</strong></div></div>` +
       btn("再来一局", "mah()", "primary") +
       btn("返回大厅", "home()"),
   );
-  roll(v);
+  roll(v, j < 0 ? 0 : 2450);
   victory(
     j,
     self,

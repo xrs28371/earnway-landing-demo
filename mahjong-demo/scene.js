@@ -3,30 +3,160 @@ const sparrow = (i) =>
 function opening() {
   const layer = document.createElement("div");
   layer.id = "intro";
-  layer.innerHTML = `<div class="painting"><div class="gate"><i></i><i></i></div><b>云间雀舍</b>
- <div class="rain">${seq(80)
-   .map(
-     () =>
-       `<i style="left:${Math.random() * 105}%;animation-delay:-${Math.random()}s"></i>`,
-   )
-   .join("")}</div>
- ${seq(12)
-   .map(
-     (i) =>
-       `<div class="bird" style="--x:${i % 4 === 0 ? 40 : -90 + Math.random() * 40}vw;--y:${-60 + Math.random() * 104}vh;animation-delay:${2.57 + i * 0.095}s">${sparrow(i)}</div>`,
-   )
-   .join("")}</div>
- <div class="title">云间雀舍<small>中国麻将</small></div>${btn("跳过　›", "closeIntro()", "skip")}`;
+  layer.innerHTML = `<canvas></canvas><div class="title">云间雀舍<small>中国麻将</small></div>
+    ${seq(17).map(i=>`<div class="bird" style="--x:${i%4===0?53:-73-Math.random()*38}vw;--y:${-65+Math.random()*103}vh;animation-delay:${4.85+i*.071}s">${sparrow(i)}</div>`).join("")}
+    ${btn("跳过　›", "closeIntro()", "skip")}`;
   document.body.append(layer);
   app.inert = $("header").inert = true;
-  window.closeIntro = () => {
+  const canvas=layer.querySelector("canvas"), g=canvas.getContext("2d");
+  const street=new Image(), silk=new Image();
+  street.src=landscape;
+  silk.src=costume;
+  // 用原图透明通道再次遮罩，压低半透明边缘的亮色。
+  const actor=document.createElement("canvas");
+  const birds=layer.querySelectorAll(".bird");
+  const rain=seq(650).map(()=>[Math.random(),Math.random(),Math.random()]);
+  const smooth=v=>{v=Math.max(0,Math.min(v,1));return v*v*(3-2*v)};
+  let start,frame;
+  const timeout=setTimeout(()=>closeIntro(),7950);
+  window.closeIntro=()=>{
+    clearTimeout(timeout);
+    cancelAnimationFrame(frame);
     layer.remove();
     app.inert = $("header").inert = false;
   };
-  layer.addEventListener("animationend", (e) => {
-    if (e.target === layer) closeIntro();
-  });
-  setTimeout(closeIntro, 6300);
+  layer.onanimationend=e=>{if(e.target===layer) closeIntro()};
+  function haze(x,y,w,h,color){
+    g.save();
+    g.translate(x,y);g.scale(w,h);
+    const light=g.createRadialGradient(0,0,0,0,0,1);
+    light.addColorStop(0,color);light.addColorStop(1,color.slice(0,7)+"00");
+    g.fillStyle=light;g.fillRect(-1,-1,2,2);g.restore();
+  }
+  function ring(x,y,p,r){
+    g.strokeStyle=`rgba(217,243,236,${.55*(1-p)})`;
+    g.lineWidth=1.15;
+    g.beginPath();g.ellipse(x,y,r*p,r*p*.19,0,0,Math.PI*2);g.stroke();
+  }
+  function draw(now){
+    if(!layer.isConnected)return;
+    start??=now;
+    const t=(now-start)/1000;
+    frame=requestAnimationFrame(draw);
+    const density=Math.min(devicePixelRatio,2,1920/innerWidth);
+    const w=Math.round(innerWidth*density),h=Math.round(innerHeight*density);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    const walk=Math.min(1,t/3.05),push=smooth((t-4.14)/.74),open=smooth((t-4.78)/1.45);
+    const doorX=1072,x=440+walk*(doorX-621)+push*22+open*52;
+    const y=813-66*walk;
+    const zoom=1+.26*smooth((t-1.6)/2.2)+.21*open;
+    const scale=Math.max(w/1600,h/900)*zoom;
+    const left=Math.min(0,Math.max(w-1600*scale,w*.5-(x+35+open*95)*scale));
+    const top=Math.min(0,Math.max(h-900*scale,h*.52-(490+65*walk)*scale));
+    g.setTransform(scale,0,0,scale,left,top);
+    g.drawImage(street,0,0,1600,900);
+    birds.forEach(b=>{
+      b.style.left=(left+doorX*scale)/density+"px";
+      b.style.top=(top+470*scale)/density+"px";
+    });
+    for(let j=0;j<9;j++)
+      haze((j*277+t*34)%2100-250,390+j%3*116+16*Math.sin(t+j),400,85,"#d9eeeb38");
+    g.fillStyle="#efd19a";g.textAlign="center";g.font="72px brush,serif";
+    g.fillText("云间雀舍",doorX,178);
+    for(const lx of [685,1436]){
+      haze(lx,242,151,178,"#ff721b"+Math.round(79+16*Math.sin(t*6)).toString(16));
+      haze(lx,789,69,165,"#ff942735");
+    }
+    if(open){
+      const dx=846,dy=214,dw=452,dh=457;
+      const glow=g.createLinearGradient(0,dy,0,dy+dh);
+      glow.addColorStop(0,"#75401d");glow.addColorStop(.6,"#fff1b9");glow.addColorStop(1,"#e29542");
+      g.fillStyle=glow;g.fillRect(dx,dy,dw,dh);
+      // 门内一进回廊，近柱与远窗之间留出透光的纵深。
+      g.save();
+      g.fillStyle="#49200fd9";
+      g.fillRect(dx,dy,dw,95);
+      for(const offset of [-174,-126,126,174]){
+        g.fillRect(doorX+offset-10,dy,20,dh);
+        haze(doorX+offset,386,43,78,"#ffa539dd");
+      }
+      g.globalAlpha=.58;
+      g.drawImage(street,846*street.width/1600,214*street.height/900,
+        452*street.width/1600,457*street.height/900,doorX-116,308,232,250);
+      g.fillStyle="#401c12";
+      for(let j=0;j<4;j++)g.fillRect(dx,550+j*j*11,dw,4+j);
+      g.restore();
+      for(let side of [0,1]){
+        const width=dw/2*(1-.81*open);
+        g.drawImage(street,(dx+side*dw/2)*street.width/1600,dy*street.height/900,
+          dw/2*street.width/1600,dh*street.height/900,dx+side*(dw-width),dy,width,dh);
+      }
+      g.save();g.globalAlpha=open;
+      haze(doorX,501,410,396,"#ffdc8dbb");
+      haze(doorX,705,292,115,"#ffcb7bbb");
+      haze(doorX,470,720,17,"#fff6cb99");g.restore();
+    }
+    // 以脚底为锚点，步幅和镜头推进分开计算。
+    const step=walk*16+1,phase=Math.sin(step*Math.PI);
+    const pose=t<3.05?[0,1,2,1][Math.round(step)%4]:t<3.29?1:t<3.6?3:t<4.18?4:t<4.37?3:t<4.56?1:t<5.58?5:1;
+    const cx=[126,353,584,126,359,590][pose]*1536/720;
+    const foot=[223,224,224,471,471,471][pose]*1536/720;
+    const height=490-51*walk;
+    const unit=height/(foot-(pose<3?4:516));
+    const base=y-6*phase**2;
+    haze(x,y,113,16,"#071616ce");
+    function figure(){
+      g.save();
+      g.translate(x,base);g.scale(unit,unit);
+      g.rotate(.012*Math.sin(t*5)+push*.017);
+      // 飘带与裙摆沿纵向分段随风摆动。
+      const sy=pose<3?0:512;
+      for(let row=0;row<492;row+=4){
+        const wind=Math.sin(t*5-row*.024)*(row<140?1:row<310?3:5);
+        g.drawImage(actor,pose%3*512,sy+row,512,4,pose%3*512-cx+wind,sy+row-foot,512,4.45);
+      }
+      g.restore();
+    }
+    g.save();g.translate(0,y*1.6);g.scale(1,-.6);g.globalAlpha=.23;figure();g.restore();
+    figure();
+    // 鬓发
+    g.save();g.translate(x,base-height*.79);
+    for(let j=0;j<5;j++){
+      g.strokeStyle="#24181399";g.lineWidth=.85;
+      g.beginPath();g.moveTo(-16,-1);
+      g.bezierCurveTo(-24,16,-26-j*3,22+Math.sin(t*6+j)*5,-44-j*4,35+7*Math.sin(t*4+j*.4));
+      g.stroke();
+    }
+    g.restore();
+    if(t<3.36)ring(x-20,y,(step/2)%1,77);
+    rain.forEach(([a,b,c],i)=>{
+      if(i<135)ring(a*1600,670+230*b,(c+t*1.4)%1,10+30*b);
+      const ry=((b+t*(.78+c*.69))%1)*960-40;
+      const rx=a*1720-ry*.115;
+      g.strokeStyle=`rgba(220,243,255,${.1+c*.32})`;
+      g.lineWidth=.52+c;
+      g.beginPath();g.moveTo(rx,ry);g.lineTo(rx-1-c*3,ry+10+c*24);g.stroke();
+      if(i<90&&open){
+        const p=(a+t*.73)%1;
+        haze(doorX-800*p*(b-.27),520-530*p*c,2+4*b,2+4*b,"#ffdc85cc");
+      }
+    });
+    for(let j=0;j<16;j++){
+      const px=527+j*68, p=(t*1.53+j*.618)%1;
+      haze(px-9*p,62+658*p*p,2,4+10*p,"#d9ffffce");
+      ring(px-9,720,(p+.15)%1,26);
+    }
+    haze(x-190+62*t,730,440,66,"#d3e3e52e");
+  }
+  Promise.all([street.decode(),silk.decode()]).then(()=>{
+    actor.width=silk.naturalWidth;actor.height=silk.naturalHeight;
+    const ink=actor.getContext("2d");
+    ink.drawImage(silk,0,0);
+    ink.globalCompositeOperation="destination-in";
+    ink.drawImage(silk,0,0);
+    ink.drawImage(silk,0,0);
+    if(layer.isConnected)frame=requestAnimationFrame(draw);
+  }).catch(closeIntro);
 }
 function sound(notes, step = 95) {
   let m = M;
@@ -40,6 +170,7 @@ function victory(j, self, caption) {
   if (j < 0) effect("流局");
   else {
     const scene = effect("胡", null, 0, caption);
+    stageTiles(scene, M.h[j].concat(M.open[j].flat()).map(t => tile(t)), "胡", [], M.h[j].length - 1);
     scene.insertAdjacentHTML(
       "beforeend",
       seq(19)
@@ -57,7 +188,7 @@ function victory(j, self, caption) {
           { filter: "brightness(2.8)", offset: 0.65 },
           { transform: "none", filter: "brightness(1)" },
         ],
-        { duration: 440, delay: 2000 + i * 80, fill: "backwards" },
+        { duration: 440, delay: 1380 + i * 31, fill: "backwards" },
       ),
     );
   }
@@ -255,9 +386,12 @@ function renderTable(cmd, listen) {
     $(".tools button:last-child").disabled = true;
     return;
   }
-  if (listen && !M.listening) effect("听牌");
+  if (listen && !M.listening && M.mode !== "end" && M.claim == null) {
+    const layer = effect("听牌");
+    stageTiles(layer, [...document.querySelectorAll(".listen .tile")].map(el => el.outerHTML), "听牌");
+  }
   M.listening = !!listen;
-  if (M.fetch != null) {
+  if (M.fetch != null && M.claim == null) {
     fly(
       $(turn ? ".rack" + turn + " .back:last-child" : ".hand .tile:last-child"),
     );
@@ -273,9 +407,18 @@ function renderTable(cmd, listen) {
     M.fresh = false;
   }
   if (M.claim != null) {
-    document
-      .querySelectorAll(".g" + M.claim + " span:last-child .tile")
-      .forEach((el, i) => fly(el, M.origin, i * 55));
+    const seat = M.claim, [word, t] = M.move;
+    const group = M.open[seat].findIndex(a => a[0] === t);
+    const targets = [...document.querySelectorAll(`.g${seat} span:nth-child(${group + 1}) > .tile`)];
+    const layer = effect(word);
+    const faces = targets.map(() => seat && word === "暗杠" ? hiddenFace() : tile(t));
+    if (word !== "碰") {
+      faces.push(seat ? hiddenFace() : tile(M.h[0].at(-1)));
+      targets.push($(seat ? ".rack" + seat + " .back:last-child" : ".hand .tile:last-child"));
+    }
+    stageTiles(layer, faces, word, targets);
+    delete M.fetch;
+    delete M.move;
     delete M.claim;
   }
 }
