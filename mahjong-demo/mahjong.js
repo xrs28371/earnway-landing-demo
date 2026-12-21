@@ -57,9 +57,8 @@ function mah() {
     sel: -1,
     turn: 0,
   };
-  app.innerHTML =
-    gameBar("中国麻将", "mrules", "mah") + '<main class="felt"></main>';
-  draw(0);
+  M.mode = "deal";
+  startTable();
 }
 function mrules() {
   pop(
@@ -94,22 +93,7 @@ function showM() {
     cmd =
       M.options.map((t) => btn(t, `respond('${t}')`, "primary")).join("") +
       btn("过", "passM()", "mini");
-  let group = (i) =>
-    open[i].map((a) => "<span>" + tiles(a) + "</span>").join("");
-  $(".felt").innerHTML =
-    seq(4)
-      .map(
-        (i) =>
-          `<div class="seat s${i} ${i === turn ? "current" : ""}"><div>${seats[i]}　${h[i].length} 张</div><div class="backs">${i ? "<i></i>".repeat(h[i].length) : ""}</div><div class="groups">${group(i)}</div></div><div class="river r${i}">${tiles(river[i])}</div>`,
-      )
-      .join("") +
-    `
- <div class="hub"><small>余牌</small><big>${w.length}</big><small>${mode === "end" ? "已结束" : mode === "ask" ? "可响应" : turn ? "思考中" : "请出牌"}</small>${M.last ? "<div>" + seats[M.last[0]].split(" ")[0] + " " + tn(M.last[1]) + "</div>" : ""}</div>
- <div class="dock"><div class="commands"><span>${listen ? "听 " + listen : my ? (sel < 0 ? "点选手牌，再点出牌" : "已选 " + tn(hand[sel])) : mode === "ask" ? "打出 " + tn(M.last[1]) : M.info || ""}</span>${cmd}</div><div class="hand ${M.drawn ? "drawn" : ""}">${hand.map((t, i) => tile(t, i)).join("")}</div></div>`;
-  $(".felt").insertAdjacentHTML(
-    "beforeend",
-    `<div class="tools"><small>${rooms[M.r]} ×${multi[M.r]}</small>${btn("☺ 常用语", "talk()")}${btn("提示", "hint()")}${btn(M.auto ? "取消托管" : "托管", "M.auto=!M.auto;showM()", M.auto ? "chosen" : "")}</div>`,
-  );
+  renderTable(cmd, listen);
   clearTimeout(autoId);
   if (M.auto && (my || mode === "ask"))
     autoId = setTimeout(() => {
@@ -119,24 +103,6 @@ function showM() {
       } else if (M.options.includes("胡")) respond("胡");
       else passM();
     }, 780);
-  if (M.fresh) {
-    let target = $(".r" + M.last[0] + " .tile:last-child");
-    if (target && M.origin) {
-      let rect = target.getBoundingClientRect(),
-        o = M.origin;
-      target.style.setProperty(
-        "--dx",
-        o.x + o.width / 2 - rect.x - rect.width / 2 + "px",
-      );
-      target.style.setProperty(
-        "--dy",
-        o.y + o.height / 2 - rect.y - rect.height / 2 + "px",
-      );
-      target.classList.add("fly");
-    }
-    tone(445, 0.19);
-    M.fresh = false;
-  }
 }
 function draw(i, back = false) {
   let m = M,
@@ -147,6 +113,7 @@ function draw(i, back = false) {
   m.turn = i;
   m.mode = i ? "bot" : "play";
   m.info = seats[i] + " 摸牌";
+  m.fetch = i;
   showM();
   if (i)
     timer = setTimeout(() => {
@@ -157,7 +124,9 @@ function draw(i, back = false) {
     }, 620);
 }
 function kong(i, t) {
-  flash("杠");
+  flash("暗杠");
+  M.sel = -1;
+  M.claim = i;
   let a = M.h[i];
   M.h[i] = a.filter((v) => v !== t);
   M.open[i].push(Array(4).fill(t));
@@ -176,7 +145,9 @@ function drop(i, k) {
   let m = M,
     a = m.h[i],
     t = a.splice(k, 1)[0];
-  let source = i ? $(".s" + i) : document.querySelectorAll(".hand .tile")[k];
+  let source = i
+    ? $(".rack" + i + " .back:last-child")
+    : document.querySelectorAll(".hand .tile")[k];
   m.origin = source?.getBoundingClientRect();
   sortHand(a);
   m.river[i].push(t);
@@ -222,7 +193,8 @@ function respond(action, j = 0) {
     a.push(t);
     return endM(j, false);
   }
-  flash(action);
+  flash(action === "杠" ? "明杠" : action);
+  m.claim = j;
   let n = action === "碰" ? 3 : 4;
   for (let k = 1; k < n; k++) a.splice(a.indexOf(t), 1);
   m.open[j].push(Array(n).fill(t));
@@ -237,6 +209,7 @@ function endM(j, self) {
   let m = M;
   if (m.mode === "end") return;
   m.mode = "end";
+  m.sel = -1;
   m.info = "本局结束";
   let base = j < 0 ? 0 : win(m.h[j]),
     g = j < 0 ? 0 : m.open[j].filter((a) => a.length === 4).length,
@@ -250,7 +223,10 @@ function endM(j, self) {
     ["杠牌", g],
   ].filter((a) => a[1]);
   pop(
-    j < 0 ? "流局" : seats[j] + (self ? " · 自摸" : " · 胡牌"),
+    j < 0
+      ? "流局"
+      : seats[j] +
+          (self ? " · 自摸" : " · 胡牌 · " + seats[m.last[0]] + " 点炮"),
     `<div class="settle"><small>${rooms[m.r]}　/　场次倍率 ×${multi[m.r]}</small>
  ${j < 0 ? "牌墙已空" : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${0.35 + i * 0.24}s">${n}<b>+${x} 番</b></div>`).join("")}
  <div class="row"><span>本局积分<small>共 ${f} 番 · 每番 ${20 * multi[m.r]} 分</small></span><strong id="total">+0</strong></div></div>` +
@@ -258,7 +234,13 @@ function endM(j, self) {
       btn("返回大厅", "home()"),
   );
   roll(v);
-  if (v) celebrate("胡");
+  flash(
+    j < 0 ? "流局" : "胡",
+    modal,
+    j < 0
+      ? "牌墙已空"
+      : seats[j] + (self ? " 自摸" : " 胡牌 · " + seats[m.last[0]] + " 点炮"),
+  );
 }
 function recommend() {
   let h = M.h[0],

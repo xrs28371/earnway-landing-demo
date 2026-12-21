@@ -29,8 +29,10 @@ function mute() {
   tone();
 }
 function level(i) {
-  let v = user.wins, step = 3;
-  return (["初入","熟手","雅士","名家","雀圣"][
+  let v = user.wins,
+    step = 3;
+  return (
+    ["初入", "熟手", "雅士", "名家", "雀圣"][
       Math.min(4, Math.max(0, Math.floor(v / step)))
     ] +
     " " +
@@ -54,10 +56,6 @@ function selectRoom(i, r) {
       .querySelectorAll(".tabs button")
       .forEach((b, j) => b.classList.toggle("chosen", j === r));
   }
-}
-function cards() {
-  const i = 0;
-  return `<div class="suite"><button class="game g0" onclick="mah()"><div class="scenery">${hills()}<div class="mist"></div></div><div class="art">${tile(27) + tile(2) + tile(31)}</div><div class="copy"><small>—　四 人 经 典　·　136 张</small><h1>${[..."中国麻将"].map((t,j)=>'<i style="animation-delay:'+j*.115+'s">'+t+'</i>').join("")}<span>雅集</span></h1><small>${level(i)}</small><label>${rooms[room[i]]}入座　⟶</label></div><i class="shine"></i></button><div class="tabs">${rooms.map((n, r) => btn(n + "　×" + multi[r] + "<small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(" + i + "," + r + ")", r === room[i] ? "chosen" : "")).join("")}</div></div>`;
 }
 function welfare() {
   daily();
@@ -103,41 +101,6 @@ function weekly(i) {
   if (!page) home();
   missions();
   tip("积分 +100");
-}
-function flash(word, root = app) {
-  root.querySelector(".mark")?.remove();
-  let el = document.createElement("div");
-  el.className = "mark";
-  el.textContent = word;
-  root.append(el);
-  el.onanimationend = (e) => {
-    if (e.target === el && !e.pseudoElement) el.remove();
-  };
-  setTimeout(() => el.remove(), 1100);
-  tone(300, 0.55);
-}
-function celebrate(word) {
-  const layer = document.createElement("div");
-  layer.className = "celebrating";
-  layer.setAttribute("popover", "manual");
-  modal.append(layer);
-  layer.showPopover?.();
-  setTimeout(() => layer.remove(), 3100);
-  layer.insertAdjacentHTML(
-    "beforeend",
-    '<div class="festival">' +
-      seq(innerWidth < 650 ? 26 : 65)
-        .map(
-          (i) =>
-            `<i style="left:${Math.random() * 105 - 6}%;animation-delay:${Math.random() * 0.8 - 0.48}s"></i>`,
-        )
-        .join("") +
-      "</div>",
-  );
-  flash(word, layer);
-  [523, 659, 784, 1046].forEach((n, i) =>
-    setTimeout(() => tone(n, 0.6), 150 * i),
-  );
 }
 function roll(v) {
   const el = $("#total"),
