@@ -4,7 +4,7 @@ const glyphs = "车马象士将砲卒车马相仕帅炮兵",
 function disk(p, real = false) {
   return `<span class="disk ${side(p) > 0 ? "red" : ""}">${
     real
-      ? seq(9)
+      ? seq(13)
           .map((i) => `<i style="transform:translateZ(${i}px)"></i>`)
           .join("")
       : ""
@@ -157,6 +157,7 @@ function choose(j) {
   if (busy || end || s !== 1) return;
   if (side(b[j]) === 1) {
     C.sel = sel === j ? -1 : j;
+    if (C.sel >= 0) effect("选中", $('[data-j="' + j + '"]'));
     paint();
   } else if (sel >= 0 && moves(b, s, sel).some((a) => a[1] === j)) play(sel, j);
   else {
@@ -191,15 +192,36 @@ function play(i, j) {
       [{ opacity: 1 }, { transform: "translateZ(35px) scale(.3)", opacity: 0 }],
       { duration: 195, delay: 120, fill: "forwards" },
     );
+  const defending = check(b, s);
+  effect("走子", el);
+  for (let k = 1; k <= 3; k++) {
+    let ghost = el.cloneNode(true);
+    ghost.removeAttribute("data-j");
+    ghost.style.pointerEvents = "none";
+    el.parentNode.append(ghost);
+    ghost.animate(
+      [
+        { opacity: 0.33, transform: "translateZ(22px)" },
+        {
+          opacity: 0,
+          transform: `translate3d(${(X(j) - X(i)) * 10.75}%,${-dy * 10.75}%,20px)`,
+        },
+      ],
+      { duration: 315, delay: k * 32, fill: "both" },
+    ).onfinish = () => ghost.remove();
+  }
   el.classList.remove("lift");
   el.style.cssText = position(j) + ";transition:none";
-  const offset = (f,z) => ({
-    transform: `translate3d(${(X(i)-X(j))*1000/9.3*f}%,${dy*1000/9.3*f}%,${z}px)`
+  const offset = (f, z) => ({
+    transform: `translate3d(${(((X(i) - X(j)) * 1000) / 9.3) * f}%,${((dy * 1000) / 9.3) * f}%,${z}px)`,
   });
   el.animate(
     [
-      offset(1,s===1?23:0), offset(.94,37), offset(.5,48),
-      offset(.04,32), offset(0,0),
+      offset(1, s === 1 ? 23 : 0),
+      offset(0.94, 37),
+      offset(0.5, 48),
+      offset(0.04, 32),
+      offset(0, 0),
     ],
     320,
   );
@@ -225,19 +247,29 @@ function play(i, j) {
     )
       c.end = "和棋";
     paint();
-    tone(dest ? 470 : 930, .066);
-    if (dest) burst(j);
+    tone(dest ? 470 : 930, 0.066);
+    if (dest) {
+      burst(j);
+      fracture(j, b[j]);
+      effect("吃子", $('[data-j="' + j + '"]'));
+    }
+    if (defending && !c.end) effect("应将", null, dest ? 600 : 0);
     if (c.end) return settle();
-    if (check(c.b, c.s)) flash("将军");
+    if (check(c.b, c.s)) effect("将军", null, dest ? 650 : 0);
     if (dest) $(".last[data-j='" + j + "']").classList.add("strike");
     if (c.s === -1)
-      timer = setTimeout(() => play(...best(c.b, -1, normal)), 450);
+      timer = setTimeout(
+        () => play(...best(c.b, -1, normal)),
+        check(c.b, c.s) ? (dest ? 1530 : 880) : 450,
+      );
   }, 330);
 }
 function undo() {
   let c = C;
   if (c.ms || c.end || !c.hist.length) return tip("当前无法悔棋");
   clearTimeout(timer);
+  clearEffects();
+  effect("悔棋");
   let r = c.hist.splice(c.hist.length % 2 ? -1 : -2)[0];
   Object.assign(c, { b: r.b, sel: -1, s: 1, busy: false });
   paint();
@@ -286,6 +318,11 @@ function tick() {
       (t, k) => (k ? "黑 " : "红 ") + Math.max(0, t / 1000).toFixed(1) + " 秒",
     )
     .join("　");
+  c.warned ??= [];
+  if (c.ms[i] > 0 && c.ms[i] <= 10000 && !c.warned[i]) {
+    c.warned[i] = true;
+    effect("限时");
+  }
   if (c.ms[i] <= 0) {
     c.end = (i ? "红" : "黑") + "方胜 · 超时";
     settle();
@@ -298,6 +335,7 @@ function settle() {
   c.sel = -1;
   clearInterval(clockId);
   clearTimeout(timer);
+  const before = level(1).split(" ")[0];
   let ok = c.end.startsWith("红"),
     v = 0,
     d = 0;
@@ -313,7 +351,7 @@ function settle() {
     d = ok ? 30 : c.end === "和棋" ? 0 : -15;
     user.rating += d;
   }
-  finish("c", v, c.end, ok);
+  const completed = finish("c", v, c.end, ok);
   paint();
   if (c.puzzle == null)
     $(".seal").textContent = rooms[c.r] + " · ×" + multi[c.r] + "　" + level(1);
@@ -329,19 +367,26 @@ function settle() {
       ),
   );
   roll(v);
-  const reason = ["将死","困毙","超时"].find(w => c.end.includes(w));
-  if (ok) celebrate(c.puzzle != null ? "闯关成功" : reason || "胜");
-  else {
-    const layer = document.createElement("div");
-    layer.className = "celebrating";
-    layer.setAttribute("popover","manual");
-    modal.append(layer);
-    layer.showPopover?.();
-    flash(reason || (c.puzzle != null ? "惜败" : c.end),layer);
-    setTimeout(() => layer.remove(),1100);
+  const reason = ["将死", "困毙", "超时"].find((w) => c.end.includes(w));
+  let delay = c.hist.at(-1)?.text.endsWith("×") ? 640 : 0;
+  if (reason && reason !== "超时") {
+    effect(reason, null, delay);
+    delay += scores[reason][3] - 130;
   }
+  if (ok && c.puzzle != null) {
+    effect("残局通关", null, delay);
+    delay += 960;
+  }
+  effect("结算", null, delay);
+  delay += 920;
+  if (before !== level(1).split(" ")[0]) {
+    effect("晋级", null, delay);
+    delay += 1500;
+  }
+  if (completed) effect("任务完成", null, delay);
 }
 function review(k) {
+  clearEffects();
   modal.close();
   let c = C;
   if (!c.end || k < 0 || k > c.hist.length) return;

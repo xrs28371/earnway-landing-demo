@@ -61,6 +61,7 @@ function head() {
     `<div class="bar"><button class="brand" onclick="home()"><svg width="38" height="38" viewBox="0 0 40 40" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="20" cy="20" r="18"/><path d="M3 25L16 10L29 26H10L24 12L37 25M13 31H27"/></svg>云间雀舍</button>${btn("游戏大厅", "home()", page ? "" : "active")}${btn("会员中心", "member()")}<span class="grow"></span>${btn(localStorage.mahjongQuiet === "1" ? "静音" : "♫ 音效", "mute()", "sound")}${btn(coin + num(user.points), "ledger()", "gold")}${btn(avatar() + nameKey, "member()", "profile")}</div>`;
 }
 function enter(p) {
+  clearEffects();
   clearTimeout(tipTimer);
   $("#toast").className = "";
   clearTimeout(timer);
@@ -101,6 +102,11 @@ function earn(t, v) {
 }
 function finish(k, v, t, won = v > 0) {
   daily();
+  const completed =
+    !user.done[1] ||
+    (won && !user.done[2]) ||
+    user.weekly[0] === 4 ||
+    (won && user.weekly[1] === 1);
   user[k]++;
   user.weekly[0]++;
   if (won) {
@@ -110,6 +116,7 @@ function finish(k, v, t, won = v > 0) {
   user.done[1] = true;
   if (won) user.done[2] = true;
   earn(t, v);
+  return completed;
 }
 function ledger() {
   pop(
@@ -146,6 +153,7 @@ function claim(i) {
       : title === "每日福利"
         ? welfare
         : member)();
+  effect(i < 0 ? "签到" : "任务完成");
   tip("积分 +" + (reward[i] || 20));
 }
 function taskList(full = false) {

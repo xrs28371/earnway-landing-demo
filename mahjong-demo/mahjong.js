@@ -38,7 +38,7 @@ function tile(t, i) {
       face += `<g transform="translate(${x} ${y}) scale(${n === 1 ? 2.7 : n <= 4 ? 1.37 : 1})" fill="${c}">${t < 18 ? '<circle r="10"/><circle r="6" fill="none" stroke="#f8e9ba" stroke-width="1.6"/><circle r="2" fill="#fceac9"/>' : '<path d="M-6 -11H6V-7H4V-2H6V2H4V7H6V11H-6V7H-4V2H-6V-2H-4V-7H-6Z"/><path stroke="white" d="M-2 -9V9"/>'}</g>`;
     });
   }
-  return `<span class="tile ${i != null && M.sel === i ? "selected" : ""}" title="${tn(t)}" ${i == null ? "" : `onclick="pick(${i})"`}><svg viewBox="0 0 72 96">${face}</svg></span>`;
+  return `<span class="tile ${i != null && M.sel === i ? "selected" : ""}" title="${tn(t)}" ${i == null ? "" : `onclick="pick(${i})"`}><i class="depth"></i><svg viewBox="0 0 72 96">${face}</svg></span>`;
 }
 let M;
 const seats = ["东 · 我", "南 · 清风", "西 · 明月", "北 · 竹影"],
@@ -63,7 +63,7 @@ function mah() {
 function mrules() {
   pop(
     "麻将规则",
-    "<p>四人使用 136 张牌，无花牌。东家先摸，依东南西北轮流摸打。点牌抬起，再点一次或按出牌。可碰、明杠、暗杠，不吃、不补杠。杠后从墙尾补牌。</p><p>四组顺子或刻子（杠算一组）加一对将为 1 番，门清七对为 4 番，四张相同可作两对。自摸、每杠各加 1 番。胡牌优先，多人可胡时按顺序取首家。牌墙摸尽无人胡则流局。</p><p>胡牌每番奖励 20 积分乘场次倍率，每胜三局晋级，其余不扣分。听牌提示按牌型计算，不扣除桌上已见牌。</p>",
+    "<p>四人使用 136 张牌，无花牌。东家先摸，依东南西北轮流摸打。点牌抬起，再点一次或按出牌。可碰、明杠、暗杠，碰后可补杠，不吃。杠后从墙尾补牌。</p><p>四组顺子或刻子（杠算一组）加一对将为 1 番，门清七对为 4 番，四张相同可作两对。自摸、每杠各加 1 番。胡牌优先，多人可胡时按顺序取首家。牌墙摸尽无人胡则流局。</p><p>胡牌每番奖励 20 积分乘场次倍率，每胜三局晋级，其余不扣分。听牌提示按牌型计算，不扣除桌上已见牌。</p>",
   );
 }
 function waits(a) {
@@ -87,6 +87,12 @@ function showM() {
       for (let t of new Set(hand))
         if (count(hand, t) === 4)
           cmd += btn("暗杠 " + tn(t), "kong(0," + t + ")", "mini");
+    if (w.length)
+      for (const group of open[0]) {
+        const t = group[0];
+        if (group.length === 3 && hand.includes(t))
+          cmd += btn("补杠 " + tn(t), "extendKong(" + t + ")", "mini");
+      }
     cmd += btn("出牌", "pick(M.sel)", "primary");
   }
   if (mode === "ask")
@@ -123,8 +129,18 @@ function draw(i, back = false) {
       drop(i, discard(a));
     }, 620);
 }
+function extendKong(t) {
+  const group = M.open[0].find((a) => a.length === 3 && a[0] === t),
+    k = M.h[0].indexOf(t);
+  if (M.mode !== "play" || !M.w.length || !group || k < 0) return;
+  group.push(...M.h[0].splice(k, 1));
+  M.sel = -1;
+  M.claim = 0;
+  effect("补杠");
+  draw(0, true);
+}
 function kong(i, t) {
-  flash("暗杠");
+  effect("暗杠");
   M.sel = -1;
   M.claim = i;
   let a = M.h[i];
@@ -193,7 +209,7 @@ function respond(action, j = 0) {
     a.push(t);
     return endM(j, false);
   }
-  flash(action === "杠" ? "明杠" : action);
+  effect(action === "杠" ? "明杠" : action);
   m.claim = j;
   let n = action === "碰" ? 3 : 4;
   for (let k = 1; k < n; k++) a.splice(a.indexOf(t), 1);
@@ -215,7 +231,8 @@ function endM(j, self) {
     g = j < 0 ? 0 : m.open[j].filter((a) => a.length === 4).length,
     f = base + g + (self ? 1 : 0),
     v = j === 0 ? 20 * f * multi[m.r] : 0;
-  finish("m", v, v ? "麻将胡牌" : "麻将完局");
+  const before = level(0).split(" ")[0];
+  const completed = finish("m", v, v ? "麻将胡牌" : "麻将完局");
   showM();
   let rows = [
     [base === 4 ? "七对" : "平胡", base],
@@ -234,13 +251,19 @@ function endM(j, self) {
       btn("返回大厅", "home()"),
   );
   roll(v);
-  flash(
-    j < 0 ? "流局" : "胡",
-    modal,
+  victory(
+    j,
+    self,
     j < 0
-      ? "牌墙已空"
-      : seats[j] + (self ? " 自摸" : " 胡牌 · " + seats[m.last[0]] + " 点炮"),
+      ? ""
+      : seats[j] + (self ? " · 自摸" : " · " + seats[m.last[0]] + " 点炮"),
   );
+  let delay = j < 0 ? 2000 : 4270;
+  if (before !== level(0).split(" ")[0]) {
+    effect("晋级", null, delay);
+    delay += 1500;
+  }
+  if (completed) effect("任务完成", null, delay);
 }
 function recommend() {
   let h = M.h[0],

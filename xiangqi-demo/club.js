@@ -7,30 +7,57 @@ let room = [0, 0],
   autoId,
   ctx;
 function tone(hz = 540, d = 0.16) {
-  if (localStorage.xiangqiQuiet === "1" || !window.AudioContext) return;
-  ctx ??= new AudioContext();
-  let o = ctx.createOscillator(),
-    g = ctx.createGain(),
-    t = ctx.currentTime;
-  o.frequency.value = hz;
-  o.frequency.exponentialRampToValueAtTime(hz * 0.65, t + d);
-  g.gain.setValueAtTime(0.055, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(ctx.destination);
-  o.start();
-  o.stop(t + d);
+  try {
+    if (localStorage.xiangqiQuiet === "1" || !window.AudioContext) return;
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+      return;
+    }
+    let o = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = ctx.currentTime;
+    o.frequency.value = hz;
+    o.frequency.exponentialRampToValueAtTime(hz * 0.65, t + d);
+    g.gain.setValueAtTime(0.055, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(t + d);
+  } catch {
+    /* 无音频设备时继续画面 */
+  }
 }
 document.addEventListener("pointerdown", (e) => {
   if (e.target.closest("button,.tile,.cell")) tone(780, 0.09);
 });
+function drum() {
+  if (localStorage.xiangqiQuiet === "1" || ctx?.state !== "running") return;
+  try {
+    const hit = ctx.createOscillator(),
+      envelope = ctx.createGain(),
+      now = ctx.currentTime;
+    hit.frequency.setValueAtTime(182, now);
+    hit.frequency.exponentialRampToValueAtTime(46, now + 0.19);
+    envelope.gain.setValueAtTime(0.24, now);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.73);
+    hit.connect(envelope).connect(ctx.destination);
+    hit.start(now);
+    hit.stop(now + 0.75);
+  } catch {
+    /* 设备被系统收回 */
+  }
+}
 function mute() {
   localStorage.xiangqiQuiet = localStorage.xiangqiQuiet === "1" ? "0" : "1";
   head();
   tone();
 }
 function level(i) {
-  let v = user.rating, step = 100;
-  return (["业余","棋士","棋师","大师","国手"][
+  let v = user.rating,
+    step = 100;
+  return (
+    ["业余", "棋士", "棋师", "大师", "国手"][
       Math.min(4, Math.max(0, Math.floor(v / step)))
     ] +
     " " +
@@ -57,7 +84,7 @@ function selectRoom(i, r) {
 }
 function cards() {
   const i = 1;
-  return `<div class="suite"><button class="game g1" onclick="chess()"><div class="scenery">${hills()}<div class="mist"></div></div><div class="art">${disk("h") + disk("K")}</div><div class="copy"><small>—　楚 河 汉 界　·　3D 对 弈</small><h1>${[..."中国象棋"].map((t,j)=>'<i style="animation-delay:'+j*.115+'s">'+t+'</i>').join("")}<span>对弈</span></h1><small>${level(i)}</small><label>${rooms[room[i]]}入座　⟶</label></div><i class="shine"></i></button><div class="tabs">${rooms.map((n, r) => btn(n + "　×" + multi[r] + "<small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(" + i + "," + r + ")", r === room[i] ? "chosen" : "")).join("")}</div></div>`;
+  return `<div class="suite"><button class="game g1" onclick="chess()"><div class="scenery">${hills()}<div class="mist"></div></div><div class="art">${disk("h") + disk("K")}</div><div class="copy"><small>—　楚 河 汉 界　·　3D 对 弈</small><h1>${[..."中国象棋"].map((t, j) => '<i style="animation-delay:' + j * 0.115 + 's">' + t + "</i>").join("")}<span>对弈</span></h1><small>${level(i)}</small><label>${rooms[room[i]]}入座　⟶</label></div><i class="shine"></i></button><div class="tabs">${rooms.map((n, r) => btn(n + "　×" + multi[r] + "<small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(" + i + "," + r + ")", r === room[i] ? "chosen" : "")).join("")}</div></div>`;
 }
 function welfare() {
   daily();
@@ -102,42 +129,8 @@ function weekly(i) {
   earn("每周任务", 100);
   if (!page) home();
   missions();
+  effect("任务完成");
   tip("积分 +100");
-}
-function flash(word, root = app) {
-  root.querySelector(".mark")?.remove();
-  let el = document.createElement("div");
-  el.className = "mark";
-  el.textContent = word;
-  root.append(el);
-  el.onanimationend = (e) => {
-    if (e.target === el && !e.pseudoElement) el.remove();
-  };
-  setTimeout(() => el.remove(), 1100);
-  tone(300, 0.55);
-}
-function celebrate(word) {
-  const layer = document.createElement("div");
-  layer.className = "celebrating";
-  layer.setAttribute("popover", "manual");
-  modal.append(layer);
-  layer.showPopover?.();
-  setTimeout(() => layer.remove(), 3100);
-  layer.insertAdjacentHTML(
-    "beforeend",
-    '<div class="festival">' +
-      seq(innerWidth < 650 ? 26 : 65)
-        .map(
-          (i) =>
-            `<i style="left:${Math.random() * 105 - 6}%;animation-delay:${Math.random() * 0.8 - 0.48}s"></i>`,
-        )
-        .join("") +
-      "</div>",
-  );
-  flash(word, layer);
-  [523, 659, 784, 1046].forEach((n, i) =>
-    setTimeout(() => tone(n, 0.6), 150 * i),
-  );
 }
 function roll(v) {
   const el = $("#total"),

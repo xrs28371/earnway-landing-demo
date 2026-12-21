@@ -62,6 +62,7 @@ function head() {
     `<div class="bar"><button class="brand" onclick="home()"><svg width="38" height="38" viewBox="0 0 40 40" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="20" cy="20" r="18"/><path d="M10 10H30V30H10ZM10 10L30 30M10 30L30 10M20 5V35M5 20H35"/></svg>楚汉棋院</button>${btn("游戏大厅", "home()", page ? "" : "active")}${btn("会员中心", "member()")}<span class="grow"></span>${btn(localStorage.xiangqiQuiet === "1" ? "静音" : "♫ 音效", "mute()", "sound")}${btn(coin + num(user.points), "ledger()", "gold")}${btn(avatar() + nameKey, "member()", "profile")}</div>`;
 }
 function enter(p) {
+  clearEffects();
   clearTimeout(tipTimer);
   $("#toast").className = "";
   clearTimeout(timer);
@@ -102,15 +103,20 @@ function earn(t, v) {
 }
 function finish(k, v, t, won = v > 0) {
   daily();
+  const completed =
+    !user.done[1] ||
+    (won && !user.done[2]) ||
+    user.weekly[0] === 4 ||
+    (won && user.weekly[1] === 1);
   user[k]++;
   user.weekly[0]++;
   if (won) {
     user.weekly[1]++;
-    
   }
   user.done[1] = true;
   if (won) user.done[2] = true;
   earn(t, v);
+  return completed;
 }
 function ledger() {
   pop(
@@ -147,6 +153,7 @@ function claim(i) {
       : title === "每日福利"
         ? welfare
         : member)();
+  effect(i < 0 ? "签到" : "任务完成");
   tip("积分 +" + (reward[i] || 20));
 }
 function taskList(full = false) {
@@ -191,7 +198,7 @@ function member() {
     `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}${sign()}</div><p>象棋完局 ${user.c}　排名 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p><p>象棋 ${level(1)}</p><h3>每日任务${btn("赏金令 ›", "missions()")}</h3>${taskList()}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
   );
 }
-function hills(){
+function hills() {
   return '<div class="hills"></div>';
 }
 app.addEventListener("pointermove", (e) => {

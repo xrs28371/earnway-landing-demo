@@ -7,22 +7,47 @@ let room = [0, 0],
   autoId,
   ctx;
 function tone(hz = 540, d = 0.16) {
-  if (localStorage.mahjongQuiet === "1" || !window.AudioContext) return;
-  ctx ??= new AudioContext();
-  let o = ctx.createOscillator(),
-    g = ctx.createGain(),
-    t = ctx.currentTime;
-  o.frequency.value = hz;
-  o.frequency.exponentialRampToValueAtTime(hz * 0.65, t + d);
-  g.gain.setValueAtTime(0.055, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(ctx.destination);
-  o.start();
-  o.stop(t + d);
+  try {
+    if (localStorage.mahjongQuiet === "1" || !window.AudioContext) return;
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+      return;
+    }
+    let o = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = ctx.currentTime;
+    o.frequency.value = hz;
+    o.frequency.exponentialRampToValueAtTime(hz * 0.65, t + d);
+    g.gain.setValueAtTime(0.055, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(ctx.destination);
+    o.start();
+    o.stop(t + d);
+  } catch {
+    /* 无音频设备时继续画面 */
+  }
 }
 document.addEventListener("pointerdown", (e) => {
   if (e.target.closest("button,.tile,.cell")) tone(780, 0.09);
 });
+function drum() {
+  if (localStorage.mahjongQuiet === "1" || ctx?.state !== "running") return;
+  try {
+    const hit = ctx.createOscillator(),
+      envelope = ctx.createGain(),
+      now = ctx.currentTime;
+    hit.frequency.setValueAtTime(182, now);
+    hit.frequency.exponentialRampToValueAtTime(46, now + 0.19);
+    envelope.gain.setValueAtTime(0.24, now);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.73);
+    hit.connect(envelope).connect(ctx.destination);
+    hit.start(now);
+    hit.stop(now + 0.75);
+  } catch {
+    /* 设备被系统收回 */
+  }
+}
 function mute() {
   localStorage.mahjongQuiet = localStorage.mahjongQuiet === "1" ? "0" : "1";
   head();
@@ -100,6 +125,7 @@ function weekly(i) {
   earn("每周任务", 100);
   if (!page) home();
   missions();
+  effect("任务完成");
   tip("积分 +100");
 }
 function roll(v) {
