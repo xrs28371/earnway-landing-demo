@@ -1,5 +1,6 @@
 // 名称对应轨迹、主色、基音、时长和震幅。短动作使用落点坐标。
 const scores = {
+  落地: ["quake", "#ffce77", 96, 580, 5],
   选中: ["target", "#ffdb87", 620, 450, 0],
   走子: ["blade", "#fff2c7", 290, 420, 1],
   吃子: ["shatter", "#ed9d54", 130, 930, 11],
@@ -56,16 +57,20 @@ function effect(word, anchor, delay = 0, caption = "") {
   g.scale(scale, scale);
   layer.append(canvas);
   const loud = kick >= 7,
-    gold = shape === "storm",
+    gold = ["arch", "coins", "crown", "scroll"].includes(shape),
     size = local
       ? Math.min(loud ? 205 : 98, u * 0.33)
       : u * (loud ? 0.65 : 0.43);
   let start, letter;
-  if (!local || loud) {
+  if (!local || loud || shape === "shield") {
     const label = document.createElement("div");
-    label.textContent = word;
-    const big = gold || shape === "alarm" || shape === "cross";
-    label.style.cssText = `position:absolute;left:50%;top:${local ? 32 : 48}%;translate:-50% -50%;white-space:nowrap;text-align:center;font:${u * (big ? 0.3 : loud ? 0.22 : 0.125)}px/1.1 var(--calligraphy);color:${color};background:linear-gradient(#fffde1 10%,${color} 53%,#ffefbe 72%,${color});background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px #692904) drop-shadow(0 7px 5px #130905) drop-shadow(0 0 18px ${color}80)`;
+    label.textContent = word === "吃子" ? "吃" : word;
+    const big =
+      shape === "shatter" ||
+      shape === "cage" ||
+      shape === "alarm" ||
+      shape === "cross";
+    label.style.cssText = `position:absolute;left:50%;top:${local ? 43 : 48}%;translate:-50% -50%;white-space:nowrap;text-align:center;font:${u * (big ? 0.39 : loud ? 0.22 : 0.125)}px/1.1 var(--calligraphy);color:${color};background:linear-gradient(#fffde1 10%,${color} 53%,#ffefbe 72%,${color});background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px #692904) drop-shadow(0 7px 5px #130905) drop-shadow(0 0 18px ${color}80)`;
     layer.append(label);
     if (caption) {
       const sub = document.createElement("div");
@@ -98,8 +103,10 @@ function effect(word, anchor, delay = 0, caption = "") {
     );
     letter.pause();
   }
+  layer.style.setProperty("--flare", color);
+  texture(shape);
   if (kick)
-    (modal.open ? modal : app).animate(
+    (modal.open ? modal : $(".stage") || app).animate(
       [0, -1, 0.8, -0.55, 0.32, -0.16, 0].map((n) => ({
         translate: `${kick * n}px ${kick * n * 0.55}px`,
       })),
@@ -111,13 +118,15 @@ function effect(word, anchor, delay = 0, caption = "") {
     }, i * 72),
   );
   if (loud)
-    for (const delay of [0, 160, 390])
+    for (const delay of [0, 105, 240, 390, 550])
       setTimeout(() => {
         if (layer.isConnected) drum();
       }, delay);
   const tau = Math.PI * 2,
     particles = Array.from(
-      { length: gold ? 540 : loud ? 155 : local ? 32 : 95 },
+      {
+        length: Math.round((loud ? 580 : local ? 90 : 246) * (lean ? 0.58 : 1)),
+      },
       (_, i) => ({
         a: i * 2.4,
         r: 0.25 + Math.random(),
@@ -215,6 +224,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       }
       g.restore();
     }
+    accents(g, shape, w, h, x, y, u, t, q, color, particles);
     particles.forEach(({ a, r, s, b }, i) => {
       let angle = a,
         d = q * r * size,
@@ -277,7 +287,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       g.translate(dx + Math.cos(angle) * d, dy + Math.sin(angle) * d);
       g.rotate(angle + t * 5 * b);
       g.fillStyle = i % 3 ? color : "#fff5c4";
-      if (shape === "shatter") {
+      if (shape === "shatter" && i % 3) {
         g.fillStyle = ["#190e08", "#bf8046", "#ffde9a", "#261710"][i % 4];
         g.beginPath();
         g.moveTo(-s * 2, s);
@@ -297,4 +307,389 @@ function effect(word, anchor, delay = 0, caption = "") {
   }
   requestAnimationFrame(frame);
   return layer;
+}
+
+// 落点冲击、屏幕题字与局势图案分层绘制
+function accents(g, shape, w, h, x, y, u, t, q, color, particles) {
+  g.save();
+  const r = u * 0.39;
+  g.globalCompositeOperation = "lighter";
+  const stroke = (points, width, ink = color) => {
+    g.beginPath();
+    for (const [a, b] of points) g.lineTo(a, b);
+    g.lineWidth = width;
+    g.strokeStyle = ink;
+    g.stroke();
+  };
+  if (shape === "quake") impact(g, 0, 0, u * 0.23, t);
+  if (shape === "target" || shape === "blade" || shape === "quake") {
+    glow(g, 0, 0, u * 0.13, "#ffb74599");
+    rays(
+      g,
+      0,
+      0,
+      u * 0.13,
+      t,
+      particles.map((p) => [p.b, p.s, p.r, p.a]),
+    );
+    g.restore();
+    return;
+  }
+  g.translate(w / 2 - x, h * 0.48 - y);
+  const violent = ["alarm", "shatter", "cross", "cage"].includes(shape);
+  if (violent) {
+    g.save();
+    g.globalCompositeOperation = "source-over";
+    g.rotate(-0.18);
+    // 浓墨、飞白、朱砂笔触
+    for (let j = 0; j < Math.min(185, particles.length); j++) {
+      const { a, b, s } = particles[j];
+      const d = Math.sin(a) * r * 0.45;
+      stroke(
+        [
+          [-q * r * (1.25 + b), d * 0.65 + r * 0.1],
+          [-r * 0.2, d],
+          [q * r * (1 + b * 0.85), d * 0.7 - r * 0.09],
+        ],
+        s * 1.8,
+        j % 7 ? "#120b08ca" : "#96290e9d",
+      );
+      g.fillStyle = j % 4 ? "#100a07" : "#aa3212";
+      g.beginPath();
+      g.arc(Math.cos(a) * r * (1 + b), d * 1.65, s, 0, 7);
+      g.fill();
+    }
+    g.restore();
+    rays(
+      g,
+      0,
+      0,
+      u * 0.86,
+      t,
+      particles.map((p) => [p.b, p.r, p.s / 7, p.a]),
+    );
+    glow(g, 0, 0, r * 1.4, "#ff75044d");
+  }
+  g.shadowColor = color;
+  g.shadowBlur = 12;
+  switch (shape) {
+    case "alarm":
+    case "clock":
+      if (shape === "clock") {
+        g.save();
+        for (let i = 0; i < 60; i++) {
+          g.rotate(Math.PI / 30);
+          if (i / 60 > t)
+            stroke(
+              [
+                [0, -r],
+                [0, -r * (i % 5 ? 0.94 : 0.83)],
+              ],
+              i % 5 ? 1 : 5,
+            );
+        }
+        g.rotate(t * 6.28);
+        stroke(
+          [
+            [0, r * 0.12],
+            [0, -r * 0.86],
+          ],
+          5,
+          "#ffdb89",
+        );
+        g.restore();
+      } else {
+        g.save();
+        g.globalCompositeOperation = "source-over";
+        g.fillStyle = `rgba(223,12,0,${0.13 + 0.12 * Math.cos(t * 19)})`;
+        g.fillRect(-w / 2, -h, w, h * 2);
+        g.restore();
+      }
+      g.globalAlpha *= 0.64 + 0.34 * Math.cos(19 * t);
+      for (const sign of [-1, 1]) {
+        for (let i = 0; i < 9; i++) {
+          const z = sign * (w / 2 - i * 5);
+          stroke(
+            [
+              [z, -h],
+              [z - sign * w * 0.12, h * 0.5],
+              [z - sign * w * 0.26, h],
+            ],
+            i ? 2 : 12,
+            "#bd1b08",
+          );
+        }
+      }
+      break;
+    case "cross":
+      g.save();
+      for (let j = 0; j < 11; j++) {
+        const pts = [[0, 0]];
+        for (let k = 1; k < 12; k++)
+          pts.push([r * k * q * 0.17, r * Math.cos(j + k * 7) * 0.068]);
+        g.save();
+        g.globalCompositeOperation = "source-over";
+        stroke(pts, 7, "#1e0e06");
+        g.restore();
+        stroke(pts, 2);
+        const [bx, by] = pts[5];
+        stroke(
+          [
+            [bx, by],
+            [bx + r * 0.08, by - r * 0.18],
+            [bx + r * 0.21, by - r * 0.29],
+          ],
+          1.6,
+        );
+        g.rotate(2.4);
+      }
+      g.restore();
+      for (const sign of [-1, 1]) {
+        const progress = Math.min(1, t * 5 - (sign === 1 ? 0.54 : 0));
+        if (progress < 0) continue;
+        const end = w * (progress - 0.5);
+        const slope = (sign * h * 0.9) / w;
+        glow(g, end, end * slope, r * 0.28, "#ffd36b");
+        for (const off of [-12, 0, 12])
+          stroke(
+            [
+              [-w / 2, (-w / 2) * slope + off],
+              [end, end * slope],
+            ],
+            off ? 1 : 17,
+            "#ff681346",
+          );
+        stroke(
+          [
+            [-w / 2, -sign * h * 0.45],
+            [end, (sign * end * h * 0.9) / w],
+          ],
+          6,
+          "#ffefbf",
+        );
+      }
+      break;
+    case "cage":
+      g.save();
+      g.globalCompositeOperation = "source-over";
+      g.shadowBlur = 0;
+      g.fillStyle = "#070b10ae";
+      for (const sign of [-1, 1]) {
+        for (let i = 0; i < 46; i++) {
+          const reach = h * q * (0.18 + 0.12 * Math.sin(i * 14) ** 2);
+          g.fillRect(
+            (i / 46 - 0.5) * w,
+            sign * h * 0.54,
+            w / 45,
+            -sign * reach,
+          );
+        }
+      }
+      g.restore();
+      for (let i = 0; i < 24; i++) {
+        const a = (i % 2 ? 1 : -1) * w * (1 - q + Math.floor(i / 2) / 22);
+        stroke(
+          [
+            [a, -h],
+            [a, h],
+          ],
+          3,
+        );
+      }
+      break;
+    case "shield":
+    case "arch":
+      if (shape === "shield") {
+        g.save();
+        g.rotate(-t * 1.2);
+        for (let j = 0; j < 8; j++) {
+          g.rotate(Math.PI / 4);
+          stroke(
+            [
+              [-r * 0.24, -r * q * 0.73],
+              [0, -r * q * 0.93],
+              [r * 0.24, -r * q * 0.73],
+            ],
+            3,
+          );
+        }
+        g.restore();
+      } else {
+        for (const side of [-1, 1]) {
+          for (let j = 0; j < 12; j++) {
+            const a = j * 0.16 - 0.92;
+            g.save();
+            g.translate(side * r * q * Math.cos(a), r * Math.sin(a));
+            g.rotate(side * (a - 0.8));
+            g.fillStyle = "#ffdb70ba";
+            g.beginPath();
+            g.ellipse(0, 0, r * 0.034, r * 0.11, 0, 0, 7);
+            g.fill();
+            g.restore();
+          }
+        }
+      }
+      for (let i = 0; i < 6; i++) {
+        g.beginPath();
+        g.ellipse(
+          0,
+          r * 0.54,
+          r * (1 + i * 0.034),
+          r * (0.96 + i * 0.04),
+          0,
+          Math.PI,
+          Math.PI * (1 + q),
+        );
+        g.strokeStyle = color;
+        g.lineWidth = i ? 1 : 5;
+        g.stroke();
+      }
+      break;
+    case "reverse":
+      for (let j = 0; j < 4; j++) {
+        const a = j * 1.57 - t * 9;
+        const d = r * (1.22 - q * 0.61);
+        g.beginPath();
+        g.arc(0, 0, d, a, a + 1.2);
+        g.lineWidth = 4;
+        g.strokeStyle = "#abedff";
+        g.stroke();
+        glow(g, d * Math.cos(a), d * Math.sin(a), r * 0.15, "#aefdf9");
+      }
+      for (let i = 0; i < 60; i++) {
+        g.rotate(Math.PI / 30);
+        stroke(
+          [
+            [0, r],
+            [0, r * (i % 5 ? 0.95 : 0.82)],
+          ],
+          2,
+        );
+      }
+      stroke(
+        [
+          [0, -r * 0.7],
+          [0, 0],
+          [r * Math.cos(-t * 14), r * Math.sin(-t * 14)],
+        ],
+        4,
+      );
+      break;
+    case "crown":
+      for (let j = 0; j < 7; j++) {
+        const a = (j - 3) * 0.22;
+        glow(g, r * Math.sin(a) * q, -r * Math.cos(a) * q, r * 0.14, "#ffd146");
+      }
+      g.scale(r * q, r * q);
+      stroke(
+        [
+          [-0.42, -0.42],
+          [-0.58, -0.86],
+          [-0.22, -0.64],
+          [0, -1],
+          [0.22, -0.64],
+          [0.58, -0.86],
+          [0.42, -0.42],
+          [-0.42, -0.42],
+        ],
+        0.036,
+      );
+      g.fillStyle = "#ec9f29a0";
+      g.fill();
+      break;
+    case "stars":
+      g.rotate(t);
+      for (let j = 0; j < 10; j++) {
+        g.rotate(Math.PI / 5);
+        const y = -r * (0.5 + q * 0.64) * (j % 2 ? 1 : 0.74),
+          d = r * 0.12 * Math.sin(t * 3.14);
+        stroke(
+          [
+            [0, y - d],
+            [0, y + d],
+          ],
+          3,
+          "#fff",
+        );
+        stroke(
+          [
+            [-d, y],
+            [d, y],
+          ],
+          3,
+          "#fff",
+        );
+        glow(g, 0, y, r * 0.16, "#9bffcb");
+      }
+      for (let i = 0; i < 5; i++) {
+        g.rotate(1.25664);
+        stroke(
+          [
+            [-r * 0.31, -r * 0.31],
+            [0, -r * q],
+            [r * 0.31, -r * 0.31],
+          ],
+          4,
+        );
+      }
+      break;
+    case "scroll":
+      g.save();
+      g.globalCompositeOperation = "source-over";
+      const silk = g.createLinearGradient(0, -r * 0.48, 0, r * 0.48);
+      ["#ffca6d", "#6e3012", "#36160c", "#743719", "#ffc266"].forEach((c, i) =>
+        silk.addColorStop(i / 4, c),
+      );
+      g.fillStyle = silk;
+      g.fillRect(-r * q, -r * 0.48, 2 * r * q, r * 0.96);
+      for (const side of [-1, 1]) {
+        stroke(
+          [
+            [-r * q, side * r * 0.39],
+            [r * q, side * r * 0.39],
+          ],
+          2,
+        );
+        for (const end of [-1, 1])
+          g.fillRect(end * r * q - 9, side * r * 0.53 - 10, 18, 20);
+      }
+      g.restore();
+      for (const sign of [-1, 1])
+        stroke(
+          [
+            [sign * r * q, -r * 0.51],
+            [sign * r * q, r * 0.51],
+          ],
+          11,
+        );
+      break;
+    case "coins":
+      for (let i = 0; i < 30; i++) {
+        const a = i * 2.4;
+        g.save();
+        g.globalCompositeOperation = "source-over";
+        g.translate(
+          Math.cos(a) * q * w * 0.45,
+          h * (0.4 + t * t - q * (0.71 + (i % 4) * 0.13)),
+        );
+        g.rotate(a + t * 3);
+        g.scale(0.16 + 0.84 * Math.abs(Math.sin(a + t * 10)), 1);
+        const d = u * 0.028;
+        g.fillStyle = "#ffc247";
+        g.strokeStyle = "#fff6ae";
+        g.lineWidth = d * 0.13;
+        g.beginPath();
+        g.arc(0, 0, d, 0, 7);
+        g.rect(-d * 0.32, -d * 0.32, d * 0.64, d * 0.64);
+        g.fill("evenodd");
+        g.stroke();
+        g.strokeStyle = "#994910";
+        g.lineWidth = d * 0.1;
+        g.beginPath();
+        g.arc(0, 0, d * 0.79, 0, 7);
+        g.stroke();
+        g.restore();
+      }
+  }
+  g.restore();
 }

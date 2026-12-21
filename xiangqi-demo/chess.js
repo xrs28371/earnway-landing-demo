@@ -4,8 +4,8 @@ const glyphs = "车马象士将砲卒车马相仕帅炮兵",
 function disk(p, real = false) {
   return `<span class="disk ${side(p) > 0 ? "red" : ""}">${
     real
-      ? seq(13)
-          .map((i) => `<i style="transform:translateZ(${i}px)"></i>`)
+      ? seq(19)
+          .map((i) => `<i style="transform:translateZ(${i * 0.174}cqw)"></i>`)
           .join("")
       : ""
   }<span>${glyph(p)}</span></span>`;
@@ -26,7 +26,7 @@ function grid() {
 function crules() {
   pop(
     "象棋规则",
-    "<p>红方先行。车直走，马走日且不能蹩腿，象走田不过河且不能塞眼。士斜行一步，将帅直行一步，均限九宫。炮隔一子吃，兵卒过河后可横行。</p><p>不能送将或将帅照面。被将且无解为将死，未被将但无路为困毙，均判负。相同局面且同方走棋第三次出现，或满 200 手和棋。</p><p>点击棋子再点目标。拖动棋盘调整视角，滚轮或加减缩放。悔棋退回到上次红方行动前。胜局 +60 积分乘场次倍率，段位胜 +30、负 −15，每 100 分晋级。进阶场与高手场负局分别扣 40、80 积分。</p>",
+    "<p>红方先行。车直走，马走日且不能蹩腿，象走田不过河且不能塞眼。士斜行一步，将帅直行一步，均限九宫。炮隔一子吃，兵卒过河后可横行。</p><p>不能送将或将帅照面。被将且无解为将死，未被将但无路为困毙，均判负。同方第三次回到同一局面，单方长将判负，其次判单方持续追捉同一无根子负，其余和棋。连续六十回合未吃子和棋。</p><p>点击棋子再点目标。拖动棋盘调整视角，滚轮或加减缩放。悔棋退回到上次红方行动前。胜局 +60 积分乘场次倍率，段位胜 +30、负 −15，每 100 分晋级。进阶场与高手场负局分别扣 40、80 积分。</p>",
   );
 }
 function chess(puzzle = null) {
@@ -108,6 +108,11 @@ function chess(puzzle = null) {
   paint();
 }
 function view() {
+  const board = $(".board"),
+    sun = ((36 - C.rot) * Math.PI) / 180;
+  board.style.setProperty("--sun", 108 - C.rot + "deg");
+  board.style.setProperty("--dx", Math.sin(sun) * 9 + "px");
+  board.style.setProperty("--dy", Math.cos(sun) * 9 + "px");
   $(".board").style.transform =
     `rotateX(${C.tilt}deg) rotateZ(${C.rot}deg) scale(${C.z})`;
 }
@@ -127,12 +132,22 @@ function paint() {
     last = hist[(C.step ?? hist.length) - 1],
     spots = sel < 0 ? [] : moves(b, s, sel).map((a) => a[1]),
     danger = check(b, s);
-  $("#pieces").innerHTML = squares
-    .map(
-      (j) =>
-        `<div data-j="${j}" style="${position(j)}" class="cell ${sel === j ? "lift" : ""} ${spots.includes(j) ? "spot" : ""} ${last?.move.includes(j) ? "last" : ""} ${danger && b[j] === (s === 1 ? "K" : "k") ? "danger" : ""}">${b[j] === "." ? "" : disk(b[j], true)}</div>`,
-    )
-    .join("");
+  const pieces = $("#pieces");
+  if (!pieces.children.length)
+    pieces.innerHTML = squares
+      .map((j) => `<div data-j="${j}" style="${position(j)}"></div>`)
+      .join("");
+  for (const j of squares) {
+    const el = pieces.children[j];
+    const style = `cell ${sel === j ? "lift" : ""} ${spots.includes(j) ? "spot" : ""} ${last?.move.includes(j) ? "last" : ""} ${danger && b[j] === (s === 1 ? "K" : "k") ? "danger" : ""}`;
+    if (el.className !== style) el.className = style;
+    if (el.dataset.piece !== b[j] || el.style.transition) {
+      el.getAnimations().forEach((a) => a.cancel());
+      el.style.cssText = position(j);
+      el.dataset.piece = b[j];
+      el.innerHTML = b[j] === "." ? "" : disk(b[j], true);
+    }
+  }
   $("#status").innerHTML =
     end ||
     (s === 1 ? "红方 · 请走棋" : "黑方 · 思考中") + (danger ? "　将军！" : "");
@@ -194,35 +209,40 @@ function play(i, j) {
     );
   const defending = check(b, s);
   effect("走子", el);
-  for (let k = 1; k <= 3; k++) {
-    let ghost = el.cloneNode(true);
+  const lift = s === 1 ? el.offsetWidth * 0.55 : 0;
+  const flight = (f, z) =>
+    `translate3d(${(X(j) - X(i)) * 107.53 * f}%,${-dy * 107.53 * f}%,${z}px)`;
+  const path = [
+    [0, lift],
+    [0.06, 37],
+    [0.5, 92],
+    [0.96, 32],
+    [1, 0],
+  ];
+  for (let k = 1; k <= 7; k++) {
+    let ghost = el.cloneNode(false);
+    ghost.innerHTML = disk(p);
+    ghost.className = "cell echo";
     ghost.removeAttribute("data-j");
     ghost.style.pointerEvents = "none";
     el.parentNode.append(ghost);
     ghost.animate(
-      [
-        { opacity: 0.33, transform: "translateZ(22px)" },
-        {
-          opacity: 0,
-          transform: `translate3d(${(X(j) - X(i)) * 10.75}%,${-dy * 10.75}%,20px)`,
-        },
-      ],
-      { duration: 315, delay: k * 32, fill: "both" },
+      path.map(([f, z], index) => ({
+        transform: flight(f, z),
+        opacity: index === 0 || index === 4 ? 0 : 0.5 - k * 0.045,
+      })),
+      { duration: 320, delay: k * 14, fill: "both" },
     ).onfinish = () => ghost.remove();
   }
   el.classList.remove("lift");
+  document
+    .querySelectorAll(".spot")
+    .forEach((flag) => flag.classList.remove("spot"));
   el.style.cssText = position(j) + ";transition:none";
-  const offset = (f, z) => ({
-    transform: `translate3d(${(((X(i) - X(j)) * 1000) / 9.3) * f}%,${((dy * 1000) / 9.3) * f}%,${z}px)`,
-  });
   el.animate(
-    [
-      offset(1, s === 1 ? 23 : 0),
-      offset(0.94, 37),
-      offset(0.5, 48),
-      offset(0.04, 32),
-      offset(0, 0),
-    ],
+    path.map(([f, z]) => ({
+      transform: flight(f - 1, z),
+    })),
     320,
   );
   timer = setTimeout(() => {
@@ -239,28 +259,47 @@ function play(i, j) {
         (check(c.b, -s) ? "将死" : "困毙");
     else if (c.puzzle != null && hist.length >= 2 * c.puzzle + 1)
       c.end = "步数已尽";
-    else if (
-      hist.length >= 200 ||
-      hist.filter(
-        (r, k) => k % 2 === hist.length % 2 && r.b.join("") === c.b.join(""),
-      ).length >= 2
-    )
-      c.end = "和棋";
+    else {
+      c.end = repetition(hist, c.b);
+      if (
+        !c.end &&
+        hist.length >= 120 &&
+        hist.slice(-120).every(({ b, move }) => b[move[1]] === ".")
+      )
+        c.end = "和棋";
+    }
     paint();
+    const landed = $('[data-j="' + j + '"] .disk');
+    landed.animate(
+      [
+        { transform: "scale(1.07,.91)" },
+        { transform: "translateZ(1.4cqw)" },
+        { transform: "none" },
+      ],
+      210,
+    );
+    drum();
+    effect("落地", $('[data-j="' + j + '"]'));
     tone(dest ? 470 : 930, 0.066);
     if (dest) {
       burst(j);
       fracture(j, b[j]);
       effect("吃子", $('[data-j="' + j + '"]'));
     }
-    if (defending && !c.end) effect("应将", null, dest ? 600 : 0);
+    let lead = dest ? 730 : 0;
+    if (defending && !c.end) {
+      const king = c.b.indexOf(s === 1 ? "K" : "k");
+      $('[data-j="' + king + '"]').classList.add("ward");
+      effect("应将", null, lead);
+      lead += 630;
+    }
     if (c.end) return settle();
-    if (check(c.b, c.s)) effect("将军", null, dest ? 650 : 0);
+    if (check(c.b, c.s)) effect("将军", null, lead);
     if (dest) $(".last[data-j='" + j + "']").classList.add("strike");
     if (c.s === -1)
       timer = setTimeout(
         () => play(...best(c.b, -1, normal)),
-        check(c.b, c.s) ? (dest ? 1530 : 880) : 450,
+        check(c.b, c.s) ? lead + 1050 : Math.max(450, lead - 200),
       );
   }, 330);
 }
@@ -268,11 +307,28 @@ function undo() {
   let c = C;
   if (c.ms || c.end || !c.hist.length) return tip("当前无法悔棋");
   clearTimeout(timer);
+  $("#pieces").replaceChildren();
   clearEffects();
   effect("悔棋");
-  let r = c.hist.splice(c.hist.length % 2 ? -1 : -2)[0];
+  const turns = c.hist.splice(c.hist.length % 2 ? -1 : -2);
+  const r = turns[0];
   Object.assign(c, { b: r.b, sel: -1, s: 1, busy: false });
   paint();
+  turns.reverse().forEach(({ move: [i, j] }, k) => {
+    const cell = $('[data-j="' + i + '"]');
+    cell.animate(
+      [
+        {
+          transform: `translate3d(${(X(j) - X(i)) * 107.53}%,${(Y(j) - Y(i)) * 107.53}%,10px)`,
+        },
+        {
+          transform: `translate3d(${(X(j) - X(i)) * 54}%,${(Y(j) - Y(i)) * 54}%,70px) rotateZ(-45deg)`,
+        },
+        { transform: "none" },
+      ],
+      { duration: 380, delay: k * 180, fill: "backwards" },
+    );
+  });
 }
 const puzzles = [
   ["双车锁关", { 3: "a", 13: "a", 33: "R", 40: "R" }],
@@ -319,9 +375,10 @@ function tick() {
     )
     .join("　");
   c.warned ??= [];
+  $("#clock").classList.toggle("urgent", c.ms[i] <= 10000);
   if (c.ms[i] > 0 && c.ms[i] <= 10000 && !c.warned[i]) {
     c.warned[i] = true;
-    effect("限时");
+    effect("限时", null, 0, "最后十秒");
   }
   if (c.ms[i] <= 0) {
     c.end = (i ? "红" : "黑") + "方胜 · 超时";
@@ -366,20 +423,24 @@ function settle() {
         c.puzzle != null ? "levels()" : "home()",
       ),
   );
-  roll(v);
+  const sheet = modal.querySelector("#total");
   const reason = ["将死", "困毙", "超时"].find((w) => c.end.includes(w));
   let delay = c.hist.at(-1)?.text.endsWith("×") ? 640 : 0;
   if (reason && reason !== "超时") {
-    effect(reason, null, delay);
+    effect(reason, null, delay, c.end.slice(0, 3));
     delay += scores[reason][3] - 130;
   }
   if (ok && c.puzzle != null) {
     effect("残局通关", null, delay);
     delay += 960;
   }
+  modal.style.setProperty("--wait", delay + "ms");
+  setTimeout(() => {
+    if (sheet.isConnected && modal.open) roll(v);
+  }, delay + 480);
   effect("结算", null, delay);
   delay += 920;
-  if (before !== level(1).split(" ")[0]) {
+  if (d > 0 && before !== level(1).split(" ")[0]) {
     effect("晋级", null, delay);
     delay += 1500;
   }

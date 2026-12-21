@@ -100,3 +100,46 @@ function best(b, s, normal = true) {
   }
   return m;
 }
+
+// 仅在同方第三次回到同局面时回看两个循环，按原始格号追踪被追的棋子。
+function repetition(hist, board) {
+  const matches = [];
+  const key = board.join("");
+  hist.forEach(({ b }, k) => {
+    if ((hist.length - k) % 2 === 0 && b.join("") === key) matches.push(k);
+  });
+  if (matches.length < 2) return "";
+  const ids = squares.slice();
+  const checks = [true, true],
+    targets = [new Set(ids), new Set(ids)];
+  for (const {
+    b,
+    move: [i, j],
+  } of hist.slice(matches.at(-2))) {
+    const next = moved(b, i, j),
+      s = side(b[i]),
+      k = s === 1 ? 0 : 1;
+    ids[j] = ids[i];
+    ids[i] = null;
+    const checking = check(next, -s);
+    checks[k] &&= checking;
+    if (checking) continue;
+    const chased = new Set();
+    if (!/[kp]/i.test(b[i])) {
+      for (const [, to] of moves(next, s, j)) {
+        if (!/[rheacp]/i.test(next[to])) continue;
+        if (next[to].toLowerCase() === "p" && (s === 1 ? Y(to) < 5 : Y(to) > 4))
+          continue;
+        const taken = moved(next, j, to);
+        const protectedPiece = moves(taken, -s).some(([, end]) => end === to);
+        if (!protectedPiece && !raw(next, to, j)) chased.add(ids[to]);
+      }
+    }
+    targets[k] = new Set([...targets[k]].filter((id) => chased.has(id)));
+  }
+  if (checks[0] !== checks[1])
+    return (checks[0] ? "黑" : "红") + "方胜 · 长将判负";
+  if (!checks[0] && !!targets[0].size !== !!targets[1].size)
+    return (targets[0].size ? "黑" : "红") + "方胜 · 长捉判负";
+  return "和棋";
+}

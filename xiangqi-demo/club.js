@@ -157,3 +157,40 @@ function takeGift() {
   if (!page) home();
   missions();
 }
+
+// 风声、木击与碎裂声共用短噪声源，滤波中心随动作扫动。
+function texture(shape) {
+  const score = {
+    blade: [450, 3600, 0.29, 0.09],
+    quake: [980, 180, 0.16, 0.22],
+    shatter: [5300, 340, 0.51, 0.32],
+    cross: [7800, 500, 0.55, 0.28],
+    reverse: [230, 4600, 0.65, 0.12],
+    shield: [3900, 740, 0.46, 0.1],
+    scroll: [1600, 300, 0.56, 0.09],
+    cage: [1200, 90, 0.64, 0.19],
+  }[shape];
+  if (!score || localStorage.xiangqiQuiet === "1" || ctx?.state !== "running")
+    return;
+  const [lo, hi, d, v] = score,
+    now = ctx.currentTime;
+  const source = ctx.createBufferSource(),
+    band = ctx.createBiquadFilter(),
+    volume = ctx.createGain();
+  const buf = ctx.createBuffer(
+    1,
+    Math.ceil(ctx.sampleRate * d),
+    ctx.sampleRate,
+  );
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  source.buffer = buf;
+  band.type = "bandpass";
+  band.frequency.setValueAtTime(lo, now);
+  band.frequency.exponentialRampToValueAtTime(hi, now + d);
+  volume.gain.setValueAtTime(0, now);
+  volume.gain.linearRampToValueAtTime(v, now + d * (lo < hi ? 0.65 : 0.05));
+  volume.gain.exponentialRampToValueAtTime(0.0001, now + d);
+  source.connect(band).connect(volume).connect(ctx.destination);
+  source.start(now);
+}
