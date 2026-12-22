@@ -24,7 +24,7 @@ function opening() {
   }
   function watchProgress() {
     clearTimeout(timer);
-    timer = setTimeout(enter, 8000);
+    timer = setTimeout(enter, 15000);
   }
   layer.onclick = clip.onended = clip.onerror = enter;
   clip.ontimeupdate = () => {
@@ -42,12 +42,15 @@ function opening() {
     if (parts.length) {
       const part = parts.shift();
       pending = document.createElement("script");
-      pending.src = base + "-" + part + ".js";
+      pending.src = base + "-" + part + ".js?v=1222u2";
       pending.onerror = enter;
       pending.onload = () => {
         if (!layer.isConnected) return;
         pending.remove();
-        if (part === "poster") clip.poster = window.introData.poster;
+        if (part === "poster") {
+          clip.poster = window.introData.poster;
+          layer.style.setProperty("--still", "url(" + clip.poster + ")");
+        }
         next();
       };
       document.head.append(pending);
