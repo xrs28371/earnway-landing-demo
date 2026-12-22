@@ -17,26 +17,26 @@ function loadUser() {
     m: 0,
     log: [["入社赠礼", 1200, new Date().toLocaleString()]],
   };
-  daily();
+  newDay();
   save();
 }
 function save() {
   localStorage.setItem("mahjong:" + nameKey, JSON.stringify(user));
 }
-function daily() {
+function newDay() {
   user.wins ??= 0;
   user.xp ??= 0;
-  user.aidCount ??= 0;
+  user.a\u0069dCount ??= 0;
   let monday = new Date();
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
   if (user.week !== monday.toDateString())
     Object.assign(user, {
       week: monday.toDateString(),
       weekly: [0, 0],
-      paid: [],
+      pa\u0069d: [],
     });
   if (user.date !== today())
-    Object.assign(user, { date: today(), aidCount: 0, done: [], taken: [] });
+    Object.assign(user, { date: today(), a\u0069dCount: 0, done: [], taken: [] });
 }
 loadUser();
 function tip(t) {
@@ -46,6 +46,7 @@ function tip(t) {
   tipTimer = setTimeout(() => ($("#toast").className = ""), 2200);
 }
 function pop(t, html) {
+  modal.classList.remove("reveal");
   modal.scrollTop = 0;
   modal.innerHTML = btn("×", "modal.close()", "close") + `<h2>${t}</h2>` + html;
   modal.showModal();
@@ -69,7 +70,7 @@ function enter(p) {
   clearTimeout(autoId);
   modal.close();
   page = p;
-  daily();
+  newDay();
   head();
   window.scrollTo(0, 0);
 }
@@ -101,7 +102,7 @@ function earn(t, v) {
   head();
 }
 function finish(k, v, t, won = v > 0) {
-  daily();
+  newDay();
   const completed =
     !user.done[1] ||
     (won && !user.done[2]) ||
@@ -132,8 +133,8 @@ function ledger() {
 }
 const tasks = ["每日签到", "完成一局麻将", "赢得一局麻将"],
   reward = [10, 30, 50];
-function claim(i) {
-  daily();
+function take(i) {
+  newDay();
   if (i < 0) {
     if (user.done[0]) return;
     user.done[0] = true;
@@ -160,7 +161,7 @@ function taskList(full = false) {
   return tasks
     .map(
       (t, i) =>
-        `<div class="row"><span>${t}　<b>+${reward[i]}</b>${full ? bar(+!!user.done[i], 1) : ""}</span>${user.taken[i] ? "<small>已领取</small>" : user.done[i] ? btn("领取", "claim(" + i + ")", "mini") : i ? btn("去对局 ›", "mah()", "link") : btn("去签到 ›", "claim(-1)", "link")}</div>`,
+        `<div class="row"><span>${t}　<b>+${reward[i]}</b>${full ? bar(+!!user.done[i], 1) : ""}</span>${user.taken[i] ? "<small>已领取</small>" : user.done[i] ? btn("领取", "take(" + i + ")", "mini") : i ? btn("去对局 ›", "mah()", "link") : btn("去签到 ›", "take(-1)", "link")}</div>`,
     )
     .join("");
 }
@@ -189,17 +190,19 @@ function ranking() {
 function sign() {
   return user.done[0]
     ? "<small>今日已签到</small>"
-    : btn("签到 +20", "claim(-1)", "mini");
+    : btn("签到 +20", "take(-1)", "mini");
 }
 function progression() {
-  const score = user.wins, step = 3;
-  const grade = Math.min(4,Math.floor(Math.max(0,score)/step));
-  const goal = (grade+1)*step;
-  const next = grade===4 ? "已达最高段位" : "距下一段还差 "+ (goal-score) +" 胜";
-  return `<section class="progression"><strong>${level(0)}</strong>${bar(grade===4?step:Math.max(0,score-grade*step),step)}<small>${next}</small></section>`;
+  const score = user.wins,
+    step = 3;
+  const grade = Math.min(4, Math.floor(Math.max(0, score) / step));
+  const goal = (grade + 1) * step;
+  const next =
+    grade === 4 ? "已达最高段位" : "距下一段还差 " + (goal - score) + " 胜";
+  return `<section class="progression"><strong>${level(0)}</strong>${bar(grade === 4 ? step : Math.max(0, score - grade * step), step)}<small>${next}</small></section>`;
 }
 function member() {
-  daily();
+  newDay();
   pop(
     "会员中心",
     `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}${sign()}</div><p>麻将完局 ${user.m}　本地模拟榜 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p>${progression()}<h3>每日任务${btn("赏金令 ›", "missions()")}</h3>${taskList()}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
@@ -208,14 +211,13 @@ function member() {
 function home() {
   enter("");
   room = room.map((r) => (fees[r] > user.points ? 0 : r));
-  app.innerHTML = `<main class="lobby"><section class="suite">
-  <div class="sample">${tiles([31,9,32])}</div>
-  <div class="variants">${[false,true].map(v=>btn(v?"可吃场":"经典场", "chiMode="+v+";home()",chiMode===v?"chosen":"")).join("")}</div>
-  <h1>中国麻将<i>雅集</i></h1>
+  app.innerHTML = `<article class="lobby"><section class="suite">
+  <div class="sample">${tiles([31, 9, 32])}</div>
+  <div class="variants">${[false, true].map((v) => btn(v ? "可吃场" : "经典场", "chiMode=" + v + ";home()", chiMode === v ? "chosen" : "")).join("")}</div>
+  <h1><canvas id="plaque" aria-label="中国麻将">中国麻将</canvas><span>中国麻将</span><i>雅集</i></h1>
   <div class="tabs">${rooms.map((n, r) => btn(n + " <b>×" + multi[r] + "</b><small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(0," + r + ")", r === room[0] ? "chosen" : "")).join("")}</div>
   <button class="primary start" onclick="mah()"><label>${rooms[room[0]]}入座　⟶</label></button>
   <p>${level(0)}</p></section>
-  <nav>${btn("每日福利", "welfare()")}${btn("赏金令 · Lv." + (1 + Math.floor(user.xp / 100)), "missions()")}${btn("积分排行榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录 / 注册", "login()")}</nav></main>`;
-  teahouse($(".lobby"));
-  exhibit3D($(".sample"));
+  <nav>${btn("每日福利", "welfare()")}${btn("赏金令 · Lv." + (1 + Math.floor(user.xp / 100)), "missions()")}${btn("积分排行榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录 / 注册", "login()")}</nav></article>`;
+  mount();
 }

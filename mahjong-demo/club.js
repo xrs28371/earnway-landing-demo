@@ -6,53 +6,6 @@ let room = [0, 0],
   clockId,
   autoId,
   ctx;
-function tone(hz = 540, d = 0.16) {
-  try {
-    if (localStorage.mahjongQuiet === "1" || !window.AudioContext) return;
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-      return;
-    }
-    let o = ctx.createOscillator(),
-      g = ctx.createGain(),
-      t = ctx.currentTime;
-    o.frequency.value = hz;
-    o.frequency.exponentialRampToValueAtTime(hz * 0.65, t + d);
-    g.gain.setValueAtTime(0.055, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(t + d);
-  } catch {
-    /* 无音频设备时继续画面 */
-  }
-}
-document.addEventListener("pointerdown", (e) => {
-  if (e.target.closest("button,.tile,.cell")) tone(780, 0.09);
-});
-function drum() {
-  if (localStorage.mahjongQuiet === "1" || ctx?.state !== "running") return;
-  try {
-    const hit = ctx.createOscillator(),
-      envelope = ctx.createGain(),
-      now = ctx.currentTime;
-    hit.frequency.setValueAtTime(182, now);
-    hit.frequency.exponentialRampToValueAtTime(46, now + 0.19);
-    envelope.gain.setValueAtTime(0.24, now);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.73);
-    hit.connect(envelope).connect(ctx.destination);
-    hit.start(now);
-    hit.stop(now + 0.75);
-  } catch {
-    /* 设备被系统收回 */
-  }
-}
-function mute() {
-  localStorage.mahjongQuiet = localStorage.mahjongQuiet === "1" ? "0" : "1";
-  head();
-  tone();
-}
 function level(i) {
   let v = user.wins,
     step = 3;
@@ -75,7 +28,13 @@ function allowed(r) {
 function selectRoom(i, r) {
   if (allowed(r)) {
     room[i] = r;
-    $(".suite").animate([{opacity:.72,scale:".99"},{opacity:1,scale:"1"}],320);
+    $(".suite").animate(
+      [
+        { opacity: 0.72, scale: ".99" },
+        { opacity: 1, scale: "1" },
+      ],
+      320,
+    );
     let suite = $(".suite");
     suite.querySelector("label").textContent = rooms[r] + "入座　⟶";
     suite
@@ -84,16 +43,16 @@ function selectRoom(i, r) {
   }
 }
 function welfare() {
-  daily();
+  newDay();
   pop(
     "每日福利",
-    `<div class="row">每日签到 ${sign()}</div><h3>续局赠礼</h3><p>低于 800 积分时，每日最多领取两次。<br>余额 ${num(user.points)} 分 · 今日已领 ${user.aidCount}/2</p><button class="primary" onclick="relief()" ${user.points >= 800 || user.aidCount >= 2 ? "disabled" : ""}>领取救济金 +300</button>`,
+    `<div class="row">每日签到 ${sign()}</div><h3>续局赠礼</h3><p>低于 800 积分时，每日最多领取两次。<br>余额 ${num(user.points)} 分 · 今日已领 ${user.a\u0069dCount}/2</p><button class="primary" onclick="relief()" ${user.points >= 800 || user.a\u0069dCount >= 2 ? "disabled" : ""}>领取救济金 +300</button>`,
   );
 }
 function relief() {
-  daily();
-  if (user.points >= 800 || user.aidCount >= 2) return;
-  user.aidCount++;
+  newDay();
+  if (user.points >= 800 || user.a\u0069dCount >= 2) return;
+  user.a\u0069dCount++;
   earn("救济金", 300);
   home();
   welfare();
@@ -103,7 +62,7 @@ function bar(v, n) {
   return '<progress value="' + v + '" max="' + n + '"></progress>';
 }
 function missions() {
-  daily();
+  newDay();
   pop(
     "云间赏金令",
     `<div class="pass"><strong>第 ${1 + Math.floor(user.xp / 100)} 级</strong>　${user.xp % 100} / 100 经验${bar(user.xp % 100, 100)}<small>每日任务 +20 经验 · 每周任务 +50 经验</small>${levelGift()}</div><h3>每日任务 <small>${user.done.filter(Boolean).length}/3</small></h3>${taskList(true)}<h3>每周任务 <small>周一更新</small></h3>${[
@@ -113,15 +72,15 @@ function missions() {
       .map((t, i) => {
         let n = [5, 2][i],
           v = Math.min(user.weekly[i], n);
-        return `<div class="row"><span class="grow">${t}　${v}/${n} ${bar(v, n)}</span><b>+100</b>${user.paid[i] ? "已领取" : v === n ? btn("领取", "weekly(" + i + ")", "mini") : "进行中"}</div>`;
+        return `<div class="row"><span class="grow">${t}　${v}/${n} ${bar(v, n)}</span><b>+100</b>${user.pa\u0069d[i] ? "已领取" : v === n ? btn("领取", "weekly(" + i + ")", "mini") : "进行中"}</div>`;
       })
       .join("")}`,
   );
 }
 function weekly(i) {
-  daily();
-  if (user.paid[i] || user.weekly[i] < [5, 2][i]) return;
-  user.paid[i] = true;
+  newDay();
+  if (user.pa\u0069d[i] || user.weekly[i] < [5, 2][i]) return;
+  user.pa\u0069d[i] = true;
   user.xp += 50;
   earn("每周任务", 100);
   if (!page) home();
