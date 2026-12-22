@@ -3,22 +3,26 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>云间雀舍 · 中国麻将</title>
-  <link rel="stylesheet" href="style.css?v=1222t" />
+  <link rel="stylesheet" href="style.css?v=1222r4" />
+  <link rel="stylesheet" href="finish.css?v=1222r4" />
   <body>
     <header></header>
     <div id="app"></div>
     <dialog></dialog>
     <div id="toast"></div>
-    <script src="rules.js"></script>
-    <script src="app.js"></script>
-    <script src="mahjong.js"></script>
-    <script src="club.js"></script>
-    <script src="effects.js"></script>
-    <script src="scene.js"></script>
-    <script src="opening.js?v=1222t"></script>
+    <script src="rules.js?v=1222r4"></script>
+    <script src="app.js?v=1222r4"></script>
+    <script src="mahjong.js?v=1222r4"></script>
+    <script src="club.js?v=1222r4"></script>
+    <script src="effects.js?v=1222r4"></script>
+    <script src="orbit.js?v=1222r4"></script>
+    <script src="scene.js?v=1222r4"></script>
+    <script src="opening.js?v=1222z"></script>
     <script>
       home();
       opening();
+      monitorView();
+      document.querySelector("#intro")?.addEventListener("click", e => e.stopImmediatePropagation(), true);
     </script>
   </body>
 </html>

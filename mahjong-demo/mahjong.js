@@ -38,9 +38,14 @@ function tile(t, i) {
       face += `<g transform="translate(${x} ${y}) scale(${n === 1 ? 2.7 : n <= 4 ? 1.37 : 1})" fill="${c}">${t < 18 ? '<circle r="10"/><circle r="6" fill="none" stroke="#f8e9ba" stroke-width="1.6"/><circle r="2" fill="#fceac9"/>' : '<path d="M-6 -11H6V-7H4V-2H6V2H4V7H6V11H-6V7H-4V2H-6V-2H-4V-7H-6Z"/><path stroke="white" d="M-2 -9V9"/>'}</g>`;
     });
   }
-  return `<span class="tile ${i != null && M.sel === i ? "selected" : ""}" title="${tn(t)}" ${i == null ? "" : `onclick="pick(${i})"`}><i class="depth"></i><svg viewBox="0 0 72 96">${face}</svg></span>`;
+  return `<span class="tile ${i != null && M.sel === i ? "selected" : ""}" title="${tn(t)}" ${i == null ? "" : `data-index="${i}"`}><i class="depth"></i><svg viewBox="0 0 72 96">${face}</svg></span>`;
 }
-let M;
+let M, chiMode = false;
+function runs(hand,t) {
+  if(t>=27) return [];
+  return [t-2,t-1,t].filter(n=>n>=0 && Math.floor(n/9)===Math.floor(t/9) &&
+    Math.floor((n+2)/9)===Math.floor(t/9) && [n,n+1,n+2].every(x=>x===t || hand.includes(x)));
+}
 const seats = ["东 · 我", "南 · 清风", "西 · 明月", "北 · 竹影"],
   sortHand = (a) => a.sort((x, y) => x - y),
   tiles = (a) => a.map((t) => tile(t)).join("");
@@ -49,7 +54,7 @@ function mah() {
   enter("m");
   let w = wall();
   M = {
-    r: room[0],
+    chi: chiMode, r: room[0],
     w,
     h: seq(4).map(() => sortHand(w.splice(0, 13))),
     open: seq(4).map(() => []),
@@ -63,7 +68,7 @@ function mah() {
 function mrules() {
   pop(
     "麻将规则",
-    "<p>四人使用 136 张牌，无花牌。东家先摸，依东南西北轮流摸打。点牌抬起，再点一次或按出牌。可碰、明杠、暗杠，碰后可补杠，不吃。杠后从墙尾补牌。</p><p>四组顺子或刻子（杠算一组）加一对将为 1 番，门清七对为 4 番，四张相同可作两对。自摸、每杠各加 1 番。胡牌优先，多人可胡时按顺序取首家。牌墙摸尽无人胡则流局。</p><p>胡牌每番奖励 20 积分乘场次倍率，每胜三局晋级，其余不扣分。听牌提示按牌型计算，不扣除桌上已见牌。</p>",
+    "<p>四人使用 136 张牌，无花牌。东家先摸，依东南西北轮流摸打。点牌抬起，再点一次或按出牌。可碰、明杠、暗杠，碰后可补杠。经典场不吃；可吃场仅可吃上家数牌组成顺子，胡、杠、碰优先。杠后从墙尾补牌。</p><p>四组顺子或刻子（杠算一组）加一对将为 1 番，门清七对为 4 番，四张相同可作两对。自摸、每杠各加 1 番。胡牌优先，多人可胡时按顺序取首家。牌墙摸尽无人胡则流局。</p><p>胡牌每番奖励 20 积分乘场次倍率，每胜三局晋级，其余不扣分。听牌提示按牌型计算，不扣除桌上已见牌。</p>",
   );
 }
 function waits(a) {
@@ -90,14 +95,14 @@ function showM() {
     if (w.length)
       for (const group of open[0]) {
         const t = group[0];
-        if (group.length === 3 && hand.includes(t))
+        if (group.length === 3 && group[1]===t && hand.includes(t))
           cmd += btn("补杠 " + tn(t), "extendKong(" + t + ")", "mini");
       }
     cmd += btn("出牌", "pick(M.sel)", "primary");
   }
   if (mode === "ask")
     cmd =
-      M.options.map((t) => btn(t, `respond('${t}')`, "primary")).join("") +
+      M.options.map((t) => btn(t.startsWith("吃") ? "吃 "+tn(+t.slice(1))+"–"+tn(+t.slice(1)+2) : t, `respond('${t}')`, "primary")).join("") +
       btn("过", "passM()", "mini");
   renderTable(cmd, listen);
   clearTimeout(autoId);
@@ -130,7 +135,7 @@ function draw(i, back = false) {
     }, 620);
 }
 function extendKong(t) {
-  const group = M.open[0].find((a) => a.length === 3 && a[0] === t),
+  const group = M.open[0].find((a) => a.length === 3 && a.every(v=>v===t)),
     k = M.h[0].indexOf(t);
   if (M.mode !== "play" || !M.w.length || !group || k < 0) return;
   group.push(...M.h[0].splice(k, 1));
@@ -157,19 +162,19 @@ function pick(i) {
     showM();
   }
 }
-function drop(i, k) {
+function drop(i, k, origin) {
   let m = M,
     a = m.h[i],
     t = a.splice(k, 1)[0];
   let source = i
     ? $(".rack" + i + " .back:last-child")
     : document.querySelectorAll(".hand .tile")[k];
-  m.origin = source?.getBoundingClientRect();
+  m.origin = origin || source?.getBoundingClientRect();
   sortHand(a);
   m.river[i].push(t);
   m.last = [i, t];
   m.sel = -1;
-  m.fresh = true;
+  m.latest = m.fresh = true;
   m.drawn = false;
   m.mode = "wait";
   m.info = seats[i] + " 打出 " + tn(t);
@@ -187,6 +192,10 @@ function drop(i, k) {
       )
         m.queue.push([j, action]);
     }
+  if(m.chi) {
+    const j=(i+1)%4;
+    for(const n of runs(m.h[j],t)) m.queue.push([j,"吃"+n]);
+  }
   showM();
   timer = setTimeout(passM, 360);
 }
@@ -195,8 +204,8 @@ function passM() {
   if (!m.queue.length) return draw((m.last[0] + 1) % 4);
   let [j, a] = m.queue.shift();
   if (j) return respond(a, j);
-  m.options = [a, ...m.queue.filter((e) => !e[0]).map((e) => e[1])];
-  m.queue = m.queue.filter((e) => e[0]);
+  m.options = [a];
+  while(m.queue.length && !m.queue[0][0]) m.options.push(m.queue.shift()[1]);
   m.mode = "ask";
   showM();
 }
@@ -204,6 +213,12 @@ function respond(action, j = 0) {
   let m = M,
     [i, t] = m.last,
     a = m.h[j];
+  const run = action.startsWith("吃") ? Number(action.slice(1)) : null;
+  if(run!==null) {
+    if(!m.chi || j!==(i+1)%4 || !runs(a,t).includes(run)) return;
+    action="吃";
+  }
+  m.latest = false;
   m.river[i].pop();
   if (action === "胡") {
     a.push(t);
@@ -211,9 +226,12 @@ function respond(action, j = 0) {
   }
   m.move = [action === "杠" ? "明杠" : action, t];
   m.claim = j;
-  let n = action === "碰" ? 3 : 4;
-  for (let k = 1; k < n; k++) a.splice(a.indexOf(t), 1);
-  m.open[j].push(Array(n).fill(t));
+  let n = action === "杠" ? 4 : 3;
+  const group = run===null ? Array(n).fill(t) : [run,run+1,run+2];
+  const needed=group.slice();
+  needed.splice(needed.indexOf(t),1);
+  for(const v of needed) a.splice(a.indexOf(v),1);
+  m.open[j].push(group);
   m.turn = j;
   m.info = seats[j] + " " + action + " " + tn(t);
   if (n === 4) return draw(j, true);
@@ -244,8 +262,8 @@ function endM(j, self) {
       ? "流局"
       : seats[j] +
           (self ? " · 自摸" : " · 胡牌 · " + seats[m.last[0]] + " 点炮"),
-    `<div class="settle"><small>${rooms[m.r]}　/　场次倍率 ×${multi[m.r]}</small>
- ${j < 0 ? "牌墙已空" : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${2.15 + i * 0.28}s">${n}<b>+${x} 番</b></div>`).join("")}
+    `<div class="settle ${j===0?"victor":"quiet"}"><small>${rooms[m.r]}　/　场次倍率 ×${multi[m.r]}</small>
+ ${j < 0 ? '<div class="sample">'+tiles([27,28,29,30])+'</div>牌墙已空' : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${2.15 + i * 0.28}s">${n}<b>+${x} 番</b></div>`).join("")}
  <div class="row"><span>本局积分<small>共 ${f} 番 · 每番 ${20 * multi[m.r]} 分</small></span><strong id="total">+0</strong></div></div>` +
       btn("再来一局", "mah()", "primary") +
       btn("返回大厅", "home()"),

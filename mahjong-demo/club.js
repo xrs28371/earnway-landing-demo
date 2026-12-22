@@ -75,6 +75,7 @@ function allowed(r) {
 function selectRoom(i, r) {
   if (allowed(r)) {
     room[i] = r;
+    $(".suite").animate([{opacity:.72,scale:".99"},{opacity:1,scale:"1"}],320);
     let suite = $(".suite");
     suite.querySelector("label").textContent = rooms[r] + "入座　⟶";
     suite

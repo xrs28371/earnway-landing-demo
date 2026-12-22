@@ -2,6 +2,7 @@
 const scores = {
   摸牌: ["spiral", "#91e2c8", 725, 440, 0],
   打牌: ["fan", "#ffcb74", 240, 480, 2],
+  吃: ["chain", "#78ffdd", 480, 1090, 7],
   碰: ["clash", "#ffb858", 185, 960, 9],
   明杠: ["pillar", "#ffd988", 310, 1040, 10],
   暗杠: ["eclipse", "#9ebfc4", 106, 1130, 11],
@@ -35,6 +36,9 @@ function effect(word, anchor, delay = 0, caption = "") {
   }
   const [shape, color, hz, life, kick] = scores[word],
     local = !!anchor;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const active = document.querySelectorAll(".spectacle");
+  if (active.length >= 4) active[0].remove();
   const layer = document.createElement("div");
   layer.className = "spectacle";
   layer.dataset.action = word;
@@ -59,6 +63,14 @@ function effect(word, anchor, delay = 0, caption = "") {
   canvas.style.cssText = "width:100%;height:100%";
   g.scale(scale, scale);
   layer.append(canvas);
+  // 同一动作的蓄光、冲击与余光跟随其时长。
+  const aura = document.createElement("i");
+  aura.style.cssText = `position:absolute;inset:0;background:radial-gradient(ellipse at ${x}px ${y}px,transparent 26%,${color}${local?"27":"51"} 88%,#12090785);pointer-events:none`;
+  layer.prepend(aura);
+  aura.animate([{opacity:0},{opacity:.22,offset:.13},{opacity:1,offset:.27},{opacity:0}],life);
+  const feedback = (modal.open && modal.querySelector("h2")) || document.querySelector("#status,.commands,header .coin") || document.querySelector("header");
+  feedback?.animate([{filter:"none"},{filter:`drop-shadow(0 0 8px ${color}) brightness(1.65)`,offset:.28},{filter:"none"}],life);
+  if(calm) canvas.style.opacity=".52";
   const loud = kick >= 7,
     gold = shape === "storm",
     size = local ? Math.min(116, u * 0.2) : u * (loud ? 0.65 : 0.43);
@@ -78,6 +90,7 @@ function effect(word, anchor, delay = 0, caption = "") {
     }
     const entry =
       {
+        chain: "translateX(-55vw) skewX(38deg)",
         clash: "scaleX(4) scaleY(.15)",
         pillar: "translateY(-50vh)",
         eclipse: "scale(.08) rotate(-45deg)",
@@ -100,7 +113,7 @@ function effect(word, anchor, delay = 0, caption = "") {
     );
     letter.pause();
   }
-  if (kick)
+  if (kick && !calm && !$(".table")?.manual?.())
     (modal.open ? modal : app).animate(
       [0, -1, 0.8, -0.55, 0.32, -0.16, 0].map((n) => ({
         translate: `${kick * n}px ${kick * n * 0.55}px`,
@@ -119,7 +132,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       }, delay);
   const tau = Math.PI * 2,
     particles = Array.from(
-      { length: gold ? 540 : loud ? 190 : local ? 32 : 95 },
+      { length: calm ? 12 : gold ? 540 : loud ? 190 : local ? 32 : 95 },
       (_, i) => ({
         a: i * 2.4,
         r: 0.25 + Math.random(),
@@ -128,7 +141,10 @@ function effect(word, anchor, delay = 0, caption = "") {
       }),
     );
   function frame(now) {
+    if(lightView && particles.length>68) particles.length=68;
+    if (!layer.isConnected) {layer.push?.cancel();return}
     start ??= now;
+    if(layer.push && layer.push.playState!=="idle")layer.push.currentTime=now-start;
     const t = Math.max(0, (now - start) / life);
     if (letter) letter.currentTime = now - start;
     if (layer.tileMotion) {
@@ -143,6 +159,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       !layer.isConnected ||
       (layer.parentNode === modal && !modal.open)
     ) {
+      layer.push?.cancel();
       layer.remove();
       return;
     }
@@ -170,7 +187,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       g.globalAlpha *=
         shape === "alarm" || shape === "clock"
           ? 0.75 + 0.24 * Math.cos(t * 19)
-          : 0.85;
+          : word.endsWith("杠") || word==="胡" ? .5 : .85;
       g.fillStyle = shade;
       g.fillRect(-x, -y, w, h);
       g.restore();
@@ -180,7 +197,7 @@ function effect(word, anchor, delay = 0, caption = "") {
     g.save();
     g.globalCompositeOperation = "lighter";
     const pulse = Math.sin(Math.PI * t);
-    const spokes = gold ? 12 : loud ? 8 : local ? 3 : 5;
+    const spokes = gold ? 6 : loud ? 0 : local ? 3 : 5;
     const spin = hz % 2 ? 1 : -1;
     const reach = size * (0.1 + q * (local ? 1.25 : 0.88));
     const glow = g.createRadialGradient(0, 0, 0, 0, 0, reach);
@@ -280,6 +297,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       }
       g.restore();
     }
+    emblem(g,shape,t,size,color);
     particles.forEach(({ a, r, s, b }, i) => {
       let angle = a,
         d = q * r * size,
@@ -291,6 +309,11 @@ function effect(word, anchor, delay = 0, caption = "") {
           break;
         case "fan":
           angle = -1.57 + (b - 0.5) * 2.6;
+          break;
+        case "chain":
+          dx = ((i%3)-1)*size*.4;
+          angle += 5*t;
+          d *= .32;
           break;
         case "clash":
           angle = (i % 2) * Math.PI + (b - 0.5) * 0.68;
@@ -402,6 +425,12 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
     : [[.24,155],[.28,320],[.85,460]];
   layer.notes = cues.map(([at, freq]) => [at, freq, ready || win ? .36 : .11]);
   layer.tileMotion = [];
+  if (win && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const push = row.animate([{scale:".65",rotate:"x 38deg"},{scale:"1.07",rotate:"x 0deg",offset:.48},{scale:"1.07",offset:.74},{scale:"1"}],{duration:life,fill:"both"});
+    push.pause();
+    layer.tileMotion.push(push);
+    layer.style.background="radial-gradient(ellipse at 50% 66%,#ffc35966,transparent 68%)";
+  }
   [...row.children].forEach((el, i) => {
     const mid = i - (faces.length - 1) / 2;
     const extra = kong && i === 4;
@@ -420,6 +449,10 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
       key(0,"translateY(100%) scale(.1)",0),
       key(.3,`translateY(${Math.abs(mid)*5-14}%) rotate(${mid*4}deg) scale(1.13)`,1,1.4),
       key(.55,"none")
+    ] : word === "吃" ? [
+      key(i*.08,"translate(-48vw,60%) rotate(-65deg)",0),
+      key(.27+i*.08,"translateY(-24%) rotate(8deg)",1,1.6),
+      key(.39+i*.08,"none")
     ] : word === "补杠" && i < 3 ? [
       key(0, "scale(.45)", 0),
       key(.15, "none"),
@@ -441,4 +474,87 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
     motion.pause();
     layer.tileMotion.push(motion);
   });
+}
+
+// 以牌列中心为原点，图形轮廓独立于粒子随机数。
+function emblem(g,shape,t,size,ink) {
+  g.save();
+  g.scale(size,size);
+  const q=Math.min(1,t*4);
+  g.globalAlpha=q*Math.min(1,(1-t)*3);
+  g.lineWidth=.005;g.strokeStyle=ink;
+  function ring(x,r,a=0,b=6.29){
+    g.beginPath();g.arc(x,0,r,a,b);g.stroke();
+  }
+  function path(points,fill){
+    g.beginPath();
+    for(const p of points)g.lineTo(...p);
+    if(fill){g.fillStyle=fill;g.fill()}else g.stroke();
+  }
+  switch(shape){
+    case "chain":
+      g.rotate(-.19);
+      for(let i=-1;i<=1;i++){
+        const x=i*(.47+.44*(1-q));
+        g.strokeStyle="#0e564c";g.lineWidth=.044;ring(x,.302,0,6.29*q);
+        g.strokeStyle="#b6fff0";g.lineWidth=.008;
+        for(const r of [.283,.32]) ring(x,r,0,6.29*q);
+        ring(x,.3,7*t+i,7*t+i+1.9);
+      }
+      break;
+    case "clash":
+      for(const sign of [-1,1]){
+        g.save();g.scale(sign,1);g.translate(.8*(1-q)+.22*t,0);
+        for(let j=0;j<9;j++){
+          let y=(j-4)*.07;
+          path([[1.6,y*1.3],[.1+Math.abs(y),y],[1.6,y-.07]],j%2?"#fdad3788":"#fff2beae");
+        }
+        path([[.74,-.45],[.19,0],[.74,.45],[.43,0]],"#fff4c8");
+        g.restore();
+      }
+      break;
+    case "pillar":
+      for(const i of [-3,-1,1,3]){
+        const x=i*.17;
+        const light=g.createLinearGradient(x-.08,0,x+.08,0);
+        light.addColorStop(0,"#ffbe2800");light.addColorStop(.5,"#fff6acdd");light.addColorStop(1,"#ffbe2800");
+        g.fillStyle=light;g.fillRect(x-.08,.45-2*q,.16,2*q);
+        path([[x-.08,.45-t],[x,.31-t],[x+.08,.45-t]]);
+      }
+      break;
+    case "eclipse":
+      g.scale(q,q);g.fillStyle="#061623ef";g.strokeStyle="#e6ffff";g.lineWidth=.018;ring(0,.47);g.fill();
+      for(let i=0;i<30;i++){
+        g.rotate(Math.PI/15);
+        path([[0,-.49],[.027,-.56],[0,-.61-.16*Math.cos(t*13+i)],[-.027,-.56]],i%3?"#99ccdf88":"#edffff");
+      }
+      break;
+    case "gather":
+      g.rotate(t*2);
+      for(let j=0;j<4;j++){
+        g.rotate(Math.PI/2);
+        const d=.29+.58*(1-q)+.06*Math.cos(12*t);
+        path([[d,0],[d+.25,-.26],[d+.18,0],[d+.25,.26]],"#e3ffc5db");
+        path([[d+.24,0],[d+.44,-.19],[d+.54,0],[d+.44,.19],[d+.24,0]]);
+      }
+      break;
+    case "storm":{
+      g.translate(0,.31);
+      const span=1.25*q,a=span/13;
+      g.rotate(-span);
+      for(let i=0;i<26;i++){
+        path([[0,0],[0,-1],[Math.sin(a),-Math.cos(a)]],i%2?"#fb9c2859":"#95280c6b");
+        path([[0,-.22],[0,-1]]);
+        for(const r of [.93,.89])ring(0,r,-Math.PI/2,-Math.PI/2+a);
+        g.rotate(a);
+      }
+      break;
+    }
+    case "petals":
+      g.rotate(t);
+      for(let i=0;i<8;i++){
+        g.rotate(Math.PI/4);g.beginPath();g.ellipse(.43,0,.24*q,.09,0,0,Math.PI*2);g.stroke();
+      }
+  }
+  g.restore();
 }

@@ -9,16 +9,25 @@ function sound(notes, step = 95) {
   );
 }
 function victory(j, self, caption) {
+  exhibit3D($(".result") || $(".settle .sample"), j < 0 ? 1300 : 3600);
+
   if (j < 0) effect("流局");
   else {
     const scene = effect("胡", null, 0, caption);
-    stageTiles(scene, M.h[j].concat(M.open[j].flat()).map(t => tile(t)), "胡", [], M.h[j].length - 1);
+    tableShot(scene, $(j ? ".rack" + j : ".axis0 .wall") || $(".hub"), true);
+    stageTiles(
+      scene,
+      M.h[j].concat(M.open[j].flat()).map((t) => tile(t)),
+      "胡",
+      [],
+      M.h[j].length - 1,
+    );
     scene.insertAdjacentHTML(
       "beforeend",
-      seq(19)
+      seq(13)
         .map(
           (i) =>
-            `<div class="bird flock" style="--x:${(i % 4 === 0 ? 1 : -1) * (36 + Math.random() * 54)}vw;--y:${-66 + Math.random() * 116}vh;animation-delay:${i * 0.043}s">${sparrow(i)}</div>`,
+            `<div class="bird flock" style="--x:${(i % 4 === 0 ? 1 : -1) * (36 + Math.random() * 54)}vw;--y:${-73 + Math.random() * 83}vh;animation-delay:${i * 0.043}s">${sparrow(i)}</div>`,
         )
         .join(""),
     );
@@ -37,29 +46,99 @@ function victory(j, self, caption) {
   effect("结算", null, j < 0 ? 1100 : 3330);
 }
 function camera() {
-  const table = $(".table");
-  let drag,
-    rx = innerWidth < 760 ? 25 : 32,
-    rz = 0;
-  table.onpointerdown = (e) => {
-    drag = [e.clientX, e.clientY, rx, rz];
-    table.setPointerCapture(e.pointerId);
+  const root = $(".felt"),
+    table = $(".table"),
+    s = { rot: 0, tilt: 49, z: 1 };
+  function drawView() {
+    const fit = 1 + 0.14 * Math.abs(Math.sin((s.rot * Math.PI) / 90));
+    table.style.transform = `rotateX(${s.tilt}deg) rotateZ(${s.rot}deg) scale(${s.z / fit})`;
+  }
+  orbit(
+    root,
+    table,
+    s,
+    drawView,
+    {
+      max: 1.53,
+      hit: (e) => e.target.closest(".hand .tile"),
+      tap(el) {
+        if (el?.isConnected) pick([...el.parentElement.children].indexOf(el));
+        else if (!el && M.sel >= 0) {
+          M.sel = -1;
+          showM();
+        }
+      },
+      pick(e) {
+        const el = e.target.closest(".hand .tile");
+        if (!el || M.mode !== "play" || M.auto) return;
+        const i = [...el.parentElement.children].indexOf(el);
+        const hint = document.createElement("div");
+        hint.className = "throwZone";
+        hint.textContent = "拖到此处出牌";
+        function inside(p) {
+          const b = hint.getBoundingClientRect();
+          return (
+            p.clientX > b.left &&
+            p.clientX < b.right &&
+            p.clientY > b.top &&
+            p.clientY < b.bottom
+          );
+        }
+        function clear() {
+          hint.remove();
+          el.style.transform = "";
+          el.classList.remove("held");
+        }
+        return {
+          move(p) {
+            if (!el.isConnected) return clear();
+            if (!hint.isConnected) {
+              root.append(hint);
+              el.classList.add("held");
+            }
+            hint.classList.toggle("armed", inside(p));
+            hint.textContent = inside(p) ? "松手出牌" : "拖到此处出牌";
+            el.style.transform = `translate3d(${p.clientX - e.clientX}px,${p.clientY - e.clientY - 12}px,8px) rotateX(-18deg) rotateY(10deg) scale(1.19)`;
+          },
+          cancel: clear,
+          drop(p) {
+            const valid =
+              el.isConnected && inside(p) && M.mode === "play" && !M.auto;
+            const origin = el.getBoundingClientRect();
+            clear();
+            if (valid) drop(0, i, origin);
+            else if (el.isConnected) {
+              M.sel = -1;
+              showM();
+            }
+          },
+        };
+      },
+    },
+    49,
+  );
+}
+function tableShot(layer, target, win = false) {
+  const node = $(".table");
+  if (node.manual()) return;
+  node.push?.cancel();
+  const r = target.getBoundingClientRect(),
+    b = $(".felt").getBoundingClientRect();
+  const x = (b.x + b.width / 2 - r.x - r.width / 2) * 0.65,
+    y = (b.y + b.height * 0.44 - r.y - r.height / 2) * 0.65;
+  const close = {
+    translate: x + "px " + y + "px",
+    scale: win ? "1.22" : "1.28",
   };
-  table.onpointermove = (e) => {
-    if (!drag) return;
-    rx = Math.max(8, Math.min(56, drag[2] + (drag[1] - e.clientY) * 0.23));
-    rz = Math.max(-28, Math.min(28, drag[3] + (e.clientX - drag[0]) * 0.16));
-    table.style.transform = `rotateX(${rx}deg) rotateZ(${rz}deg)`;
-  };
-  table.onlostpointercapture = () => (drag = null);
-  table.ondblclick = () => {
-    rx = innerWidth < 760 ? 25 : 32;
-    rz = 0;
-    table.style.transform = "";
-  };
+  const rest = { translate: "0 0", scale: "1" };
+  layer.push = node.push = node.animate(
+    [rest, { ...close, offset: 0.26 }, { ...close, offset: 0.54 }, rest],
+    { duration: scores[layer.dataset.action][3], easing: "ease-in-out" },
+  );
+  node.push.pause();
 }
 function startTable() {
-  app.innerHTML = `<main class="felt"><div class="rail">${btn("‹ 大厅", "home()")}<b>${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"></div><div id="surface"></div></div><div id="front"></div></main>`;
+  app.innerHTML = `<main class="felt"><div class="salon"><i></i><i></i></div><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"></div><div id="surface"></div></div><div id="front"></div></main>`;
   camera();
   renderTable("", "");
   effect("洗牌");
@@ -107,6 +186,7 @@ function startTable() {
     );
     timer = setTimeout(() => {
       $(".felt").classList.remove("dealing");
+      document.querySelectorAll(".felt .flight").forEach((el) => el.remove());
       draw(0);
     }, 1470);
   }, 1400);
@@ -166,7 +246,7 @@ function fly(
       },
       { opacity: 1, offset: 0.12 },
       {
-        transform: `translate(${dx * 0.45}px,${dy * 0.45 - 42}px) rotateX(56deg) scale(1.18)`,
+        transform: `translate3d(${dx * 0.45}px,${dy * 0.45 - 42}px,54px) rotateX(56deg) scale(1.18)`,
         offset: 0.55,
       },
       { transform: "none" },
@@ -193,7 +273,7 @@ function renderTable(cmd, listen) {
        '"><i class="depth"></i></i>',
    )
    .join("")}</div>
- <div class="river r${i}">${tiles(river[i])}</div>
+ <div class="river r${i} ${M.last?.[0] === i && M.latest ? "recent" : ""}">${tiles(river[i])}</div>
  <div class="groups g${i}">${open[i].map((a) => "<span>" + tiles(a) + "</span>").join("")}</div></div>`,
       )
       .join("");
@@ -216,7 +296,7 @@ function renderTable(cmd, listen) {
           ? "洗 牌"
           : mode === "play"
             ? M.sel < 0
-              ? "点选手牌，再点出牌"
+              ? "点两次或上拖出牌"
               : "已选 " + tn(h[0][M.sel])
             : mode === "ask"
               ? "打出 " + tn(M.last[1])
@@ -224,13 +304,18 @@ function renderTable(cmd, listen) {
     }${cmd}</div>
  <div class="hand ${M.drawn ? "drawn" : ""}">${h[0].map((t, i) => tile(t, i)).join("")}</div></div>
  <div class="tools">${btn("常用语", "talk()")}${btn("提示", "hint()")}${btn(M.auto ? "取消托管" : "托管", "M.auto=!M.auto;showM()", M.auto ? "chosen" : "")}</div>`;
+  $(".felt").dataset.phase = mode;
   if (deal) {
     $(".tools button:last-child").disabled = true;
     return;
   }
   if (listen && !M.listening && M.mode !== "end" && M.claim == null) {
     const layer = effect("听牌");
-    stageTiles(layer, [...document.querySelectorAll(".listen .tile")].map(el => el.outerHTML), "听牌");
+    stageTiles(
+      layer,
+      [...document.querySelectorAll(".listen .tile")].map((el) => el.outerHTML),
+      "听牌",
+    );
   }
   M.listening = !!listen;
   if (M.fetch != null && M.claim == null) {
@@ -246,17 +331,44 @@ function renderTable(cmd, listen) {
   if (M.fresh) {
     fly($(".r" + M.last[0] + " .tile:last-child"), M.origin);
     effect("打牌", $(".r" + M.last[0] + " .tile:last-child"));
+    if (!quietView.matches)
+      $(".r" + M.last[0] + " .tile:last-child").animate(
+        [
+          { transform: "translateZ(12px)" },
+          { transform: "scale(1.1,.9)" },
+          { transform: "translateZ(4px)" },
+          { transform: "none" },
+        ],
+        { delay: 310, duration: 190 },
+      );
     M.fresh = false;
   }
   if (M.claim != null) {
-    const seat = M.claim, [word, t] = M.move;
-    const group = M.open[seat].findIndex(a => a[0] === t);
-    const targets = [...document.querySelectorAll(`.g${seat} span:nth-child(${group + 1}) > .tile`)];
+    const seat = M.claim,
+      [word, t] = M.move;
+    const group =
+      word === "补杠"
+        ? M.open[seat].findIndex((a) => a.length === 4 && a[0] === t)
+        : M.open[seat].length - 1;
+    const targets = [
+      ...document.querySelectorAll(
+        `.g${seat} span:nth-child(${group + 1}) > .tile`,
+      ),
+    ];
     const layer = effect(word);
-    const faces = targets.map(() => seat && word === "暗杠" ? hiddenFace() : tile(t));
-    if (word !== "碰") {
+    const faces = targets.map((_, i) =>
+      seat && word === "暗杠" ? hiddenFace() : tile(M.open[seat][group][i]),
+    );
+    if (word.endsWith("杠")) {
+      tableShot(layer, targets[0] || $(".hub"));
       faces.push(seat ? hiddenFace() : tile(M.h[0].at(-1)));
-      targets.push($(seat ? ".rack" + seat + " .back:last-child" : ".hand .tile:last-child"));
+      targets.push(
+        $(
+          seat
+            ? ".rack" + seat + " .back:last-child"
+            : ".hand .tile:last-child",
+        ),
+      );
     }
     stageTiles(layer, faces, word, targets);
     delete M.fetch;
