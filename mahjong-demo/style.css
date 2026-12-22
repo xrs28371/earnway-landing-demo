@@ -1316,13 +1316,6 @@ body:has(.felt) .bar {
 
 #intro{animation:none;container-type:inline-size}
 #intro canvas{position:absolute;inset:0;width:100%;height:100%}
-#intro .title{left:10%;right:auto;top:12%;font-size:min(10dvh,9vw);color:#fff3cd;text-shadow:0 2px 5px #121e1d,0 0 22px #153538}
-#intro .bird{width:clamp(48px,7vw,133px);filter:drop-shadow(1px 4px 4px #2e1c16aa)}
-#intro .skip{z-index:3}
-@media(orientation:portrait){
- #intro .title{writing-mode:horizontal-tb;top:6%;left:0;width:100%;text-align:center}
- #intro .title small{display:none}
-}
 
 .showcase { isolation:isolate }
 .showcase::before {
@@ -1364,3 +1357,15 @@ body:has(.felt) .bar {
   65% {color:#edac48;transform:translateX(2%)}
 }
 @media(prefers-reduced-motion:reduce){.listen{animation:none}}
+#intro .title {
+  animation:none; left:9%; top:16%; right:auto;
+  font-size:min(10vh,8vw); color:#fff3d9;
+  text-shadow:0 2px 7px #100f0c,0 0 30px #120c04;
+  opacity:0;
+}
+#intro .title small {font-size:min(2.7vh,2vw);margin-top:.6em}
+#intro .skip {z-index:3;min-height:44px;padding:0 20px;color:#fff7e7;font-size:15px}
+@media(max-aspect-ratio:1/1){
+  #intro .title{writing-mode:horizontal-tb;top:10%;left:0;width:100%;text-align:center;font-size:13vw}
+  #intro .title small{writing-mode:horizontal-tb;display:block;width:fit-content;margin:.65em auto;font-size:4vw;padding:3px 9px}
+}
