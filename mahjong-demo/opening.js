@@ -1,5 +1,5 @@
 function opening() {
-  const base = "opening/landscape";
+  const base = "opening/upper";
   const layer = document.createElement("div");
   layer.id = "intro";
   layer.innerHTML = '<video autoplay muted playsinline disablepictureinpicture aria-label="云间雀舍雨巷开场"></video>';
