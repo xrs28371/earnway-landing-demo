@@ -66,13 +66,13 @@ dialog .mini:enabled{box-shadow:inset 0 1px #ffe3a629}
 @media(max-width:355px){.rail,.tools{padding:4px;gap:2px}.rail button,.tools button{padding:6px 3px;font-size:11px}}
 @media(max-width:460px){.rail,.tools{padding:4px;gap:2px}.rail button,.tools button{padding:8px 4px;font-size:12px}}
 @media(max-width:360px){.rail button,.tools button{padding:7px 2px;font-size:11px}.rail b{font-size:11px}}
-/* 窗格、山影与两侧吊灯 */
-.salon{position:absolute;inset:0 0 52%;overflow:hidden;pointer-events:none;background:linear-gradient(#160d09 0%,#301912 7%,transparent 14% 65%,#190c07 72%),repeating-linear-gradient(90deg,#1d110e 0 2%,#7d4931 2.1%,transparent 2.5% 19.5%,#31190f 20%),repeating-linear-gradient(0deg,#301c1788 0 3px,transparent 3px 38px),repeating-linear-gradient(90deg,#301c1788 0 3px,transparent 3px 27px),radial-gradient(ellipse at 50% 40%,#ffdfab,#66817b 50%,#132627);filter:blur(1.6px)}
-.salon:before,.salon:after{content:"";position:absolute;inset:15% 0 0;background:#16313066;clip-path:polygon(0 34%,12% 7%,22% 38%,31% 21%,47% 49%,58% 29%,63% 38%,81% 8%,100% 40%,100% 100%,0 100%)}
-.salon:after{transform:scaleX(-1) translateY(14%);background:#14221ec9}
-.salon i{position:absolute;left:10%;top:17%;width:clamp(28px,5vw,74px);aspect-ratio:.8;border-block:5px solid #502310;border-radius:40%;background:repeating-linear-gradient(0deg,#86330733 0 1px,transparent 1px 7px),radial-gradient(#fffcd1,#ffb247 59%,#b5320c);box-shadow:0 0 36px 15px #ff982a99;z-index:1}
-.salon i+i{left:auto;right:10%}
-.salon i:before{content:"";position:absolute;left:47%;width:6%;bottom:100%;height:150%;background:#34150f}
+
+
+
+
+
+
+
 @keyframes arrive{from{scale:.85;translate:0 -4%}to{scale:1;translate:0 0}}
 @keyframes breathe{0%,20%{translate:0 0}80%,100%{translate:0 -2px}}
 @media(prefers-reduced-motion:no-preference){
@@ -149,3 +149,64 @@ dialog .mini:enabled{box-shadow:inset 0 1px #ffe3a629}
 @keyframes pickUp{from{transform:rotateX(-9deg);translate:none}}
 .throwZone{align-items:start;padding-top:12px}
 @media(prefers-reduced-motion:reduce){.hand .tile.selected{animation:none}.felt[data-phase=ask] .table{scale:1}}
+
+/* 临水茶楼。窗外亮面留在左边，入座后取靠近窗沿的视角。 */
+.lobby{background:linear-gradient(90deg,transparent 20%,#100e092b 41%,#091b19ba 66%,#100f0a63),var(--court) center/cover}
+.lobby .suite{text-shadow:1px 3px 6px #100907}
+.lobby .tabs button:not(.chosen){background:#0b211ee0}
+@media(max-width:760px){
+ .lobby{background:linear-gradient(transparent 14%,#091d1b70 36%,#071c1bd9 68%,#100e09ab),var(--court) 58% top/auto 64% no-repeat,#132422}
+}
+.felt{background:#23150f}
+.felt .salon{position:absolute;inset:-3px;pointer-events:none;background:linear-gradient(#160f0b26,#1b120da8 63%),var(--court) center 42%/cover;filter:blur(1.2px)}
+.felt .cloth{background:var(--wood-texture) center/60em 42em,linear-gradient(120deg,#b17a52,#693b21 40%,#371a10);background-blend-mode:overlay;box-shadow:inset .24em .3em .35em #ffd99e80,inset -.6em -.9em 1em #210d08,1.8em 3em 4em #100805cf}
+.felt .cloth:before{background:linear-gradient(119deg,transparent 16%,#f1ffea14 20%,transparent 34%),radial-gradient(ellipse at 26% 7%,#478879,#135349 51%,#072f2e 87%);box-shadow:inset .4em .7em 1.3em #001915df,inset 0 0 4em #082521}
+.felt .cloth:after{opacity:.44;mix-blend-mode:soft-light;background-size:65em auto}
+.table .back,.displayHand .concealed,.displayHand .replacement:after{background:linear-gradient(126deg,#f4ffe35c,transparent 49%,#081d19a1),var(--wood-texture) center/220% 100%,#227567;background-blend-mode:normal,overlay,normal}
+.hand .tile,.sample .tile,.result .tile,.displayHand .tile:not(.concealed),.axis .tile{background:linear-gradient(133deg,#fffdf7 10%,#fff6e599 49%,#c39e6c5e),var(--wood-texture) center/340% 240%,#f5e8c9;background-blend-mode:normal,soft-light,normal}
+.table .rack .back{box-shadow:inset .11em .12em .08em #f7ffca80,inset 0 0 0 .22em #153f33,0 .27em #103d33,0 .69em #dbcaab,.34em 1em .55em #041a15c9}
+.axis2 .rack,.axis2 .wall{filter:blur(.36px) brightness(.94)}
+.displayHand{filter:none;perspective:770px}
+.displayHand .tile{box-shadow:inset 1px 2px 2px white,inset -1px -2px 3px #7e5529,.025em .19em #d1bf9c,.05em .38em #145448,.1em .44em .12em #001611c9,.24em .68em .38em #001510a3}
+.showcase:before{background:radial-gradient(ellipse at 50% 58%,#020f0ec4,transparent 70%)}
+.listen,.felt .current,.felt[data-phase=ask] .commands{animation:none;box-shadow:2px 4px 7px #02141099}
+@media(max-aspect-ratio:1/1){.felt .salon{background-size:auto 65%;background-position:58% -10vh;background-repeat:no-repeat}}
+
+.spectacle{perspective:780px}
+.tally{
+ position:absolute;translate:-50% -50%;white-space:nowrap;text-align:center;
+ font:36px/1.12 var(--calligraphy);letter-spacing:.06em;padding:.15em .34em .21em .4em;
+ color:#ffe2a0;text-shadow:-1px -1px 1px #160904,1px 1px 1px #a57134;
+ border:1px solid #edc78b;border-radius:.11em;
+ background:linear-gradient(128deg,#ffe3b335,transparent 42%,#150a05a1),var(--wood-texture) center/cover,#532417;
+ background-blend-mode:normal,overlay,normal;
+ box-shadow:inset 0 0 0 .055em #4b2311,inset 0 0 0 .073em #ce9955,.025em .065em #723f1e,.036em .095em #341707,.12em .24em .2em #11080487;
+}
+.tally small{display:block;font-size:.43em;margin:.2em 0 0;color:#fff1d4}
+dialog::backdrop{background:#090a0b80;backdrop-filter:blur(2px)}
+@media(prefers-reduced-motion:reduce){dialog::backdrop{backdrop-filter:none}.salon{filter:none!important}}
+.wall .double:after{background-blend-mode:normal,overlay,normal}
+.felt .salon{background-position:center 65%;background-size:100% auto;background-repeat:no-repeat}
+@media(min-aspect-ratio:1/1){.felt .salon{background-position:center -12vw}}
+@media(max-aspect-ratio:1/1){.felt .salon{background-position:68% -6vh;background-size:auto 57%}}
+dialog[open]{background:linear-gradient(130deg,#143431df,#071d1bf7),var(--court) center/cover}
+.felt .salon{inset:-10px}
+.felt .mix .back{animation:shuffle 1.12s cubic-bezier(.24,.05,.62,.98) infinite;box-shadow:.25em .54em .23em #07251c9c}
+@keyframes shuffle{
+ from{transform:rotate(var(--angle)) translateX(var(--radius))}
+ 38%{transform:rotate(calc(var(--angle) + 36deg)) translate3d(8em,1em,1.8em) rotateY(28deg)}
+ 65%{transform:rotate(calc(var(--angle) + 60deg)) translateX(10em)}
+ to{transform:rotate(calc(var(--angle) + 90deg)) translateX(var(--radius))}
+}
+.bird.flock{opacity:.32;filter:sepia(.7) blur(1px);width:6vmin}
+.current .avatar{animation:none}
+@media(prefers-reduced-motion:reduce){.felt .mix .back{animation:none;transform:rotate(var(--angle)) translateX(var(--radius))}}
+.carving{position:absolute;top:33%;left:.2em;width:.55em;filter:sepia(1) drop-shadow(1px 2px 1px #200f07)}
+.carving+.carving{left:auto;right:.2em}
+.spectacle[data-action=胡] .tally{padding-inline:.87em}
+.displayHand .tile{box-shadow:inset .035em .06em .045em white,inset -.05em -.08em .08em #7e5529,.025em .19em #d1bf9c,.05em .38em #145448,.1em .44em .12em #001611c9,.24em .68em .38em #001510a3}
+.table .back{background-image:linear-gradient(var(--sun,130deg),#f4ffe35c,transparent 49%,#081d19a1),var(--wood-texture)}
+@media(max-width:760px){.lobby{background:linear-gradient(transparent 19%,#071a1847 37%,#0b201f 65%),var(--court) 58% top/auto 66% no-repeat,#0b201f}}
+/* 用暖铜嵌线标出补牌、和牌。 */
+.displayHand :is(.replacement,.highlight){outline:.08em solid #b77831;outline-offset:-.115em}
+.felt .salon{inset:-4px -12px}

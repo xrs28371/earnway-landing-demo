@@ -22,21 +22,15 @@ function victory(j, self, caption) {
       [],
       M.h[j].length - 1,
     );
-    scene.insertAdjacentHTML(
-      "beforeend",
-      seq(13)
-        .map(
-          (i) =>
-            `<div class="bird flock" style="--x:${(i % 4 === 0 ? 1 : -1) * (36 + Math.random() * 54)}vw;--y:${-73 + Math.random() * 83}vh;animation-delay:${i * 0.043}s">${sparrow(i)}</div>`,
-        )
-        .join(""),
-    );
+    // 双雀化为木牌两侧的浅浮雕，跟随胡牌木牌入场。
+    scene.querySelector(".tally").insertAdjacentHTML("beforeend",
+      [0,1].map(i=>`<i class="carving">${sparrow(i)}</i>`).join(""));
     effect(self ? "自摸" : "点炮", null, 1750);
     document.querySelectorAll(".result .tile").forEach((el, i) =>
       el.animate(
         [
           { transform: "perspective(240px) rotateY(98deg)", opacity: 0 },
-          { filter: "brightness(2.8)", offset: 0.65 },
+          { filter: "brightness(1.12)", offset: 0.65 },
           { transform: "none", filter: "brightness(1)" },
         ],
         { duration: 440, delay: 1380 + i * 31, fill: "backwards" },
@@ -51,6 +45,9 @@ function camera() {
     s = { rot: 0, tilt: 49, z: 1 };
   function drawView() {
     const fit = 1 + 0.14 * Math.abs(Math.sin((s.rot * Math.PI) / 90));
+    table.style.setProperty("--sun", (130-s.rot)+"deg");
+    if(!quietView.matches && !lightView && innerWidth>760)
+      root.querySelector(".salon").style.translate = (-8*Math.sin(s.rot*Math.PI/180))+"px 0";
     table.style.transform = `rotateX(${s.tilt}deg) rotateZ(${s.rot}deg) scale(${s.z / fit})`;
   }
   orbit(
@@ -138,7 +135,7 @@ function tableShot(layer, target, win = false) {
   node.push.pause();
 }
 function startTable() {
-  app.innerHTML = `<main class="felt"><div class="salon"><i></i><i></i></div><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"></div><div id="surface"></div></div><div id="front"></div></main>`;
+  app.innerHTML = `<main class="felt"><div class="salon"></div><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"></div><div id="surface"></div></div><div id="front"></div></main>`;
   camera();
   renderTable("", "");
   effect("洗牌");
@@ -147,7 +144,7 @@ function startTable() {
   deck.insertAdjacentHTML(
     "beforeend",
     '<div class="mix">' +
-      seq(40)
+      seq(lightView ? 14 : 26)
         .map(
           (i) =>
             `<i class="back" style="--angle:${i * 137}deg;--radius:${3 + Math.random() * 11}em;animation-delay:-${Math.random()}s"></i>`,
@@ -165,7 +162,7 @@ function startTable() {
     $(".felt").classList.add("dealing");
     $(".commands").textContent = "发 牌";
     sound(
-      seq(13).map((i) => 680 + i * 18),
+      seq(quietView.matches ? 0 : 2).map((i) => 680 + i * 18),
       76,
     );
     const origin = $(".hub").getBoundingClientRect();
@@ -199,28 +196,12 @@ function fly(
   box = el?.getBoundingClientRect(),
   topOffset,
 ) {
-  if (!el) return;
+  if (!el || quietView.matches) return;
   const tableTop = topOffset ?? $(".felt").getBoundingClientRect().top;
   const from = origin || $(".hub").getBoundingClientRect();
   const copy = el.cloneNode(true);
   copy.removeAttribute("onclick");
   copy.classList.add("flight");
-  if (!delay && origin) {
-    const tail = copy.cloneNode(true);
-    tail.classList.add("afterglow");
-    tail.style.cssText = `position:absolute;left:${from.left}px;top:${from.top - tableTop}px;width:${from.width}px;height:${from.height}px;pointer-events:none;z-index:8`;
-    $(".felt").append(tail);
-    tail.animate(
-      [
-        { opacity: 0.55 },
-        {
-          opacity: 0,
-          transform: `translate(${box.left - from.left}px,${box.top - from.top}px)`,
-        },
-      ],
-      duration + 85,
-    ).onfinish = () => tail.remove();
-  }
   copy.classList.remove("selected");
   Object.assign(copy.style, {
     position: "absolute",
@@ -237,7 +218,7 @@ function fly(
     dy = from.top + from.height / 2 - box.top - box.height / 2;
   el.animate([{ opacity: 0 }, { opacity: 0 }], duration + delay);
   copy.style.visibility = "visible";
-  copy.style.boxShadow = "0 5px 8px #23140477,0 0 9px #ffdf86";
+  copy.style.boxShadow = "3px 6px 7px #190e0999";
   copy.animate(
     [
       {
@@ -247,11 +228,13 @@ function fly(
       { opacity: 1, offset: 0.12 },
       {
         transform: `translate3d(${dx * 0.45}px,${dy * 0.45 - 42}px,54px) rotateX(56deg) scale(1.18)`,
-        offset: 0.55,
+        offset: 0.5,filter:"blur(1.1px)",easing:"ease-in",
       },
+      {transform:"none",filter:"none",offset:.82},
+      {transform:"translateZ(5px) translateY(-3px) rotateX(4deg)",offset:.9},
       { transform: "none" },
     ],
-    { duration, delay, fill: "backwards", easing: "ease-out" },
+    { duration, delay, fill: "backwards", easing: "ease-in-out" },
   ).onfinish = () => copy.remove();
 }
 function renderTable(cmd, listen) {
@@ -335,7 +318,7 @@ function renderTable(cmd, listen) {
       $(".r" + M.last[0] + " .tile:last-child").animate(
         [
           { transform: "translateZ(12px)" },
-          { transform: "scale(1.1,.9)" },
+          { transform: "rotateX(-3deg)" },
           { transform: "translateZ(4px)" },
           { transform: "none" },
         ],
@@ -371,6 +354,11 @@ function renderTable(cmd, listen) {
       );
     }
     stageTiles(layer, faces, word, targets);
+    // 在真实副露位置压桌，随桌面相机一起转动。
+    if(!quietView.matches) targets.slice(0,4).forEach((tile,i)=>tile?.animate([
+      {transform:"translateZ(1.6em) rotateX(15deg)",easing:"ease-in"},
+      {transform:"none",offset:.53},{transform:"translateZ(.25em)",offset:.72},{transform:"none"}
+    ],{delay:scores[word][3]*.78+(word==="吃"?i*30:0),duration:210}));
     delete M.fetch;
     delete M.move;
     delete M.claim;
