@@ -54,7 +54,7 @@ void ma` +
  p=offset+turn*pos*pose.z;
  n=turn*norm;
  c=col;q=uv;
- if(q.z==3.)q.xy=(vec2(6.+mod(glyphId,2.),floor(glyphId/2.))+q.xy)/8.;
+ if(q.z==3.)q.xy=(vec2(6.+mod(glyphId-1.,2.),floor((glyphId-1.)/2.))+q.xy)/8.;
  // 降低相机与棋盘之间的前景，避免旋转时遮住近侧棋子。
  if((q.z>=4.&&q.z<=8.||q.z==0.)&&eye.y>8.){
  float nearSide=smoothstep(5.6,7.1,dot(p.xz,normalize(eye.xz)));
@@ -70,7 +70,7 @@ uniform sampler2D ink,dust,mirror;
 uniform highp sampler2DShadow sun;
 uniform vec2 screen;
 uniform vec3 eye,flash,accent;
-uniform float tm;
+uniform float tm,glyphId;
 uniform vec4 pose;
 out vec4 result;
 float noise2(vec2 v){return textureLod(dust,v/256.,0.).r;}
@@ -84,24 +84,78 @@ void ma` +
  vec2 st=p.xz+p.y*vec2(.38,1.7);
 
 
+ // 盘上冲击波、聚气、解围、拒绝、烟柱
+ if(k>=12.){
+ vec2 d=q.xy*2.-1.;
+ float r=length(d),u=pose.w;
+ float a=atan(d.y,d.x+.00001);
+ float m=fb(d*4.+u*2.);
+ float w=abs(r-.76+.078*(m-.5));
+ if(k==12.){
+ float rays=pow(.5+.5*sin(27.*a+m*4.),8.);
+ alpha=(.56+.49*m)*exp(-w*28.)+.94*exp(-r*2.7)+rays*max(0.,1.-r)*.86;
+ base=mix(c,vec3(1.,.98,.72),exp(-w*38.)+.6*exp(-r*6.));
+ }else if(k==13.){
+ float arc=sin(3.*a+9.*r+u*5.);
+ alpha=exp(-w*39.)+.85*pow(max(0.,arc),4.)*smoothstep(0.,.35,r)*(1.-smoothstep(.37,.98,r))+.39*exp(-r*2.);
+ base+=vec3(.54,.59,.19)*exp(-w*48.);
+ }else if(k==14.){
+ alpha=(1.-smoothstep(.09,.24,abs(abs(d.x)-abs(d.y))))*(1.-smoothstep(.79,.92,r));
+ }else if(k==15.){
+ float v=abs(d.x);
+ alpha=(1.-q.y)*(.92*exp(-v*4.)+.58*pow(m,3.)+.29*pow(.5+.5*sin(d.x*52.),6.))*(1.-smoothstep(.58,1.,v));
+ base+=.55*exp(-v*9.);
+ }else{
+ alpha=smoothstep(.25,.74,m)*(1.-smoothstep(.12,1.,r));
+ }
+ result=vec4(base,clamp(alpha*u,0.,1.));return;
+ }
  if(k>8.5){
  float r=length(q.xy*2.-1.);
- if(k<9.5)alpha=.76*pow(max(0.,1.-r*r),2.);
- else if(k<10.5)alpha=smoothstep(.81,.88,r)*(1.-smoothstep(.96,1.,r));
+ if(k<9.5)alpha=.79*(1.-smoothstep(.44,1.,r));
+ else if(k<10.5){
+ alpha=smoothstep(.76,.84,r)*(1.-smoothstep(.94,1.,r));
+ if(c.g<.4&&c.r<.1){
+ alpha+=1.-smoothstep(.38,.56,r);
+ base=mix(base,vec3(1.,.83,.42),smoothstep(.34,.49,r));
+ }else base+=.23*(1.-q.y);
+ }
  else alpha=pow(max(0.,1.-r*r),2.)*fb(st*.63+tm*.06);
  result=vec4(base,alpha*pose.w);return;}
- if(k==1.||k==3.){
- base=texture(ink,q.xy).rgb;shine=.14;
- if(k==3.){
- vec2 stepUV=vec2(.0013,0.);
- float dx=texture(ink,q.xy+stepUV).g-texture(ink,q.xy-stepUV).g;
- float dz=texture(ink,q.xy+stepUV.yx).g-texture(ink,q.xy-stepUV.yx).g;
- N=normalize(N-vec3(dx,0.,dz)*.72);
- }}
  if(k>=1.&&k<=3.){
- vec2 w=vec2(st.x*.67,st.y*8.+fb(st*.48)*2.2+fb(st*1.4)*.52);
- float g=fb(w);
- base*=.907+.126*g+.053*noise2(w*vec2(4.,15.))+.033*fb(w*3.);
+ bool top=k==1., face=k==3., token=face||(k==2.&&glyphId>0.);
+ bool dark=glyphId<=7.;
+ if(top||face){
+ base=texture(ink,q.xy).rgb;
+ vec2 du=vec2(face?.0011:.00092,0.);
+ vec2 slope=vec2(texture(ink,q.xy+du).g-texture(ink,q.xy-du).g,
+ texture(ink,q.xy+du.yx).g-texture(ink,q.xy-du.yx).g);
+ N=normalize(N-vec3(slope.x,0.,slope.y)*(face?.96:1.22));
+ base+=vec3(.26,.193,.11)*dot(slope,vec2(.64,.8));
+ }
+ vec2 uv=abs(N.y)>.55?p.xz:vec2(abs(N.x)>.55?p.z:p.x,p.y);
+ float curl=fb(uv*vec2(.38,1.1))-.5;
+ float band=length(vec2(.16*uv.x+.38,uv.y+1.9+curl*.26))+.08*fb(uv*vec2(.8,3.));
+ if(!token&&abs(N.x)>.7) band=length(uv-vec2(.3,.7))+.06*curl;
+ float ring=sin(band*32.+2.7*fb(uv*.94));
+ float fibre=fb(vec2(uv.x*1.9,band*46.));
+ float pore=noise2(vec2(uv.x*12.,band*114.));
+ float tone=.84+.24*fb(uv*.58)+.19*(fibre-.5)+.09*pore-.105*pow(.5+.5*ring,5.);
+ if(token){
+ if(!face)base*=dark?vec3(.42,.59,.68):vec3(.99,.69,.44);
+ if(dark&&face)base*=vec3(.89,.98,1.11);
+ tone=mix(tone,1.,dark?.71:.38);
+ shine=dark?.31:.205;
+ }else{
+ shine=.085+.11*fibre;
+ if(top){
+ float rim=min(4.65-abs(p.x),5.15-abs(p.z));
+ tone*=.66+.34*smoothstep(0.,.14,rim);
+ base*=vec3(1.,.964,.935);
+ }else if(c.r>.9){shine=.54;tone*=.88+.23*fb(st*16.);}
+ }
+ base*=tone;
+ N=normalize(N+vec3(.019*curl,0.,.035*(fibre-.5)));
  }else if(k==4.||k==5.){
  vec3 face=abs(normalize(cross(dFdx(p),dFdy(p))));
  vec2 uv=face.y>max(face.z,face.x)?p.xz:vec2(face.x>face.z?p.z:p.x,p.y);
@@ -124,6 +178,12 @@ void ma` +
  base*=.55+.48*smoothstep(-1.68,-1.13,p.y);
  N=normalize(N+vec3(h-.5,stratum-.5,wet-.5)*.54);
  shine=.04+.15*(1.-wet);
+ if(k==4.&&abs(p.z)<5.76&&abs(p.x)<5.26){
+ float edge=max(abs(p.x)-4.94,abs(p.z)-5.44);
+ base*=.47+.58*smoothstep(-.02,.21,edge);
+ base+=.12*smoothstep(.63,.86,h+.26*fleck)*smoothstep(.1,.25,edge);
+ shine+=.24*h;
+ }
  }else if(k==6.){
  vec2 w=p.xz;
  float a=fb(w*.56+tm*.035),channel=abs(w.x+1.4*sin(w.y*.72+a));
@@ -183,7 +243,12 @@ void ma` +
  lit*=1.-.52*exp(-5.*length(t-vec3(1.21,.26,1.21)));
  }
  if(k==0.&&c.r>1.)lit=c*(.94+.06*sin(tm*5.+p.x));
- lit+=accent*exp(-.68*length(p-flash));
+ float range=length(p-flash);
+ if(accent.r>0.&&accent.b<0.){
+ float power=-accent.b;
+ lit*=1.-power*smoothstep(.45,5.6,range)*vec3(.51,.79,.81);
+ lit+=vec3(.73,.021,.001)*power*exp(-range*.39);
+ }else lit+=accent*exp(-.68*range);
  float dist=length(p.xz);
  float fog=1.-exp(-max(0.,dist-11.)*.054-max(0.,dist-14.)*.11*exp(-.28*max(0.,p.y+1.)));
  fog+=.23*smoothstep(10.,19.,length(p.xz))*fb(st*.29+tm*.035);
@@ -262,23 +327,26 @@ function surfaceBook(g) {
             path.lineTo(X(j) + x * 0.07, Y(j) + y * 0.06);
             path.lineTo(X(j) + x * 0.07, Y(j) + y * 0.2);
           }
-    t.lineWidth = 0.024;
+    t.lineWidth = 0.032;
     t.strokeStyle = "#fff0bb";
     t.save();
-    t.translate(0.014, 0.02);
+    t.translate(0.013, 0.024);
     t.stroke(path);
     t.restore();
-    t.strokeStyle = t.fillStyle = "#542707";
+    t.strokeStyle = t.fillStyle = "#4a210e";
     t.stroke(path);
     t.lineWidth = 0.052;
     t.strokeRect(-0.105, -0.105, 8.21, 9.21);
-    t.font = '106px "Ma Shan Zheng",serif';
+    t.font = '116px "Ma Shan Zheng",serif';
     t.save();
     t.scale(1 / 160, 1 / 160);
+    t.shadowColor="#ffedb6";
+    t.shadowOffsetY=3;
+    t.fillStyle="#792919";
     [..."楚河汉界"].forEach((v, i) =>
       t.fillText(v, [1.18, 2.54, 5.46, 6.82][i] * 160, 725),
     );
-    t.font = "bold 34px serif";
+    t.fillStyle="#47200d"; t.shadowOffsetY=1; t.font = "bold 34px serif";
     for (let i = 0; i < 9; i++) {
       t.fillText(i + 1, i * 160, -76);
       t.fillText(han[8 - i], i * 160, 1520);
@@ -454,7 +522,7 @@ function workshop(canvas) {
         [0.5 + 0.49 * x, 0.5 + 0.49 * z],
       ];
     });
-  const man = mesh();
+  const tokenMesh=mesh(), man=(p,s,a,id)=>tokenMesh(p,s,a,id+1);
   function plane(col, k) {
     patch(1, 1, col, k, (u, v) => [[u - 0.5, 0, v - 0.5]]);
     return mesh();
@@ -467,6 +535,23 @@ function workshop(canvas) {
       [1, 0.98, 0.64],
       [0.12, 0.22, 0.23],
     ].map((c) => plane(c, 10));
+  // 连续斜肩与包边
+  function bevel(w,y,d,h,col,k){
+    for(let a of [-1,1])for(let flip of [0,1])
+      patch(1,1,col,k,(u,v)=>{
+       let r=w+d*v,x=(r+(flip?.5:0))*(2*u-1),z=a*(r+(flip?0:.5));
+       return [flip?[z,y-v*h,x]:[x,y-v*h,z]];
+      });
+  }
+  bevel(5.12,-.375,.09,.07,[.53,.55,.49],4);
+  bevel(4.65,.002,.046,-.032,wood,2);
+  bevel(4.696,.034,.025,.003,gold,2);
+  bevel(4.721,.031,.155,0,wood,2);
+  bevel(4.876,.031,.022,.005,gold,2);
+  bevel(4.898,.026,.047,.048,wood,2);
+  bevel(4.915,-.2,.044,.043,wood,2);
+  bevel(4.959,-.243,.006,.024,gold,2);
+  bevel(4.965,-.267,-.022,.043,wood,2);
   box(0, -0.42, 0, 10.24, 0.19, 11.26, rock, 4);
   box(0, -0.39, 0, 10.38, 0.17, 11.4, [0.53, 0.54, 0.46], 4);
   for (const [y, w, h, c] of [
@@ -485,10 +570,33 @@ function workshop(canvas) {
   ]);
   for (let i of [-1, 1])
     for (let j of [-1, 1]) {
-      box(i * 4.795, 0.005, j * 4.91, 0.15, 0.23, 1, gold);
-      box(i * 4.43, 0.006, j * 5.295, 0.88, 0.23, 0.15, gold);
+      for(let n of [0,.38,.78])for(let flip of [0,1]){
+        let x=i*(4.795-(flip?n:0)),z=j*(5.295-(flip?0:n));
+        ring(x,.043,z,.047,.016,wood,2);
+        patch(12,1,gold,2,(u,v)=>[[x+.042*v*cos(2*PI*u),.079-.02*v,z+.042*v*sin(2*PI*u)]]);
+      }
+      box(i * 4.795, 0.041, j * 4.91, 0.15, 0.23, 1, gold);
+      box(i * 4.43, 0.043, j * 5.295, 0.88, 0.23, 0.15, gold);
     }
   const board = mesh();
+  const wave=plane([1,.36,.018],12), vortex=plane([1,.044,.008],13),
+    jade=plane([.1,1,.87],13), crossMark=plane([1,.05,.014],14),
+    halo=plane([1,.77,.19],9);
+  function veil(col,k){
+    patch(1,1,col,k,(u,v)=>[[u-.5,v*(k===15?2.6:.59),0]]);
+    return mesh();
+  }
+  const goldRay=veil([1,.45,.03],15), fire=veil([1,.085,.01],15),
+    smoke=veil([.18,.112,.068],16), inkFog=veil([.024,.071,.08],16);
+  function chip(col,len){
+    patch(3,2,col,2,(u,v)=>{
+      let r=v===.5?.083:.005;
+      return [[len*(v-.43),r*cos(2*PI*u),r*sin(2*PI*u)]];
+    });
+    return mesh();
+  }
+  const splinter=chip([.6,.22,.049],.37), spark=chip([2,1.37,.33],.67);
+  const burst={wave,vortex,jade,crossMark,halo,goldRay,fire,smoke,inkFog,splinter,spark};
   // 断崖由连续变径截面构成。山脚外展并伸入水下。
   function stone(x, y, z, w, h, l, m = 12, col = rock) {
     const phase = rnd() * 6.28,
@@ -1146,5 +1254,5 @@ function workshop(canvas) {
     g.depthMask(true);
     g.disable(g.BLEND);
   }
-  return { tune, begin, board, land, man, marks, shadow, mist, g };
+  return { burst, tune, begin, board, land, man, marks, shadow, mist, g };
 }

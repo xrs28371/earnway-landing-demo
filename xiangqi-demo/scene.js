@@ -87,7 +87,7 @@ function connectBoard() {
             )
               play(i, j, true);
             else {
-              effect("非法", i);
+              effect("非法", j??i,0,i);
               this.cancel();
             }
           },
@@ -172,7 +172,11 @@ function frame(now) {
     ms = film ? now - film.time : 5000,
     flash,
     accent;
-  fx = fx.filter((a) => (a.u = (now - a.time) / a.life) < 1);
+  fx = fx.filter(a=>{
+    a.u=Math.max(0,(now-a.time)/a.life);
+    if(a.u>=1)a.el?.remove();
+    return a.u<1;
+  });
   world.tune(now);
   if (film) {
     film.root.querySelector("strong").style.letterSpacing =
@@ -197,7 +201,10 @@ function frame(now) {
         v = sin(sat(u) * PI),
         focus = k === "结算" ? [0, 0, 0] : xyz(j);
       flash = focus;
+      if(k==="吃子")v=ease(u*6)*(1-ease((u-.29)/.71));
+      if(k==="将军")v=ease(u*3.1)*(1-ease((u-.51)/.49));
       accent = (
+        k==="将军"||k==="将死"?[.9,.02,-1]:
         k === "应将"
           ? [0.02, 0.31, 0.33]
           : k === "困毙"
@@ -212,22 +219,28 @@ function frame(now) {
       ).map((x) => x * v);
       if (!stage.manual()) {
         let delta = {
-          吃子: 0.14,
-          将军: 0.24,
+          吃子: shot.cannon?.24:.17,
+          将军: 0.36,
           应将: -0.06,
           将死: 0.3,
           困毙: 0.19,
           结算: o === "胜" ? -0.09 : o === "负" ? 0.06 : 0,
         }[k];
+        if(k==="吃子"){
+          center[0]=sin(u*47)*.135*(1-u)**5;
+          center[2]=cos(u*48)*.09*(1-u)**4;
+        }
+        if(k==="将死")a+=19*v;
+        if(k==="结算"&&o==="和")tilt-=v*5;
         z *= 1 + delta * v;
-        center = add(center, focus, Math.max(0, delta) * 1.62 * v);
+        center = add(center, focus, Math.max(0, delta) * 1.95 * v);
         tilt += v * (k === "困毙" ? -12 : k === "将死" ? 13 : 0);
       }
     }
     let scale =
       Math.min(
         b.width / (mobile ? 11.96 : 11.94),
-        b.height / (10 * cos(tilt * rad) + 9.12),
+        b.height / (10 * cos(tilt * rad) + (mobile ? 9.12 : 8.57)),
       ) /
       (1 + 0.34 * r);
     cam = lens(
@@ -237,12 +250,12 @@ function frame(now) {
       d,
       d * scale * z,
       b.x + b.width * 0.5,
-      top + b.height * (mobile ? 0.578 : 0.576),
+      top + b.height * (mobile ? 0.578 : 0.571),
     );
     if (C.garden) {
       const span = mobile ? 6.8 : 13.7;
       cam = lens(
-        [mobile ? 3 : 0, 0.86, -10],
+        [mobile ? 3 : 0, 1.43, -10],
         clampView(a * 0.42, -24, 24),
         clampView(72 + (tilt - 32) * 0.44, 56, 82),
         10,
@@ -274,6 +287,7 @@ function frame(now) {
     } else
       cam = lens([0, 0, 0], rot, pitch, 22, sz * 22, x, y + sin(t * 0.55) * 3);
   }
+  for(let e of fx)lettering(e,b);
   const { begin, land, board, man, marks, shadow, mist, g } = world;
   if (prize && modal.open && prize.root.isConnected && now >= prize.time) {
     const { pen, s, id } = prize,
@@ -342,7 +356,7 @@ function frame(now) {
         C.step == null &&
         C.end?.includes("将死") &&
         p === (C.s === 1 ? "K" : "k") &&
-        fx.some((a) => a.word === "结算" || a.word === "残局通关")
+        C.settled && !fx.some(a=>a.word==="吃子"||a.word==="将死")
       ) {
         ang = -1.45;
         pos[1] = 0.419;
@@ -352,11 +366,11 @@ function frame(now) {
         ang = -0.18;
       } else if (flight?.i === i) {
         let u = sat((now - flight.time) / 330),
-          v = flight.dragged ? 1 : ease(u);
+          v = flight.dragged ? 1 : flight.dest ? u**(flight.cannon?2.4:1.72) : ease(u);
         pos = add(pos, add(xyz(flight.j), pos, -1), v);
         pos[1] =
           (flight.dragged ? 0.55 : 0.33) * (1 - u) +
-          (flight.dragged ? 0.15 : 0.91) * sin(u * PI);
+          (flight.dragged ? .31 : flight.cannon?1.93:flight.dest?.56:.72)*4*u*(1-u);
         ang = 0.24 * sin(2 * PI * u);
       } else if (C.sel === i && !flight) {
         pos[1] = 0.34 + 0.035 * sin(t * 5);
@@ -365,7 +379,7 @@ function frame(now) {
         pos[1] = 0.13;
         ang = 0.068;
       }
-      if (back && !flight) {
+      if (back && !flight && C.sel<0) {
         back.turns.forEach(({ move: [from, to] }, k) => {
           if (from !== i) return;
           const u = sat((now - back.time - k * 180) / 380);
@@ -375,19 +389,24 @@ function frame(now) {
         });
         if (now - back.time > 570) C.back = null;
       }
+      for(let e of fx)if(e.word==="非法"&&e.caption===i)pos[0]+=.12*sin(6*PI*e.u)*(1-e.u);
       for (let a of fx)
         if (a.j === i) {
           let u = sat(a.u);
           if (a.word === "选中" && !flight && !carried && C.sel === i)
             pos[1] *= ease(u * 2.6);
-          if (a.word === "非法") pos[0] += 0.09 * sin(6 * PI * u) * (1 - u);
+          
           if (["落地", "吃子"].includes(a.word))
-            pos[1] += abs(sin(PI * 2 * u)) * 0.14 * (1 - u) ** 3;
+            pos[1] += abs(sin(PI * 2 * u)) * 0.21 * (1 - u) ** 3;
           if (a.word === "将死") {
-            ang = -1.45 * ease(u * 2.1);
+            ang = -1.45 * ease(u * 2.64);
             pos[1] += 0.42 * abs(sin(ang));
           }
-          if (a.word === "将军") ang = 0.22 * sin(PI * u * 4) * (1 - u);
+          if (a.word === "将军") {
+            ang = .24*sin(PI*u*14)*(1-u);
+            pos[1]+=abs(sin(ang))*.43;
+            pos[0]+=.049*sin(u*61)*(1-u);
+          }
           if (a.word === "应将") pos[1] += 0.31 * sin(PI * u);
           if (a.word === "困毙") ang = 0.07 * sin(PI * u * 7) * (1 - u);
         }
@@ -397,17 +416,18 @@ function frame(now) {
   if (game) {
     for (let a of fx)
       if (a.word === "吃子") {
-        let u = sat(a.u);
+        const u=sat((a.u-.065)/.935),d=unit(add(xyz(a.j),xyz(a.fromCell),-1)),
+          lift=(a.cannon?2.36:1.37)*sin(u*PI);
         pieces.push([
-          add(
-            xyz(a.j, 0.27 + 0.75 * abs(sin(PI * 1.54 * u)) * (1 - u)),
-            [1.35, 0, 0.43],
-            Math.sqrt(u),
-          ),
-          1 - ease((u - 0.61) / 0.39),
-          u * 5.3,
-          codes.indexOf(a.caption),
+          add(xyz(a.j,.32+lift),[d[0]+.63,0,d[2]*.69],(a.cannon?2.26:1.68)*u),
+          1-ease((u-.38)/.43),u*(a.cannon?9.4:6),codes.indexOf(a.caption)
         ]);
+        const n=mobile?11:18;
+        for(let i=0;i<n;i++){
+          const v=sat((a.u-.182)*1.38),theta=i*2.4,r=(.28+v*(2+i%5*.61))*(a.cannon?1.16:.82);
+          if(v>0&&v<1)world.burst.splinter(add(xyz(a.j,.14+sin(PI*v)*(.54+i%4*.43)),[cos(theta),0,sin(theta)],r),
+            (1-v)*(.69+i%3*.47),theta+v*10);
+        }
       }
   }
   g.enable(g.BLEND);
@@ -415,12 +435,12 @@ function frame(now) {
   for (let [[x, y, z]] of pieces) {
     shadow(
       [x + 0.13 + y * 0.6, 0.009, z + 0.11 + y * 0.45],
-      1.31 + y * 0.39,
+      1.19 + y * 0.54,
       0,
       0,
-      0.92 / (1 + 2 * y),
+      0.75 / (1 + 2 * y),
     );
-    shadow([x, 0.011, z], 1.17, 0, 0, 0.87 / (1 + 9 * y));
+    shadow([x, 0.011, z], 1.1, 0, 0, 0.78 / (1 + 9 * y));
   }
   if (film)
     for (let i of squares)
@@ -433,16 +453,44 @@ function frame(now) {
     const mark = (i, k, s, o = 1, height = 0.014) =>
       marks[k](xyz(i, height), s, 0, 0, o);
     if (last && !flight) for (let i of last.move) mark(i, 0, 1.08);
-    if (C.sel >= 0 && !flight) mark(C.sel, 3, 1.1 + 0.04 * sin(5 * t));
+    if (C.sel >= 0 && !flight){
+      world.burst.halo(xyz(C.sel,.018),1.95,0,0,.67+.22*sin(5*t));
+      mark(C.sel,3,1.13+.08*sin(5*t));
+    }
+    if(flight?.cannon) {
+      const u=sat((now-flight.time)/330);
+      world.burst.wave(xyz(flight.i,.021),1+2*u,0,0,1-u);
+      world.burst.fire(xyz(flight.j,.019),1.38,0,0,u);
+    }
     for (let i of C.spots || [])
       mark(
         i,
         carried?.j === i ? 3 : C.b[i] === "." ? 1 : 2,
-        C.b[i] === "." ? 0.4 : 1.01,
+        C.b[i] === "." ? 0.46 : 1.14,
       );
     if (check(C.b, C.s)) mark(C.b.indexOf(C.s === 1 ? "K" : "k"), 2, 1.1);
     for (let a of fx) {
       let u = sat(a.u);
+      const f=world.burst,at=(fn,size,alpha,h=.028)=>fn(xyz(a.j,h),size,0,0,alpha);
+      if(a.word==="落地")shadow(xyz(a.j,.023),1.18+u*1.1,0,0,.67*(1-u)**2);
+      if(a.word==="吃子"){
+        const v=Math.sqrt(sat((u-.058)*1.1)),size=a.cannon?6.2:4.25;
+        at(f.wave,1+size*v,1-u);
+        at(f.goldRay,a.cannon?1.57:.86,1.3*(1-u)**3);
+        if(a.cannon)at(f.wave,.58+size*v*v,1-u);
+      }
+      if(a.word==="将军"){
+        at(f.vortex,2.6+4*(1-u)**3,1-ease((u-.62)/.38));
+        at(f.fire,2.28,1.06*sin(PI*u));
+        mark(a.j,2,1.3+.24*sin(u*PI*6),1-u);
+      }
+      if(a.word==="应将")at(f.jade,1+u*5,1-u);
+      if(a.word==="非法")at(f.crossMark,1.1,1-u*u,.38);
+      if(a.word==="将死"){
+        at(f.goldRay,2.24,1-ease((u-.54)/.46));
+        at(f.vortex,1+u*6,1-u);
+      }
+      if(a.word==="困毙")at(f.inkFog,2.7,1-u);
       if (a.word === "困毙")
         for (let i = 0; i < 4; i++)
           mark(a.j, 4, 1.07 + (1 - u) ** 4 * 3, 0.9, i * 0.09 + 0.03);
@@ -461,6 +509,29 @@ function frame(now) {
   g.depthMask(true);
   for (let args of pieces) man(...args);
   mist(t);
+  if(game){
+    g.enable(g.BLEND);g.depthMask(false);
+    const f=world.burst;
+    for(let e of fx){
+      let {u,j,word:k,cannon}=e;
+      if(k==="吃子"||k==="将死"||k==="困毙"){
+        const capture=k==="吃子";
+        for(let i=0;i<7;i++){
+          const a=i*2.4,r=(.24+u*(i%3+1))*(capture?1.6:1);
+          (capture?f.smoke:f.inkFog)(add(xyz(j,.09),[cos(a),0,sin(a)],r),1.34+1.8*u,0,0,.87*sin(PI*u));
+        }
+        if(capture){
+          g.blendFunc(g.SRC_ALPHA,g.ONE);
+          for(let i=0;i<(mobile?12:22);i++){
+            let a=i*2.4,r=(.33+Math.sqrt(u)*(1+i%6*.47))*(cannon?1.32:.86);
+            f.spark(add(xyz(j,.4+sin(u*PI)*(i%4)*.91),[cos(a),0,sin(a)],r),(.63+i%4*.28)*(1-u),a);
+          }
+          g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);
+        }
+      }
+    }
+    g.depthMask(true);g.disable(g.BLEND);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

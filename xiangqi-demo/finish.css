@@ -492,3 +492,62 @@ dialog:has(.won) .trophy canvas {
 body:has(#opening) {
   overflow: hidden;
 }
+.spectacle.brush {
+  translate:-50% -50%;
+  overflow:visible;
+  width:max-content;
+  max-width:96vw;
+  border:none;
+  padding:0;
+  background:none;
+  box-shadow:none;
+  line-height:1;
+  font-size:clamp(52px,9vw,136px);
+  color:#ffedb2;
+  text-shadow:0 3px #84230c,0 5px 7px #260e04,0 0 32px #e33a00;
+}
+.brush::before {
+  content:"";
+  position:absolute;
+  inset:-8% -36%;
+  z-index:-1;
+  transform:rotate(-8deg);
+  background:linear-gradient(170deg,#35120bd9,#991d0afa 53%,#1c0b07ed);
+  clip-path:polygon(1% 11%,38% 8%,23% 4%,96% 1%,83% 10%,98% 9%,90% 21%,95% 23%,88% 40%,100% 38%,86% 52%,96% 56%,88% 73%,100% 84%,66% 86%,86% 90%,6% 98%,21% 88%,3% 86%,12% 73%,0 76%,9% 52%,3% 48%,15% 35%,2% 35%,11% 26%);
+}
+.brush b{display:inline-block;font-weight:400}
+.brush small{
+  margin: .2em auto 0;
+  padding:.2em .6em;
+  background:#42180ef2;
+  font: clamp(15px,2vw,25px) var(--calligraphy);
+  color:#ffdc8c;
+  border-block:1px solid;
+  width:max-content;
+}
+.brush:is([data-action="应将"],[data-action="悔棋"],[data-action="困毙"])::before{
+  background:linear-gradient(130deg,#0f4147e0,#061a1bfa);
+}
+.brush:is([data-action="应将"],[data-action="悔棋"],[data-action="困毙"]){
+  font-size:clamp(38px,6vw,86px);
+  text-shadow:0 3px 5px #00231e,0 0 26px #48fadc;
+}
+.brush[data-action="悔棋"]{font-size:clamp(27px,4vw,55px)}
+.brush[data-action="将死"]::before{background:#240e0bef;transform:rotate(4deg)}
+.brush[data-action="困毙"]{letter-spacing:.13em;text-shadow:0 4px 8px #000}
+dialog:has(.won){background:radial-gradient(ellipse at top,#534022,#112c29 65%);border:3px double #bc9250}
+dialog:has(.lost){animation-name:sink;background:linear-gradient(#2e3839,#101b20)}
+dialog:has(.draw){animation-name:still;background:linear-gradient(130deg,#245854,#102627)}
+@keyframes sink{from{opacity:0;transform:translateY(-42px)}}
+@keyframes still{from{opacity:0}}
+.brush b{font:inherit;color:inherit}
+.spectacle.brush::before{clip-path:none;mask:var(--stroke) center/100% 100% no-repeat;inset:-9% -37%}
+.spectacle.brush small{display:block}
+dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
+  animation:none;opacity:0;backdrop-filter:none;pointer-events:none
+}
+@media(max-width:490px){
+  dialog:has(#total){padding:18px 12px}
+  dialog:has(#total) h2{font-size:clamp(19px,5.9vw,27px);text-wrap:balance;line-height:1.45}
+  dialog:has(#total) .close{padding:2px 6px}
+}

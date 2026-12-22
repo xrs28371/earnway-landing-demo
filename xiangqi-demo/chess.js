@@ -100,7 +100,7 @@ function choose(j) {
     renderInfo();
   } else if (sel >= 0 && moves(b, s, sel).some((a) => a[1] === j)) play(sel, j);
   else {
-    if (sel >= 0) effect("非法", sel);
+    if (sel >= 0) effect("非法", j,0,sel);
     C.sel = -1;
     renderInfo();
   }
@@ -114,6 +114,7 @@ function play(i, j, dragged = false) {
     n = (x) => (s === 1 ? han[x - 1] : x),
     file = (k) => n(s === 1 ? 9 - X(k) : X(k) + 1),
     dy = Y(i) - Y(j);
+  c.back=null;
   c.busy = true;
   hist.push({
     b,
@@ -127,9 +128,9 @@ function play(i, j, dragged = false) {
   });
   const defending = check(b, s),
     dest = b[j] !== ".";
-  c.flight = { i, j, time: performance.now(), dragged };
+  c.flight = { i, j, time: performance.now(), dragged, dest, cannon:dest&&p.toLowerCase()==="c" };
   c.spots = [];
-  sound("走子");
+  sound("走子",j,c.flight.cannon?"炮":"");
   timer = setTimeout(() => {
     c.sel = -1;
     c.b = moved(b, i, j);
@@ -269,7 +270,7 @@ function settle() {
   $("#review").innerHTML = btn("棋谱复盘", "review(0)", "mini");
   pop(
     c.end,
-    `<div class="scorecard ${ok ? "won" : "lost"}"><small>${c.puzzle != null ? puzzles[c.puzzle][0] : rooms[c.r] + "　×" + multi[c.r]}　·　共 ${c.hist.length} 手</small><strong id="total">0</strong><span>本局积分　/　${c.puzzle != null ? "残局挑战" : "段位分 " + (d > 0 ? "+" : "") + d}</span></div>` +
+    `<div class="scorecard ${ok ? "won" : c.end==="和棋"?"draw":"lost"}"><small>${c.puzzle != null ? puzzles[c.puzzle][0] : rooms[c.r] + "　×" + multi[c.r]}　·　共 ${c.hist.length} 手</small><strong id="total">0</strong><span>本局积分　/　${c.puzzle != null ? "残局挑战" : "段位分 " + (d > 0 ? "+" : "") + d}</span></div>` +
       btn("棋谱复盘", "review(0)", "primary") +
       btn("再来一局", "chess(C.puzzle)") +
       btn(
@@ -293,7 +294,11 @@ function settle() {
     delay += 960;
   }
   award(ok, delay);
-  modal.style.setProperty("--lag", delay + "ms");
+  modal.style.setProperty("--lag","0ms");
+  if(delay){
+    sheet.classList.add("pending");
+    setTimeout(()=>sheet.classList.remove("pending"),delay);
+  }
   setTimeout(() => {
     if (sheet.isConnected && modal.open) roll(v);
   }, delay + 480);
