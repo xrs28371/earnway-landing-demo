@@ -75,6 +75,7 @@ function allowed(r) {
 function selectRoom(i, r) {
   if (allowed(r)) {
     room[i] = r;
+    $(".suite").animate([{opacity:.72,scale:".99"},{opacity:1,scale:"1"}],320);
     let suite = $(".suite");
     suite.querySelector("label").textContent = rooms[r] + "入座　⟶";
     suite
@@ -84,7 +85,7 @@ function selectRoom(i, r) {
 }
 function cards() {
   const i = 1;
-  return `<div class="suite"><button class="game g1" onclick="chess()"><div class="scenery">${hills()}<div class="mist"></div></div><div class="art">${disk("h") + disk("K")}</div><div class="copy"><small>—　楚 河 汉 界　·　3D 对 弈</small><h1>${[..."中国象棋"].map((t, j) => '<i style="animation-delay:' + j * 0.115 + 's">' + t + "</i>").join("")}<span>对弈</span></h1><small>${level(i)}</small><label>${rooms[room[i]]}入座　⟶</label></div><i class="shine"></i></button><div class="tabs">${rooms.map((n, r) => btn(n + "　×" + multi[r] + "<small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(" + i + "," + r + ")", r === room[i] ? "chosen" : "")).join("")}</div></div>`;
+  return `<div class="suite"><button class="game g1" onclick="chess()"><div class="scenery">${hills()}<div class="mist"></div></div><div class="art">${disk("h",true) + disk("K",true)}</div><div class="copy"><small>—　楚 河 汉 界　·　3D 对 弈</small><h1>${[..."中国象棋"].map((t, j) => '<i style="animation-delay:' + j * 0.115 + 's">' + t + "</i>").join("")}<span>对弈</span></h1><small>${level(i)}</small><label>${rooms[room[i]]}入座　⟶</label></div><i class="shine"></i></button><div class="tabs">${rooms.map((n, r) => btn(n + "　×" + multi[r] + "<small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(" + i + "," + r + ")", r === room[i] ? "chosen" : "")).join("")}</div></div>`;
 }
 function welfare() {
   daily();

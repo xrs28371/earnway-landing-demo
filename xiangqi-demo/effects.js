@@ -32,6 +32,9 @@ function effect(word, anchor, delay = 0, caption = "") {
   }
   const [shape, color, hz, life, kick] = scores[word],
     local = !!anchor;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const active = document.querySelectorAll(".spectacle");
+  if (active.length >= 4) active[0].remove();
   const layer = document.createElement("div");
   layer.className = "spectacle";
   layer.dataset.action = word;
@@ -42,11 +45,25 @@ function effect(word, anchor, delay = 0, caption = "") {
   (modal.open ? modal : document.body).append(layer);
   if (layer.showPopover) layer.showPopover();
   else layer.removeAttribute("popover");
+  const focus = ["将军","将死"].includes(word) ? $(".danger") : word === "吃子" ? anchor : null;
+  let push;
+  if (focus && !calm && !$(".board").manual()) {
+    const board = $(".stage .board"), stage = $(".stage").getBoundingClientRect();
+    board.push?.cancel();
+    const target = focus.getBoundingClientRect();
+    const dx = stage.x + stage.width/2 - target.x - target.width/2;
+    const dy = stage.y + stage.height/2 - target.y - target.height/2;
+    const close = {scale:word==="将军"?"1.31":"1.23",translate:`${dx*.61}px ${dy*.61}px`};
+    const rest = {scale:"1",translate:"0 0"};
+    push = board.push = board.animate([rest,{...close,offset:.32},{...close,offset:.47},rest],
+      {duration:life*.86,easing:"ease-in-out"});
+    push.pause();
+  }
   const w = innerWidth,
     h = innerHeight,
     u = Math.min(w, h),
-    box = anchor?.getBoundingClientRect();
-  const x = box ? box.left + box.width / 2 : w / 2,
+    box = (focus || anchor)?.getBoundingClientRect();
+  let x = box ? box.left + box.width / 2 : w / 2,
     y = box ? box.top + box.height / 2 : h * 0.48;
   const canvas = document.createElement("canvas"),
     g = canvas.getContext("2d");
@@ -56,9 +73,17 @@ function effect(word, anchor, delay = 0, caption = "") {
   canvas.style.cssText = "width:100%;height:100%";
   g.scale(scale, scale);
   layer.append(canvas);
+  // 同一动作的蓄光、冲击与余光跟随其时长。
+  const aura = document.createElement("i");
+  aura.style.cssText = `position:absolute;inset:0;background:radial-gradient(ellipse at ${x}px ${y}px,transparent 26%,${color}${local?"27":"51"} 88%,#12090785);pointer-events:none`;
+  layer.prepend(aura);
+  aura.animate([{opacity:0},{opacity:.22,offset:.13},{opacity:1,offset:.27},{opacity:0}],life);
+  const feedback = (modal.open && modal.querySelector("h2")) || document.querySelector("#status,.commands,header .coin") || document.querySelector("header");
+  feedback?.animate([{filter:"none"},{filter:`drop-shadow(0 0 8px ${color}) brightness(1.65)`,offset:.28},{filter:"none"}],life);
+  if(calm) canvas.style.opacity=".52";
   const loud = kick >= 7,
     gold = ["arch", "coins", "crown", "scroll"].includes(shape),
-    size = local
+    size = focus ? Math.min(174,u*.24) : local
       ? Math.min(loud ? 205 : 98, u * 0.33)
       : u * (loud ? 0.65 : 0.43);
   let start, letter;
@@ -71,6 +96,10 @@ function effect(word, anchor, delay = 0, caption = "") {
       shape === "alarm" ||
       shape === "cross";
     label.style.cssText = `position:absolute;left:50%;top:${local ? 43 : 48}%;translate:-50% -50%;white-space:nowrap;text-align:center;font:${u * (big ? 0.39 : loud ? 0.22 : 0.125)}px/1.1 var(--calligraphy);color:${color};background:linear-gradient(#fffde1 10%,${color} 53%,#ffefbe 72%,${color});background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px #692904) drop-shadow(0 7px 5px #130905) drop-shadow(0 0 18px ${color}80)`;
+    if (focus) {
+      label.style.fontSize = u*.117+"px";
+      label.style.top = y < h*.5 ? "68%" : "29%";
+    }
     layer.append(label);
     if (caption) {
       const sub = document.createElement("div");
@@ -105,7 +134,7 @@ function effect(word, anchor, delay = 0, caption = "") {
   }
   layer.style.setProperty("--flare", color);
   texture(shape);
-  if (kick)
+  if (kick && !calm && !$(".stage .board")?.manual?.())
     (modal.open ? modal : $(".stage") || app).animate(
       [0, -1, 0.8, -0.55, 0.32, -0.16, 0].map((n) => ({
         translate: `${kick * n}px ${kick * n * 0.55}px`,
@@ -125,30 +154,39 @@ function effect(word, anchor, delay = 0, caption = "") {
   const tau = Math.PI * 2,
     particles = Array.from(
       {
-        length: Math.round((loud ? 580 : local ? 90 : 246) * (lean ? 0.58 : 1)),
+        length: calm ? 14 : focus ? 106 : Math.round((loud ? 580 : local ? 90 : 246) * (lean ? 0.58 : 1)),
       },
       (_, i) => ({
         a: i * 2.4,
         r: 0.25 + Math.random(),
-        s: 1 + Math.random() * (loud ? 6 : 3),
+        s: 1 + Math.random() * (focus ? Math.min(4,u/175) : loud ? 6 : 3),
         b: Math.random(),
       }),
     );
   function frame(now) {
+    if(lightView && particles.length>68) particles.length=68;
+    if (!layer.isConnected) { push?.cancel(); return; }
     start ??= now;
     const t = Math.max(0, (now - start) / life);
+    if (push && push.playState !== "idle") push.currentTime = now - start;
     if (letter) letter.currentTime = now - start;
     if (
       t >= 1 ||
       !layer.isConnected ||
       (layer.parentNode === modal && !modal.open)
     ) {
+      push?.cancel();
       layer.remove();
       return;
     }
     const q = 1 - (1 - t) ** 3;
     g.clearRect(0, 0, w, h);
     g.save();
+    if (focus?.isConnected) {
+      const point = focus.getBoundingClientRect();
+      x = point.x + point.width/2;
+      y = point.y + point.height/2;
+    }
     g.translate(x, y);
     g.globalAlpha = Math.min(1, (1 - t) * 3);
     if (!local || loud) {
@@ -160,8 +198,8 @@ function effect(word, anchor, delay = 0, caption = "") {
         0,
         Math.max(w, h) * 0.69,
       );
-      shade.addColorStop(0, color + "98");
-      shade.addColorStop(0.32, "#190f09a6");
+      shade.addColorStop(0, color + (focus ? "14" : "98"));
+      shade.addColorStop(0.32, focus ? "#190f092a" : "#190f09a6");
       shade.addColorStop(
         1,
         shape === "alarm" || shape === "clock" ? "#ad1705" : "#0b0b0af5",
@@ -192,7 +230,7 @@ function effect(word, anchor, delay = 0, caption = "") {
       g.stroke();
       g.restore();
     }
-    if (loud) {
+    if (loud && !focus) {
       // 笔锋飞白和放射光束，沿书法重心展开。
       g.save();
       const radius = size * (0.26 + 0.25 * q);
@@ -284,6 +322,7 @@ function effect(word, anchor, delay = 0, caption = "") {
           break;
       }
       g.save();
+      if (focus) d += u*.05;
       g.translate(dx + Math.cos(angle) * d, dy + Math.sin(angle) * d);
       g.rotate(angle + t * 5 * b);
       g.fillStyle = i % 3 ? color : "#fff5c4";
@@ -322,7 +361,18 @@ function accents(g, shape, w, h, x, y, u, t, q, color, particles) {
     g.stroke();
   };
   if (shape === "quake") impact(g, 0, 0, u * 0.23, t);
-  if (shape === "target" || shape === "blade" || shape === "quake") {
+  if (shape === "target") {
+    // 留空棋面，四角准星由外向内锁定。
+    const reach = Math.min(50,u*.06)*(1.55-.68*q);
+    g.rotate((1-q)*.5);
+    for(let k=0;k<4;k++){
+      g.rotate(Math.PI/2);
+      stroke([[reach*.45,reach],[reach,reach],[reach,reach*.45]],2.6,"#ffea9c");
+    }
+    g.restore();
+    return;
+  }
+  if (shape === "blade" || shape === "quake") {
     glow(g, 0, 0, u * 0.13, "#ffb74599");
     rays(
       g,
@@ -336,7 +386,7 @@ function accents(g, shape, w, h, x, y, u, t, q, color, particles) {
     return;
   }
   g.translate(w / 2 - x, h * 0.48 - y);
-  const violent = ["alarm", "shatter", "cross", "cage"].includes(shape);
+  const violent = ["cross", "cage"].includes(shape);
   if (violent) {
     g.save();
     g.globalCompositeOperation = "source-over";

@@ -179,30 +179,37 @@ function rankList(short = false) {
     .slice(0, short ? 3 : 6)
     .map(
       ([n, v, me], i) =>
-        `<div class="row ${me ? "gold" : ""}"><span><em>${i + 1}</em>${n}${me ? "（我）" : ""}</span><b>${num(v)}</b></div>`,
+        `<div class="row standing ${me ? "gold" : ""}"><span><em>${i + 1}</em>${n}${me ? "（我）" : ""}</span><b>${num(v)}</b></div>`,
     )
     .join("");
 }
 function ranking() {
-  pop("积分排行榜", rankList() + "<p>本地会员与演示棋友同榜</p>");
+  pop("积分排行榜", rankList() + "<p>本地模拟榜 · 本地会员与演示棋友同榜</p>");
 }
 function sign() {
   return user.done[0]
     ? "<small>今日已签到</small>"
     : btn("签到 +20", "claim(-1)", "mini");
 }
+function progression() {
+  const score = user.rating, step = 100;
+  const grade = Math.min(4,Math.floor(Math.max(0,score)/step));
+  const goal = (grade+1)*step;
+  const next = grade===4 ? "已达最高段位" : "距下一段还差 "+ (goal-score) +" 段位分";
+  return `<section class="progression"><strong>${level(1)}</strong>${bar(grade===4?step:Math.max(0,score-grade*step),step)}<small>${next}</small></section>`;
+}
 function member() {
   daily();
   pop(
     "会员中心",
-    `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}${sign()}</div><p>象棋完局 ${user.c}　排名 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p><p>象棋 ${level(1)}</p><h3>每日任务${btn("赏金令 ›", "missions()")}</h3>${taskList()}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
+    `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}${sign()}</div><p>象棋完局 ${user.c}　本地模拟榜 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p>${progression()}<h3>每日任务${btn("赏金令 ›", "missions()")}</h3>${taskList()}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
   );
 }
 function hills() {
   return '<div class="hills"></div>';
 }
 app.addEventListener("pointermove", (e) => {
-  if (page || e.pointerType !== "mouse") return;
+  if (page || e.buttons || quietView.matches || e.pointerType !== "mouse") return;
   const x = e.clientX / innerWidth - 0.5,
     y = e.clientY / innerHeight - 0.5;
   $(".hills").style.translate = -x * 24 + "px " + -y * 10 + "px";
@@ -229,7 +236,8 @@ function home() {
   app.innerHTML = `<main class="lobby">
  <section class="games">${cards()}</section>
  <nav>${btn("福　每日福利", "welfare()")}${btn("令　赏金令 · Lv." + (1 + Math.floor(user.xp / 100)), "missions()")}${btn("局　残局闯关", "levels()")}${btn("时　" + (limit ? limit + " 秒赛" : "限时对战"), "timing()")}</nav>
- <section class="panels"><article><h3>会员名片${btn("登录 / 注册 ›", "login()")}</h3><div class="row identity">${avatar()}<div class="grow">${nameKey}<small>积分榜 · 第 ${ranks().findIndex((r) => r[2]) + 1} 名</small></div>${sign()}</div><div class="row"><span>${coin}<big>${num(user.points)}</big></span>${btn("积分流水 ›", "ledger()")}</div></article><article><h3>每日任务<small>${user.done.filter(Boolean).length} / 3</small></h3>${taskList()}</article><article><h3>积分排行榜${btn("查看全部 ›", "ranking()")}</h3>${rankList(true)}</article></section></main>`;
+ <section class="panels"><article><h3>会员名片${btn("登录 / 注册 ›", "login()")}</h3><div class="row identity">${avatar()}<div class="grow">${nameKey}<small>本地模拟榜 · 第 ${ranks().findIndex((r) => r[2]) + 1} 名</small></div>${sign()}</div><div class="row"><span>${coin}<big>${num(user.points)}</big></span>${btn("积分流水 ›", "ledger()")}</div></article><article><h3>每日任务<small>${user.done.filter(Boolean).length} / 3</small></h3>${taskList()}</article><article><h3>本地模拟榜${btn("查看全部 ›", "ranking()")}</h3>${rankList(true)}</article></section></main>`;
+  exhibit3D($(".art"));
 }
 app.addEventListener("pointerleave", () => {
   for (let card of app.querySelectorAll(".game")) {

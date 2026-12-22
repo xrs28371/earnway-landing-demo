@@ -21,7 +21,7 @@ function grid() {
       for (let y of [-1, 1])
         if (X(j) + x >= 0 && X(j) + x <= 8)
           d += `M${X(j) + x * 0.2} ${Y(j) + y * 0.06}h${-x * 0.14}v${y * 0.14}`;
-  return `<svg class="grid" viewBox="-.65 -.65 9.3 10.3"><path d="${d}" fill="none" stroke="#58280f" stroke-width=".022"/><rect x="-.09" y="-.09" width="8.18" height="9.18" stroke="#58280f" stroke-width=".05" fill="none"/><g font-size=".62" font-family="var(--calligraphy)" fill="#68341a"><text x="1" y="4.71">楚　河</text><text x="5.3" y="4.71">汉　界</text></g></svg>`;
+  return `<svg class="grid" viewBox="-.65 -.65 9.3 10.3"><g fill="none" stroke="#6b361b" stroke-width=".021"><path d="M3 4.5H3.59L4 4.16 4.41 4.5H5M3.59 4.5 4 4.84 4.41 4.5"/><circle cx="4" cy="4.5" r=".19"/><path d="M0 .029H8 M0 0H8V9H0Z ${d}" transform="translate(.014 .022)" stroke="#fff2ba"/></g><path d="${d}" fill="none" stroke="#58280f" stroke-width=".022"/><rect x="-.09" y="-.09" width="8.18" height="9.18" stroke="#58280f" stroke-width=".05" fill="none"/><g font-size=".6" font-family="var(--calligraphy)" fill="#68341a"><text x="1" y="4.71">楚　河</text><text x="5.3" y="4.71">汉　界</text></g></svg>`;
 }
 function crules() {
   pop(
@@ -46,21 +46,25 @@ function chess(puzzle = null) {
     s: 1,
     hist: [],
     sel: -1,
-    tilt: 27,
+    tilt: 41,
     rot: 0,
     z: 1,
   };
   app.innerHTML =
     gameBar("中国象棋 · 3D", "crules", "chess") +
-    `<main class="arena"><div class="stage"><div class="board">${seq(15)
+    `<main class="arena"><div class="stage"><div class="salon"><i></i><i></i></div><div class="rival"><b>將</b><span>黑方</span></div><div class="board">${seq(
+      15,
+    )
       .map(
         (i) =>
           `<div class="wood" style="transform:translateZ(-${i + 1}px)"></div>`,
       )
-      .join("")}${grid()}<div id="pieces"></div></div></div>
+      .join(
+        "",
+      )}${grid()}<div class="riverWords"><span>楚　河</span><span>汉　界</span></div>${["123456789", [...han].reverse()].map((row, k) => `<div class="filebar line${k}">${Array.from(row, (n) => "<b>" + n + "</b>").join("")}</div>`).join("")}<div id="pieces"></div></div></div>
  <aside class="side"><div class="seal">${puzzle == null ? rooms[C.r] + " · ×" + multi[C.r] + "　" + level(1) : "第" + han[puzzle] + "关 · " + puzzles[puzzle][0]}</div><div id="clock"></div><div id="review"></div>${puzzle != null ? btn("切换关卡", "levels()", "mini") : `<div class="row"><span>对手难度</span><select onchange="normal=this.value==='普通'"><option>简单</option><option ${normal ? "selected" : ""}>普通</option></select></div><div>${btn("残局闯关", "levels()", "link")}${btn("限时对战", "timing()", "link")}</div>`}
- <div id="status"></div><h3>棋谱<small id="turns"></small></h3><div id="record"></div>
- <div class="controls">${btn("↶ 悔棋", "undo()", "mini")}${btn("−", "zoom(-.1)")}${btn("＋", "zoom(.1)")}${btn("视角复位", "resetView()", "mini")}</div><small>拖动旋转 · 滚轮缩放 · 点击走棋</small></aside></main>`;
+ <div id="status"></div><div id="losses"></div><h3>棋谱<small id="turns"></small></h3><div id="record"></div>
+ <div class="controls">${btn("↶ 悔棋", "undo()", "mini")}${btn("−", "zoom(-.1)")}${btn("＋", "zoom(.1)")}${btn("视角复位", "resetView()", "mini")}</div><small>拖空处旋转 · 双指缩放 · 点按或拖子</small></aside></main>`;
   $(".gamebar button:last-child").onclick = () => chess(puzzle);
   if (limit && puzzle == null) {
     C.ms = [limit * 1000, limit * 1000];
@@ -68,43 +72,112 @@ function chess(puzzle = null) {
     clockId = setInterval(tick, 80);
     tick();
   }
-  let stage = $(".stage"),
-    drag;
-  stage.onpointerdown = (e) => {
-    if (drag) return;
-    drag = {
-      x: e.clientX,
-      y: e.clientY,
-      r: C.rot,
-      t: C.tilt,
-      id: e.pointerId,
-      j: e.target.closest("[data-j]")?.dataset.j,
-    };
-    stage.setPointerCapture(e.pointerId);
-  };
-  stage.onpointermove = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    let x = e.clientX - drag.x,
-      y = e.clientY - drag.y;
-    if (Math.hypot(x, y) > 6 || drag.moved) {
-      drag.moved = true;
-      C.rot = drag.r + x * 0.42;
-      C.tilt = Math.max(0, Math.min(66, drag.t - y * 0.36));
-      view();
+  const stage = $(".stage"),
+    board = $(".board");
+  function hit(e) {
+    const cell = (
+      e.type === "pointerdown"
+        ? e.target
+        : document.elementFromPoint(e.clientX, e.clientY)
+    )?.closest("[data-j]");
+    if (cell) return +cell.dataset.j;
+    let d = 0.37,
+      index;
+    for (const el of stage.querySelectorAll("[data-j]")) {
+      const b = el.getBoundingClientRect();
+      const delta =
+        ((e.clientX - b.x) / b.width - 0.5) ** 2 +
+        ((e.clientY - b.y) / b.height - 0.5) ** 2;
+      if (delta < d) {
+        index = +el.dataset.j;
+        d = delta;
+      }
     }
-  };
-  stage.onpointerup = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    let d = drag;
-    drag = null;
-    if (!d.moved && d.j != null) choose(+d.j);
-  };
-  stage.onpointercancel = () => (drag = null);
-  stage.onwheel = (e) => {
-    e.preventDefault();
-    zoom(-Math.sign(e.deltaY) * 0.08);
-  };
-  view();
+    return index;
+  }
+  orbit(
+    stage,
+    board,
+    C,
+    view,
+    {
+      max: 1.45,
+      hit,
+      tap: (j) => {
+        if (j != null) choose(j);
+      },
+      pick(e) {
+        const i = hit(e);
+        if (i == null || C.busy || C.end || C.s !== 1 || side(C.b[i]) !== 1)
+          return;
+        const el = $("#pieces").children[i],
+          diskEl = el.firstChild;
+        let started = false;
+        function clear() {
+          diskEl.style.transform = "";
+          el.classList.remove("held");
+          stage.querySelector(".aimed")?.classList.remove("aimed");
+        }
+        return {
+          move(p) {
+            if (C.end || C.busy) return clear();
+            if (!started) {
+              started = true;
+              C.sel = i;
+              paint();
+              el.classList.add("held");
+            }
+            // 将指针射线与抬起的棋盘平面相交，再逆转方位角。
+            const b = stage.getBoundingClientRect(),
+              style = getComputedStyle(stage);
+            const [ox, oy] = style.perspectiveOrigin.split(" ").map(parseFloat);
+            const dist = parseFloat(style.perspective),
+              a = (C.tilt * Math.PI) / 180,
+              r = (C.rot * Math.PI) / 180;
+            const h = board.offsetWidth * 0.064,
+              px = p.clientX - b.x - ox,
+              py = p.clientY - b.y - oy;
+            const cx = board.offsetLeft + board.offsetWidth / 2 - ox,
+              cy = board.offsetTop + board.offsetHeight / 2 - oy;
+            const v =
+              (py * (1 - (h * Math.cos(a)) / dist) - cy + h * Math.sin(a)) /
+              (Math.cos(a) + (py * Math.sin(a)) / dist);
+            const u =
+              px * (1 - (v * Math.sin(a) + h * Math.cos(a)) / dist) - cx;
+            const x =
+              (u * Math.cos(r) + v * Math.sin(r)) / C.projected -
+              ((X(i) - 4) * board.offsetWidth) / 9.3;
+            const y =
+              (v * Math.cos(r) - u * Math.sin(r)) / C.projected -
+              ((Y(i) - 4.5) * board.offsetHeight) / 10.3;
+            diskEl.style.transform = `translate3d(${x}px,${y}px,${h}px) rotateX(-10deg)`;
+            stage.querySelector(".aimed")?.classList.remove("aimed");
+            $("#pieces").children[hit(p)]?.classList.add("aimed");
+          },
+          cancel() {
+            clear();
+            if (started && !C.busy) {
+              C.sel = -1;
+              paint();
+            }
+          },
+          drop(p) {
+            const j = hit(p);
+            clear();
+            if (
+              !C.end &&
+              !C.busy &&
+              C.s === 1 &&
+              moves(C.b, 1, i).some((a) => a[1] === j)
+            )
+              play(i, j, true);
+            else this.cancel();
+          },
+        };
+      },
+    },
+    41,
+  );
   paint();
 }
 function view() {
@@ -113,16 +186,16 @@ function view() {
   board.style.setProperty("--sun", 108 - C.rot + "deg");
   board.style.setProperty("--dx", Math.sin(sun) * 9 + "px");
   board.style.setProperty("--dy", Math.cos(sun) * 9 + "px");
-  $(".board").style.transform =
-    `rotateX(${C.tilt}deg) rotateZ(${C.rot}deg) scale(${C.z})`;
+  // 斜向时留出近角与棋子厚度，缩放仍由玩家控制。
+  const diagonal = Math.abs(Math.sin((C.rot * Math.PI) / 90));
+  C.projected = C.z / (1 + 0.31 * diagonal + 0.004 * Math.max(0, 41 - C.tilt));
+  board.style.transform = `rotateX(${C.tilt}deg) rotateZ(${C.rot}deg) scale(${C.projected})`;
 }
 function zoom(d) {
-  C.z = Math.max(0.6, Math.min(1.55, C.z + d));
-  view();
+  $(".board").adjust(d);
 }
 function resetView() {
-  Object.assign(C, { tilt: 27, rot: 0, z: 1 });
-  view();
+  $(".board").reset();
 }
 function position(j) {
   return `left:${((X(j) + 0.65) / 9.3) * 100}%;top:${((Y(j) + 0.65) / 10.3) * 100}%`;
@@ -133,6 +206,8 @@ function paint() {
     spots = sel < 0 ? [] : moves(b, s, sel).map((a) => a[1]),
     danger = check(b, s);
   const pieces = $("#pieces");
+  $(".rival span").textContent = s === -1 && !end ? "思考中" : "黑方";
+  $(".rival").classList.toggle("thinking", s === -1 && !end);
   if (!pieces.children.length)
     pieces.innerHTML = squares
       .map((j) => `<div data-j="${j}" style="${position(j)}"></div>`)
@@ -150,6 +225,7 @@ function paint() {
   }
   $("#status").innerHTML =
     end ||
+    (sel >= 0 ? "红" + glyph(b[sel]) + " · " + spots.length + " 处可走" : "") ||
     (s === 1 ? "红方 · 请走棋" : "黑方 · 思考中") + (danger ? "　将军！" : "");
   if (C.puzzle != null)
     $("#clock").textContent =
@@ -158,6 +234,16 @@ function paint() {
       " 步内将死　已走 " +
       Math.ceil((C.step ?? hist.length) / 2) +
       " 步";
+  const taken = hist
+    .slice(0, C.step ?? hist.length)
+    .map((r) => r.b[r.move[1]])
+    .filter((p) => p !== ".");
+  $("#losses").innerHTML = [1, -1]
+    .map((team) => {
+      const men = taken.filter((p) => side(p) === -team);
+      return `<div>${team === 1 ? "红" : "黑"}方吃子<b>${men.length}</b><span>${men.map(glyph).join("")}</span></div>`;
+    })
+    .join("");
   $("#turns").textContent = hist.length + " 手";
   $("#record").innerHTML =
     hist
@@ -180,7 +266,7 @@ function choose(j) {
     paint();
   }
 }
-function play(i, j) {
+function play(i, j, dragged = false) {
   tick();
   if (C.end) return;
   let c = C,
@@ -212,14 +298,22 @@ function play(i, j) {
   const lift = s === 1 ? el.offsetWidth * 0.55 : 0;
   const flight = (f, z) =>
     `translate3d(${(X(j) - X(i)) * 107.53 * f}%,${-dy * 107.53 * f}%,${z}px)`;
-  const path = [
-    [0, lift],
-    [0.06, 37],
-    [0.5, 92],
-    [0.96, 32],
-    [1, 0],
-  ];
-  for (let k = 1; k <= 7; k++) {
+  const path = dragged
+    ? [
+        [1, el.offsetWidth * 0.64],
+        [1, 24],
+        [1, 8],
+        [1, 2],
+        [1, 0],
+      ]
+    : [
+        [0, lift],
+        [0.06, 37],
+        [0.5, 92],
+        [0.96, 32],
+        [1, 0],
+      ];
+  for (let k = 1; k <= (dragged ? 0 : 7); k++) {
     let ghost = el.cloneNode(false);
     ghost.innerHTML = disk(p);
     ghost.className = "cell echo";
@@ -304,6 +398,7 @@ function play(i, j) {
   }, 330);
 }
 function undo() {
+  $(".stage .board")?.push?.cancel();
   let c = C;
   if (c.ms || c.end || !c.hist.length) return tip("当前无法悔棋");
   clearTimeout(timer);
@@ -415,7 +510,7 @@ function settle() {
   $("#review").innerHTML = btn("棋谱复盘", "review(0)", "mini");
   pop(
     c.end,
-    `<p>共 ${c.hist.length} 手　<br>积分 <strong id="total">0</strong><br>${c.puzzle != null ? "残局挑战" : "段位分 " + (d > 0 ? "+" : "") + d}</p>` +
+    `<div class="scorecard ${ok ? "won" : "lost"}"><small>${c.puzzle != null ? puzzles[c.puzzle][0] : rooms[c.r] + "　×" + multi[c.r]}　·　共 ${c.hist.length} 手</small><strong id="total">0</strong><span>本局积分　/　${c.puzzle != null ? "残局挑战" : "段位分 " + (d > 0 ? "+" : "") + d}</span></div>` +
       btn("棋谱复盘", "review(0)", "primary") +
       btn("再来一局", "chess(C.puzzle)") +
       btn(
@@ -423,6 +518,11 @@ function settle() {
         c.puzzle != null ? "levels()" : "home()",
       ),
   );
+  $(".scorecard").insertAdjacentHTML(
+    "afterbegin",
+    '<div class="trophy art">' + disk(ok ? "K" : "k", true) + "</div>",
+  );
+
   const sheet = modal.querySelector("#total");
   const reason = ["将死", "困毙", "超时"].find((w) => c.end.includes(w));
   let delay = c.hist.at(-1)?.text.endsWith("×") ? 640 : 0;
@@ -434,6 +534,7 @@ function settle() {
     effect("残局通关", null, delay);
     delay += 960;
   }
+  exhibit3D($(".trophy"), delay + 470);
   modal.style.setProperty("--wait", delay + "ms");
   setTimeout(() => {
     if (sheet.isConnected && modal.open) roll(v);
