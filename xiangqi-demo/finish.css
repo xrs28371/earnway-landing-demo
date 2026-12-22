@@ -71,13 +71,13 @@ dialog progress::-webkit-progress-value{background:linear-gradient(90deg,#b77939
 dialog .mini:enabled{box-shadow:inset 0 1px #ffe3a629}
 .stage .grid text{display:none}
 .riverWords{position:absolute;inset:45.15% 7%;display:grid;grid-template-columns:1fr 1fr;align-items:center;text-align:center;font:6.35cqw/1 var(--calligraphy);color:#5b2811;text-shadow:0 .22cqw #ffe1a7;transform:translateZ(.15cqw);pointer-events:none}
-/* 窗格、山影与两侧吊灯 */
-.salon{position:absolute;inset:0 0 52%;overflow:hidden;pointer-events:none;background:linear-gradient(#160d09 0%,#301912 7%,transparent 14% 65%,#190c07 72%),repeating-linear-gradient(90deg,#1d110e 0 2%,#7d4931 2.1%,transparent 2.5% 19.5%,#31190f 20%),repeating-linear-gradient(0deg,#301c1788 0 3px,transparent 3px 38px),repeating-linear-gradient(90deg,#301c1788 0 3px,transparent 3px 27px),radial-gradient(ellipse at 50% 40%,#ffdfab,#66817b 50%,#132627);filter:blur(1.6px)}
-.salon:before,.salon:after{content:"";position:absolute;inset:15% 0 0;background:#16313066;clip-path:polygon(0 34%,12% 7%,22% 38%,31% 21%,47% 49%,58% 29%,63% 38%,81% 8%,100% 40%,100% 100%,0 100%)}
-.salon:after{transform:scaleX(-1) translateY(14%);background:#14221ec9}
-.salon i{position:absolute;left:10%;top:17%;width:clamp(28px,5vw,74px);aspect-ratio:.8;border-block:5px solid #502310;border-radius:40%;background:repeating-linear-gradient(0deg,#86330733 0 1px,transparent 1px 7px),radial-gradient(#fffcd1,#ffb247 59%,#b5320c);box-shadow:0 0 36px 15px #ff982a99;z-index:1}
-.salon i+i{left:auto;right:10%}
-.salon i:before{content:"";position:absolute;left:47%;width:6%;bottom:100%;height:150%;background:#34150f}
+
+
+
+
+
+
+
 @keyframes arrive{from{scale:.85;translate:0 -4%}to{scale:1;translate:0 0}}
 @keyframes breathe{0%,20%{translate:0 0}80%,100%{translate:0 -2px}}
 @media(prefers-reduced-motion:no-preference){
@@ -86,14 +86,14 @@ dialog .mini:enabled{box-shadow:inset 0 1px #ffe3a629}
 .stage{position:relative;perspective:min(117vh,119vw);background:linear-gradient(170deg,transparent 28%,#75412799 28.3%,#28130fd9 67%),var(--wood-texture) center/cover,#492618;overflow:clip;border-radius:18px}
 .stage .board{width:min(73%,76vh,740px);top:-3%;transition:transform .46s cubic-bezier(.2,.8,.3,1.09)}
 .stage.dragging .board{transition:none}
-.stage .salon{bottom:49%}
+
 .stage .board .grid{background-image:linear-gradient(160deg,#fff2c64d,transparent 45%,#5b1c0033),var(--wood-texture),linear-gradient(125deg,#b47739,#f1cb93 38%,#cc9352 76%,#b07b46)}
 .rival{position:absolute;top:4%;left:50%;translate:-50%;background:#1a160fee;color:#ffdfab;border:1px solid #dea653;border-radius:24px;display:flex;align-items:center;gap:9px;padding:4px 15px 4px 5px;font:16px var(--calligraphy);pointer-events:none}
 .rival b{border:2px double #deb570;border-radius:50%;padding:5px;line-height:1;background:#111}
 .rival.thinking{box-shadow:0 0 20px #ffbc51}
 @media(max-width:800px){.stage{height:min(97vw,76vh)}.stage .board{width:min(74%,72vh);top:0}.rival{font-size:13px;top:5%}}
 #app:has(.arena){background:radial-gradient(ellipse at 34% 26%,#75432988,#100a09ed 76%),var(--wood-texture) center/cover,#301a12}
-.stage .salon{bottom:60%;mask:linear-gradient(black 70%,transparent)}
+
 .stage{background:linear-gradient(110deg,#120a0777,#8f543744,#0e0706aa),var(--wood-texture) center/cover,#442619}
 .stage .board .cell.danger .disk{box-shadow:0 0 4cqw 2cqw #f6210d}
 @media(max-width:800px){.stage .board{top:-2%}}
@@ -124,3 +124,74 @@ dialog .mini:enabled{box-shadow:inset 0 1px #ffe3a629}
 .art.exhibit .disk:not(.red)>i:nth-child(9){background:#d8a864}
 .stage .rival{pointer-events:none}
 @media(max-width:800px){.stage{height:min(104vw,76vh)}}
+
+/* 棋院。厅内匾额与棋盘共用月门外的庭院。 */
+body{background:#170f0b}
+#app:has(.lobby){background:linear-gradient(#190e07b0,#1b100cef 73%),var(--river-scene) center top/cover}
+.lobby nav{background:#1c100cbb}
+.game.g1{background:var(--river-scene) center 38%/cover}
+.game.g1 .scenery{background:linear-gradient(90deg,#0e0806c4,#140d0952 36%,transparent 66%)}
+.game .scenery>*{display:none}
+.game.g1 .scenery:after{background:linear-gradient(0deg,#160e0887,transparent 35%)}
+#app:has(.arena){background:linear-gradient(110deg,#120a083d,#100b0980),var(--river-scene) center 48%/cover}
+.arena .stage{background:none;border-radius:0}
+.arena .salon{display:none}
+.arena .side{background:#231612f2;box-shadow:6px 18px 36px #0f090699}
+.arena .stage .board .grid{background:linear-gradient(140deg,#ffffe74a,transparent 40%,#5a290738),var(--wood-texture) center/cover,#e4b378;background-blend-mode:normal,overlay,normal;box-shadow:inset 0 0 0 .38cqw #371805,inset 0 0 0 .61cqw #efd599,inset .36cqw .52cqw 2.1cqw #4c2408}
+.stage .board:before{box-shadow:0 .3cqw #8f562c,.48cqw .91cqw 1cqw #130702b5,2.6cqw 4.6cqw 5cqw #0d0605c9}
+:is(.art,.board) .disk>span{background:linear-gradient(var(--sun,132deg),#ffedcb40,transparent 34%,#08050399),var(--wood-texture) 40% 50%/160% 120%,#38251e;background-blend-mode:normal,overlay,normal;color:#f7d6a1;text-shadow:-.02em -.035em .018em #100401,.02em .028em .014em #fff0bf55}
+:is(.art,.board) .disk.red>span{background:linear-gradient(var(--sun,132deg),#fff7d999,transparent 53%,#6d29016b),var(--wood-texture) 40% 50%/150% 130%,#edbf80;background-blend-mode:normal,soft-light,normal;color:#901b0a}
+:is(.art,.board) .cell:nth-child(odd) .disk>span{background-position:0 0,90% 16%,0 0}
+:is(.art,.board) .disk:not(.red)>i{background:linear-gradient(var(--sun,112deg),#170c06,#604536 24%,#1a0d08 66%,#30190d)}
+.stage .cell .disk{box-shadow:.05em .1em .07em #321407ac,.14em .22em .15em #30130288}
+.stage .cell.lift .disk{box-shadow:.29em .53em .24em #30130295}
+.stage .board .cell.danger .disk{box-shadow:0 0 0 .09em #a82210,.13em .28em .2em #511301ac}
+.stage .danger .disk>span,.arena:has(.danger):not(:has(#review button)){animation:none;background-color:transparent}
+.arena:has(.danger):not(:has(#review button)){background:none}
+.stage .cell:is(.spot,.lift):before,.stage .ward:after{animation:none;border-style:double;box-shadow:1px 2px 2px #38170587,inset 1px 1px 2px #391a0b8f}
+.stage .ward:after{border-color:#2c6651;animation:guard .85s both}
+@keyframes guard{from{transform:translateZ(2cqw) scale(1.4)}60%{transform:translateZ(.2cqw)}to{opacity:0}}
+.stage .cell.spot:not(:has(.disk)):after{display:none}
+.spectacle:after{display:none}
+@media(max-width:800px){#app:has(.arena){background-position:43% top;background-size:auto 78vh;background-repeat:no-repeat;background-color:#1d130e}.arena .side{background:#271913eb}}
+
+.spectacle{perspective:780px}
+.tally{
+ position:absolute;translate:-50% -50%;white-space:nowrap;text-align:center;
+ font:36px/1.12 var(--calligraphy);letter-spacing:.06em;padding:.15em .34em .21em .4em;
+ color:#ffe2a0;text-shadow:-1px -1px 1px #160904,1px 1px 1px #a57134;
+ border:1px solid #edc78b;border-radius:.11em;
+ background:linear-gradient(128deg,#ffe3b335,transparent 42%,#150a05a1),var(--wood-texture) center/cover,#532417;
+ background-blend-mode:normal,overlay,normal;
+ box-shadow:inset 0 0 0 .055em #4b2311,inset 0 0 0 .073em #ce9955,.025em .065em #723f1e,.036em .095em #341707,.12em .24em .2em #11080487;
+}
+.tally small{display:block;font-size:.43em;margin:.2em 0 0;color:#fff1d4}
+dialog::backdrop{background:#090a0b80;backdrop-filter:blur(2px)}
+@media(prefers-reduced-motion:reduce){dialog::backdrop{backdrop-filter:none}.salon{filter:none!important}}
+#app:has(.lobby){background:linear-gradient(115deg,#4227188a,#150c0add),var(--wood-texture) center/780px,#2f1c16;background-blend-mode:normal,soft-light,normal}
+.arena .stage .board .cell .disk{box-shadow:1px 2px 2px #29120294,var(--dx) var(--dy) .16em #36160472}
+.arena .stage .board .cell.lift .disk{box-shadow:calc(2 * var(--dx)) calc(2 * var(--dy)) .27em #31160288}
+.arena .stage .board .cell.danger .disk{box-shadow:0 0 0 .085em #a62310,var(--dx) var(--dy) .16em #4b170387}
+.stage .danger .disk>span{background-color:#38251e}
+.stage .danger .disk.red>span{background-color:#edbf80}
+dialog[open]:not(:has(#total)){background:linear-gradient(130deg,#372018ec,#190f0bf5),var(--river-scene) center/cover}
+.game.g1 .hills{display:block;background:var(--river-scene) center 38%/cover}
+.game.g1 .scenery:after{background:linear-gradient(90deg,#110a06e0,#130e0a52 37%,transparent 65%)}
+.stage .danger:after,.stage .strike:after{animation:none;box-shadow:none;border:none}
+.fore .cell em{inset:2%;border:0;background:#32140585;box-shadow:4px 7px 7px #1f0c04a8;transform:translateZ(-1px)}
+@keyframes blast{from{opacity:.82;scale:1.08}to{opacity:0;scale:1.18}}
+@keyframes muster{from{opacity:0;transform:translateZ(78vh) rotateZ(-68deg);filter:blur(2px)}50%{opacity:1}75%{transform:none;filter:none}88%{transform:translateZ(9px)}96%{transform:none}98%{transform:translateZ(1px)}}
+.stage .board .cell.danger:before{content:"";position:absolute;inset:-11%;border:3px double #8a1e0b;border-radius:50%;box-shadow:1px 2px 2px #45240c7a;animation:pressure .55s ease-out both}
+@keyframes pressure{from{transform:translateZ(8cqw) scale(1.43);opacity:.2}to{transform:translateZ(.1cqw)}}
+.stage .board .cell.splinter .disk{box-shadow:2px 3px 3px #281103b8}
+/* 远沿约在棋盘后方，桌面不跟随棋盘旋转。 */
+#app:has(.arena){background:linear-gradient(110deg,#21160721,#1e110940),var(--desk) center bottom/100% 123% no-repeat,#2b160e}
+@media(max-width:800px){
+ #app:has(.arena){background:linear-gradient(#12090330,transparent 32%,#1b0d08d6 85%),var(--desk) 48% -19vw/auto 137vw no-repeat,#24140f}
+}
+.gamebar{background:linear-gradient(#0d0908ac,transparent);text-shadow:1px 2px 4px #080403}
+.arena .stage .board{box-shadow:1cqw 2cqw 3cqw #17080066}
+.stage .rival.thinking{box-shadow:1px 3px 5px #200f0899;border-color:#f8ca73}
+.economy .cell.echo .disk>i,.economy .cell.splinter .disk>i{display:none}
+.kingLock{position:absolute;inset:-16%;border-radius:20%;border:.42cqw double #922b11;box-shadow:inset .1cqw .16cqw #e5bc6d,.1cqw .23cqw #54240d,.23cqw .39cqw .24cqw #49210b91;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.stage .board .cell.danger:before,.stage .ward:after{animation:none}}

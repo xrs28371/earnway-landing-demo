@@ -52,7 +52,7 @@ function chess(puzzle = null) {
   };
   app.innerHTML =
     gameBar("中国象棋 · 3D", "crules", "chess") +
-    `<main class="arena"><div class="stage"><div class="salon"><i></i><i></i></div><div class="rival"><b>將</b><span>黑方</span></div><div class="board">${seq(
+    `<main class="arena"><div class="stage"><div class="rival"><b>將</b><span>黑方</span></div><div class="board">${seq(
       15,
     )
       .map(
@@ -182,10 +182,10 @@ function chess(puzzle = null) {
 }
 function view() {
   const board = $(".board"),
-    sun = ((36 - C.rot) * Math.PI) / 180;
-  board.style.setProperty("--sun", 108 - C.rot + "deg");
-  board.style.setProperty("--dx", Math.sin(sun) * 9 + "px");
-  board.style.setProperty("--dy", Math.cos(sun) * 9 + "px");
+    sun = ((36 + C.rot) * Math.PI) / 180;
+  board.style.setProperty("--sun", 144 - C.rot + "deg");
+  board.style.setProperty("--dx", Math.sin(sun) * Math.min(9,board.offsetWidth*.012) + "px");
+  board.style.setProperty("--dy", Math.cos(sun) * Math.min(9,board.offsetWidth*.012) + "px");
   // 斜向时留出近角与棋子厚度，缩放仍由玩家控制。
   const diagonal = Math.abs(Math.sin((C.rot * Math.PI) / 90));
   C.projected = C.z / (1 + 0.31 * diagonal + 0.004 * Math.max(0, 41 - C.tilt));
@@ -290,7 +290,7 @@ function play(i, j, dragged = false) {
     dest = $('[data-j="' + j + '"] .disk');
   if (dest)
     dest.animate(
-      [{ opacity: 1 }, { transform: "translateZ(35px) scale(.3)", opacity: 0 }],
+      [{ opacity: 1 }, { transform: "translateZ(4px) rotateX(12deg)", opacity: 0 }],
       { duration: 195, delay: 120, fill: "forwards" },
     );
   const defending = check(b, s);
@@ -315,7 +315,7 @@ function play(i, j, dragged = false) {
       ];
   for (let k = 1; k <= (dragged ? 0 : 7); k++) {
     let ghost = el.cloneNode(false);
-    ghost.innerHTML = disk(p);
+    ghost.innerHTML = disk(p, true);
     ghost.className = "cell echo";
     ghost.removeAttribute("data-j");
     ghost.style.pointerEvents = "none";
@@ -323,9 +323,9 @@ function play(i, j, dragged = false) {
     ghost.animate(
       path.map(([f, z], index) => ({
         transform: flight(f, z),
-        opacity: index === 0 || index === 4 ? 0 : 0.5 - k * 0.045,
+        opacity: index === 0 || index === 4 ? 0 : quietView.matches || lightView ? 0 : (8-k)*.009,
       })),
-      { duration: 320, delay: k * 14, fill: "both" },
+      { duration: 320, delay: k * 2, fill: "both" },
     ).onfinish = () => ghost.remove();
   }
   el.classList.remove("lift");
@@ -336,6 +336,7 @@ function play(i, j, dragged = false) {
   el.animate(
     path.map(([f, z]) => ({
       transform: flight(f - 1, z),
+      filter: z>40 && !quietView.matches && !dragged ? "blur(1.2px)" : "none",
     })),
     320,
   );
@@ -366,8 +367,10 @@ function play(i, j, dragged = false) {
     const landed = $('[data-j="' + j + '"] .disk');
     landed.animate(
       [
-        { transform: "scale(1.07,.91)" },
-        { transform: "translateZ(1.4cqw)" },
+        { transform:"rotateX(-3deg)",easing:"ease-out"},
+        { transform:"translateZ(.94cqw) rotateX(2deg)",offset:.29,easing:"ease-in"},
+        { transform:"none",offset:.58},
+        { transform:"translateZ(.19cqw)",offset:.76},
         { transform: "none" },
       ],
       210,
@@ -376,7 +379,6 @@ function play(i, j, dragged = false) {
     effect("落地", $('[data-j="' + j + '"]'));
     tone(dest ? 470 : 930, 0.066);
     if (dest) {
-      burst(j);
       fracture(j, b[j]);
       effect("吃子", $('[data-j="' + j + '"]'));
     }

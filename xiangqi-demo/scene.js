@@ -1,60 +1,25 @@
-function burst(j) {
-  const root = document.createElement("div");
-  root.className = "splatter";
-  root.style.cssText = position(j);
-  $(".board").append(root);
-  for (let i = 0; i < 54; i++) {
-    const drop = document.createElement("i");
-    root.append(drop);
-    const angle = i * 2.4,
-      radius = 380 + Math.random() * 720;
-    drop.animate(
-      [
-        { transform: "scale(.4)" },
-        {
-          transform: `rotate(${angle}rad) translateX(${radius}%) scale(1.2)`,
-          offset: 0.22,
-        },
-        {
-          transform: `rotate(${angle}rad) translateX(${radius * 2}%) scale(.15)`,
-          opacity: 0,
-        },
-      ],
-      { duration: 460 + Math.random() * 200, fill: "forwards" },
-    );
-  }
-  setTimeout(() => root.remove(), 680);
-}
-
-// 按落点处原棋子的字色和木纹切出十六块碎片。
-function fracture(j, p) {
-  const board = $(".stage .board");
-  for (let i = 0; i < 16; i++) {
-    const fragment = document.createElement("div"),
-      a = (i * Math.PI) / 8;
-    fragment.className = "cell";
-    fragment.style.cssText = position(j) + ";pointer-events:none";
-    fragment.innerHTML = disk(p);
-    const point = (r) => `${50 + 76 * Math.cos(r)}% ${50 + 76 * Math.sin(r)}%`;
-    fragment.style.clipPath = `polygon(50% 50%,${point(a - 0.2)},${point(a + 0.2)})`;
-    board.append(fragment);
-    const dx = Math.cos(a) * 180,
-      dy = Math.sin(a) * 180;
-    fragment.animate(
-      [
-        { transform: "translateZ(17px)" },
-        {
-          transform: `translate3d(${dx}%,${dy}%,58px) rotate(${i * 40}deg)`,
-          offset: 0.52,
-        },
-        {
-          transform: `translate3d(${dx * 1.5}%,${dy * 1.4 + 120}%,24px) rotate(320deg)`,
-          opacity: 0,
-        },
-      ],
-      { duration: 720, easing: "ease-out" },
-    ).onfinish = () => fragment.remove();
-  }
+// 顺木纹分成三片。切面保留棋子的字、材质和落点坐标。
+function fracture(j,p) {
+  if(quietView.matches) return;
+  const board=$(".stage .board");
+  ["0 0,38% 0,28% 42%,46% 64%,22% 100%,0 100%",
+   "38% 0,73% 0,63% 35%,81% 75%,57% 100%,22% 100%,46% 64%,28% 42%",
+   "73% 0,100% 0,100% 100%,57% 100%,81% 75%,63% 35%"].forEach((cut,i)=>{
+    const chip=document.createElement("div");
+    chip.className="cell splinter";
+    chip.style.cssText=position(j)+";pointer-events:none;clip-path:polygon("+cut+")";
+    chip.innerHTML=disk(p,true);
+    board.append(chip);
+    const pose=(d,z,a)=>`translate3d(${(i-1)*d}%,${(i===1?-1:.43)*d}%,${z}cqw) rotateZ(${(i-1)*a}deg) rotateX(${a*.65}deg)`;
+    chip.animate([
+      {transform:pose(0,1,0),easing:"ease-out"},
+      {transform:pose(59,6,25),offset:.29,filter:"blur(.7px)",easing:"ease-in"},
+      {transform:pose(93,.1,45),offset:.57,filter:"none",opacity:.94},
+      {transform:pose(104,1.1,51),offset:.69},
+      {transform:pose(114,0,55),offset:.83,opacity:.62},
+      {transform:pose(116,0,56),opacity:0}
+    ],{duration:580+i*35}).onfinish=()=>chip.remove();
+  });
 }
 
 const lean =
@@ -92,13 +57,6 @@ function opening() {
     pen.scale(scale, scale);
     return pen;
   });
-  const sparks = seq(lean ? 360 : 980).map((i) => [
-    Math.random(),
-    Math.random(),
-    Math.random(),
-    i * 2.4,
-  ]);
-  const troops = Array.from(scene.querySelectorAll(".cell"));
   const beats = [
     100, 580, 1090, 1320, 1630, 1840, 2070, 2350, 2990, 3280, 3560, 3840, 4150,
     4410, 4940, 5370,
@@ -115,7 +73,7 @@ function opening() {
     if (hit > last) {
       drum();
       tone(t > 4900 ? 212 : 69, 0.58);
-      const n = t > 4900 ? 16 : t > 2900 ? 6 : 3;
+      const n = t > 4900 ? 4 : t > 2900 ? 2 : 1;
       scene.animate(
         [0, -1, 0.7, -0.4, 0].map((k) => ({
           translate: k * n + "px " + k * n * 0.65 + "px",
@@ -128,72 +86,17 @@ function opening() {
     g.clearRect(0, 0, w, h);
     if (t < 2750) {
       back.globalAlpha = Math.min(1, (2750 - t) / 700);
-      battle(back, w, h, t, hit, sparks);
+      battle(back, w, h, t);
     }
-    g.globalCompositeOperation = "lighter";
-    for (const [a, b, c, r] of sparks) {
-      const x =
-        ((a + t * (0.000018 + c * 0.000057)) % 1) * w +
-        Math.sin(r + t * 0.003) * 14;
-      const y = (1 - ((b + t * (0.00005 + c * 0.00015)) % 1)) * h;
-      g.fillStyle = c > 0.85 ? "#ffab53ba" : "#ec722278";
-      g.fillRect(x, y, c * 3, c * c * 6);
-      if (c > 0.92) glow(g, x, y, 12, "#ff762278");
-    }
-    for (const el of troops) {
-      const f = (t - el.dataset.hit) / 670;
-      if (f < 0 || f > 1) continue;
-      const b = el.getBoundingClientRect();
-      const cx = b.x + b.width / 2,
-        cy = b.y + b.height * 0.66;
-      impact(g, cx, cy, b.width * 2, f);
-      g.save();
-      g.globalAlpha = (1 - f) ** 3;
-      const column = g.createLinearGradient(cx, cy - b.width * 5, cx, cy);
-      column.addColorStop(0, "#ffbd4300");
-      column.addColorStop(1, "#ffc54f9c");
-      g.fillStyle = column;
-      g.fillRect(
-        cx - b.width * 0.4,
-        cy - b.width * 5,
-        b.width * 0.8,
-        b.width * 5,
-      );
-      g.restore();
-      rays(
-        g,
-        b.x + b.width / 2,
-        b.bottom,
-        b.width * 1.8,
-        f,
-        sparks.slice(0, lean ? 26 : 62),
-      );
-    }
-    for (const mark of [4940, 5370]) {
-      const f = (t - mark) / 1240;
-      if (f < 0 || f > 1) continue;
-      const x = w * 0.5 + (mark === 5370 ? Math.min(0.38 * w, 0.52 * h) : 0);
-      if (mark === 5370) {
-        g.save();
-        g.globalCompositeOperation = "source-over";
-        g.globalAlpha = (1 - f) ** 2;
-        for (const [a, b, c, angle] of sparks.slice(0, 110)) {
-          const d = u * (0.05 + Math.sqrt(f) * 0.42 * a);
-          g.fillStyle = b > 0.35 ? "#ce280c" : "#ffbd58";
-          g.beginPath();
-          g.arc(
-            x + d * Math.cos(angle),
-            h * 0.5 + d * Math.sin(angle),
-            c * 5,
-            0,
-            7,
-          );
-          g.fill();
-        }
-        g.restore();
-      }
-      glow(g, x, h * 0.5, u * (1 - f), "#ffb641ad");
-      rays(g, x, h * 0.5, u, f, sparks);
+    // 落子由棋盘本地的接触阴影和棋子回弹表现。
+    if(t>2730 && t<4800){
+      const left=(t-2730)/2070*w;
+      const sheen=g.createLinearGradient(left-w*.32,0,left+w*.28,h*.4);
+      sheen.addColorStop(0,"transparent");
+      sheen.addColorStop(.5,"#fff3cc12");
+      sheen.addColorStop(1,"transparent");
+      g.fillStyle=sheen;
+      g.fillRect(0,0,w,h);
     }
     requestAnimationFrame(frame);
   }
@@ -215,47 +118,7 @@ function glow(g, x, y, r, color) {
   }
   g.drawImage(sprite, x - r, y - r, r * 2, r * 2);
 }
-function rays(g, x, y, size, f, points) {
-  g.save();
-  g.translate(x, y);
-  g.globalAlpha *= 1 - f;
-  for (let i = 0; i < points.length; i++) {
-    const [a, b, c, r] = points[i];
-    const d = (1 - (1 - f) ** 4) * size * (0.13 + a);
-    g.save();
-    g.rotate(r + f * b * 0.25);
-    g.fillStyle = i % 3 ? "#ffba50ac" : "#fff3bd";
-    g.fillRect(d, 0, 2 + c * c * size * 0.15 * (1 - f), b * 2);
-    g.restore();
-  }
-  g.restore();
-}
-function impact(g, x, y, size, f) {
-  g.save();
-  g.translate(x, y);
-  g.scale(1, 0.42);
-  g.globalAlpha *= 1 - f;
-  glow(g, 0, 0, size * 0.68, "#ffc254");
-  for (let j = 0; j < 3; j++) {
-    g.strokeStyle = j ? "#ffb845bb" : "#fff5b7";
-    g.lineWidth = j ? 1 : 4;
-    g.beginPath();
-    g.arc(0, 0, size * (0.1 + Math.sqrt(f) * (1 - j * 0.21)), 0, 7);
-    g.stroke();
-  }
-  for (let j = 0; j < 22; j++) {
-    const d = size * (0.14 + f * (j % 5) * 0.24);
-    glow(
-      g,
-      Math.sin(j * 2.4) * d,
-      Math.cos(j * 2.4) * d - f * size,
-      size * (0.13 + f * 0.28),
-      "#f8d9ad65",
-    );
-  }
-  g.restore();
-}
-function battle(g, w, h, t, hit, dust) {
+function battle(g, w, h, t) {
   const u = Math.min(w, h),
     phase = t * 0.005;
   g.save();
@@ -344,41 +207,5 @@ function battle(g, w, h, t, hit, dust) {
       g.fillRect(tip, high, 1.4 * z, 4 * z);
     }
   g.restore();
-  // 江面碎光由远及近
-  for (const [a, b, c, r] of dust) {
-    const z = ((b + t * 0.00019) % 1) ** 2;
-    const x = w * 0.5 + (a - 0.5) * u * (0.03 + 0.46 * z);
-    const y = h * (0.44 + 0.58 * z) + Math.sin(phase + r) * z * 6;
-    g.fillStyle = c > 0.86 ? "#ffc87976" : "#beeaff42";
-    g.fillRect(x, y, 1 + z * c * 24, z * 2);
-  }
-  for (let i = 0; i < 57; i++) {
-    const f = (t / 1050 + i * 0.618) % 1;
-    const x = (i % 2 ? f : 1 - f) * w,
-      y = h * (0.11 + (i % 17) * 0.024 + f * f * 0.25);
-    g.save();
-    g.translate(x, y);
-    g.rotate(i % 2 ? f * 0.45 : Math.PI - f * 0.45);
-    const len = u * (0.06 + (i % 5) * 0.052);
-    const trail = g.createLinearGradient(-len, 0, 0, 0);
-    trail.addColorStop(0, "transparent");
-    trail.addColorStop(1, "#ffb545");
-    g.fillStyle = trail;
-    g.fillRect(-len, 0, len, 1 + (i % 3) * 0.5);
-    glow(g, 0, 0, 9, "#ff993c");
-    g.restore();
-  }
   g.restore();
-  if (hit >= 0 && t - hit < 540) {
-    for (const sign of [-1, 1]) {
-      const scale = Math.max(w, h * 1.78) * (1 + (0.08 * t) / 1750);
-      const x = w / 2 + sign * Math.min(w * 0.47, scale * 0.477);
-      g.save();
-      g.translate(x, h * 0.697);
-      g.rotate(sign * 0.85);
-      g.globalCompositeOperation = "lighter";
-      impact(g, 0, 0, u * 0.35, (t - hit) / 540);
-      g.restore();
-    }
-  }
 }
