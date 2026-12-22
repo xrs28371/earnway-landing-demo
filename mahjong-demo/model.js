@@ -11,6 +11,10 @@ const studio = (() => {
       powerPreference: "low-power",
     });
   if (!gl) return { begin() {}, ok: false, invalidate() {} };
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const software =
+    info &&
+    /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const rich = gl.createProgram(),
     simple = gl.createProgram(),
     travel = gl.createProgram(),
@@ -43,11 +47,13 @@ uniform mat3 axes;
 uniform vec3 eye;
 uniform vec4 proj;
 out vec3 local,N,P,lit;
+flat out vec3 extent;
 uniform vec3 lamp;
 uniform float time;
 flat out vec4 ink;
 void ENTRY(){
  local=pt;
+ extent=vec3(length(x),length(y),length(z));
  P=origin+mat3(x,y,z)*pt;
  N=mat3(normalize(x),normalize(y),normalize(z))*norm;
  ink=tint;
@@ -73,19 +79,28 @@ void ENTRY(){
     `
 precision highp float;
 in vec3 local,N,P,lit;
+flat in vec3 extent;
 flat in vec4 ink;
-uniform sampler2D signs,wood,wool,shore;
+uniform sampler2D signs,wood,wool,shore,fiber;
 uniform float time;
 uniform vec3 eye,lamp;
 uniform vec2 size;
 out vec4 frag;
 vec3 distanceView(vec2 uv){
- return textureLod(shore,vec2(clamp(uv.x,.002,.998),clamp(uv.y,.002,.997)),0.).rgb;
+ // 远景越过原画边界时折返并没入远雾，避免边缘像素拉出长线。
+ vec2 fold=1.-abs(mod(uv,2.)-1.);
+ float haze=smoothstep(.415,.72,abs(uv.x-.5));
+ return mix(textureLod(shore,clamp(fold,.002,.998),haze*2.6).rgb,vec3(.58,.686,.665),haze*.89);
 }
 void ENTRY(){
- vec3 n=N,v=eye-P,col=ink.rgb;
+ vec3 n=normalize(N),v=normalize(eye-P),col=ink.rgb;
  float m=ink.w,a=1.;
  vec2 uv=vec2(local.x,-local.y)+.5;
+ vec3 L=normalize(vec3(-.55,.91,-.42));
+ vec3 D=lamp*vec3(sign(P.x),1.,1.)-P;
+ float heat=(1.+.07*sin(time*1.7))/(1.+.071*dot(D,D));
+ vec3 amber=vec3(1.,.48,.15);
+ float gloss=.028, shine=24., oc=1.;
  vec2 screen=gl_FragCoord.xy/size-.5;
  float vign=1.-.44*dot(screen,screen);
  if(m==7.){
@@ -104,22 +119,38 @@ void ENTRY(){
  vec2 t=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
  if(m==6.){
  vec2 q=P.xz;
- float ripple=sin(q.y*19.+sin(q.x*4.+time)+time)+.6*sin(q.y*33.-time*2.+q.x);
- vec3 r=reflect(-v,n);
+ vec3 flow=textureLod(fiber,q*.034+vec2(time*.003,0.),2.).rgb-.5;
+ float ripple=flow.g*2.+sin(q.y*19.+sin(q.x*4.+time)+time)+.6*sin(q.y*33.-time*2.+q.x);
+ vec3 r=reflect(-v,normalize(n+vec3(flow.r*.029,0.,ripple*.018)));
  t=vec2((P.x+r.x*(-68.-P.z)/min(-.01,r.z))/99.+.56,.64-r.y*(-68.-P.z)/min(-.01,r.z)/53.);
  t+=vec2(.003,.012)*ripple;
- col=mix(vec3(.16,.31,.31),distanceView(t),.62)+.022*ripple;
+ vec3 under=vec3(.08,.22,.21)+.13*distanceView(q*.011+.5+flow.rg*.02);
+ col=mix(under,distanceView(t),.37+.55*pow(1.-abs(v.y),2.))+.017*ripple;
  }else col=distanceView(t)*vec3(.97,1.04,1.08);
  frag=vec4(col*vign,1.);return;
  }
  if(m>=10.){
+ vec3 dust=textureLod(fiber,(local.xy+local.z*.43+P.xz*.04)*.33,1.1).rgb-.5;
+ float edge=smoothstep(.414,.5,max(abs(local.x),abs(local.y)));
+ float foot=smoothstep(.26,.5,-local.y)*(1.-smoothstep(.3,.75,n.y));
+ oc=1.-.23*foot-.095*smoothstep(.34,.5,abs(local.x));
+ col=col*vec3(.985,1.005,1.055)*(1.+dust.r*.065+dust.b*.048);
+ float through=pow(1.-abs(dot(n,v)),2.)*max(0.,dot(-L,v));
+ col+=edge*(.04+dust.g*.11+.17*through)*vec3(1.,.8,.46);
+ col*=1.-.045*local.x+.055*local.y;
+ n=normalize(n+vec3(dust.rg*(.023+.052*edge),0.));
+ shine=92.;gloss=.23;
+
  if(m>=44.&&m<50.){
  vec3 q=abs(local);
  vec2 face=q.z>=max(q.x,q.y)?local.xy:q.x>=q.y?local.zy:local.xz;
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
  }else if(local.z<-.23){
- col=vec3(.042,.35,.266);
+ vec2 bamboo=vec2(local.y,local.x+local.z*.3);
+ vec3 streak=textureLod(fiber,bamboo*vec2(.14,.34),1.6).rgb;
+ col=vec3(.048,.327,.247)*(.55+.72*streak.g+.25*streak.b);
+ gloss=.144;shine=58.;
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
@@ -128,38 +159,99 @@ void ENTRY(){
  else if(local.z>.485&&m<90.){
  float id=m-10.;
  vec2 offset=vec2(mod(id,8.),floor(id/8.));
- col*=texture(signs,(offset+clamp(uv,.006,.994))/8.).rgb;
+ vec2 st=(offset+clamp(uv,.012,.988))/8.;
+ vec3 dye=texture(signs,st).rgb;
+ vec2 cut=vec2(.00086,.0011);
+ float upper=textureLod(signs,st-cut,1.1).g,lower=textureLod(signs,st+cut,1.1).g;
+ upper=mix(lower,upper,smoothstep(.001,.006,abs(dFdx(st.x))*-1.+.006));
+ float depth=1.-dye.g;
+ col*=dye*(1.-.23*depth);
+ col+=vec3(.29,.24,.18)*(lower-upper)*(.52+.48*depth);
+ gloss*=1.-.68*depth;
  }
  
  }
  else if(m==1.){
+ bool floorBoard=P.y< -4.06 && n.y>.7;
  vec2 u=abs(n.y)>.6?P.xz:abs(n.x)>.6?P.zy:P.xy;
- col*=.38+textureLod(wood,u*vec2(.095,.36),1.4).r*1.35;
- 
+ if(floorBoard || (abs(n.y)>.6 && extent.z>extent.x) || (abs(n.y)<.6 && extent.y>max(extent.x,extent.z)))u=u.yx;
+ float plank=floor(u.y*.44);
+ if(floorBoard)u.x+=plank*3.82;
+ u*=vec2(.081,.31);
+ float bend=.016*sin(6.283*u.x+u.y*3.)+.009*sin(u.x*13.-u.y*6.);
+ u.y+=bend;
+ vec3 pores=texture(fiber,u).rgb-.5;
+ float rings=sin(103.*u.y+6.*sin(12.*u.y)+pores.b*.8);
+ float tree=texture(wood,u).r;
+ float bevel=smoothstep(.43,.5,max(max((.5-abs(n.x)*.5)*abs(local.x)*2.,(.5-abs(n.y)*.5)*abs(local.y)*2.),(.5-abs(n.z)*.5)*abs(local.z)*2.));
+ if(!floorBoard)col+=vec3(.08,.047,.023)*bevel;
+ col*=.31+tree*1.57+.088*rings+.31*pores.g+.14*pores.b;
+ n=normalize(n+vec3(pores.r,.0,pores.g)*.079);
+ gloss=.165;shine=49.;
+ if(floorBoard){
+ float rim=smoothstep(8.,15.,max(abs(P.x),abs(P.z)));
+ oc=(.33+.61*rim)*(.48+.52*smoothstep(.0,.034,abs(fract(P.x*.44))));
+ oc*=.51+.49*smoothstep(0.,2.5,abs(abs(P.x)-14.)+max(0.,abs(P.z+3.)-3.));
+ col*=.93+.09*sin(plank*42.);
+ float pool=exp(-.037*pow(abs(P.z+10.),2.));
+ col+=vec3(.12,.15,.17)*pool*(.78+.22*cos(P.x*.8));
+ oc*=.68+.32*smoothstep(0.,3.,min(abs(P.z+14.),abs(abs(P.x)-19.)));
+ }else{
+ oc=.48+.52*smoothstep(-.9,.45,P.y);
+ oc*=1.-.35*smoothstep(.34,.5,abs(local.y))*(1.-abs(n.y));
+ }
  }
  else if(m==2.){
- col*=.56+textureLod(wool,P.xz*.28,1.65).r*.93;
- col*=1.-.44*smoothstep(3.,10.,length(P.xz));
- float slat=smoothstep(.36,.5,abs(fract((P.x+P.z*.48)*.43)-.5));
- col*=1.+.16*(1.-slat)*smoothstep(.0,8.,-P.x-P.z*.4);
+ vec2 st=P.xz*vec2(.128,.169);
+ vec3 fuzz=texture(fiber,st).rgb-.5;
+ float cloth=texture(wool,st*.73).r;
+ col*=.44+cloth*1.22+.38*fuzz.r+.41*fuzz.g+.21*fuzz.b;
+ float edge=max(abs(P.x),abs(P.z));
+ oc=(1.-.29*smoothstep(4.,10.,length(P.xz)))*(1.-.38*smoothstep(9.46,10.14,edge));
+ float light=P.x+.54*P.z;
+ col*=.65+.61*(1.-smoothstep(-4.,8.,light));
+ col*=1.-.23*exp(-pow(abs(light+4.)*.93,2.))-.16*exp(-pow(abs(light-3.)*.7,2.));
+ col+=vec3(.038,.078,.074)*pow(1.-abs(v.y),2.)*(1.+.47*v.x+fuzz.g);
+ gloss=.018;shine=7.;
  }
  else if(m==3.){
- 
- col*=.67+.38*abs(reflect(normalize(-v),normalize(n)).y);
+ bool glaze=col.g>col.r;
+ gloss=glaze?.39:.31;shine=glaze?112.:64.;
+ float reflection=reflect(-v,n).y;
+ col*=.62+.39*abs(reflection)+.056*textureLod(fiber,P.xy*.24,1.5).r;
+ if(glaze)col*=.72+.28*smoothstep(-.35,.2,local.y);
  }
  else if(m==4.){
- float ribs=(.93+.07*cos(local.y*98.))*(1.-.42*abs(local.x));
- frag=vec4(col*ribs*(1.08+.055*sin(time*1.7)-.45*abs(local.y))*vign+vec3(.14,.068,.02),1.);return;
+ vec2 sheet=P.xy+vec2(P.z,0.);
+ float tissue=textureLod(fiber,sheet*.36,1.6).g-.5;
+ if(col.r>.95){
+ float rim=abs(dot(n,v));
+ float flame=.91+.07*sin(time*1.7)-.5*abs(local.y)+.09*tissue;
+ col=mix(vec3(.65,.175,.036),vec3(1.06,.86,.5),rim*flame);
+ col*=.96+.04*cos(local.y*140.);
+ }else{
+ float grid=abs(fract(P.y/1.06+.03)-.5);
+ col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.16*tissue)+amber*heat*.5;
  }
- if(m>=10.)col*=min(lit,vec3(1.055,1.048,1.03));
- else col*=lit;
- if(m==1.&&P.y< -3.8){
- float rim=smoothstep(9.,16.,max(abs(P.x),abs(P.z)));
- col*=.36+.52*rim;
- col*=.7+.30*smoothstep(0.,.077,abs(fract(P.x*.44)-.5));
+ frag=vec4(col*vign,1.);return;
  }
- 
- col=mix(col,vec3(.65,.75,.73),smoothstep(16.,64.,-P.z)*.78);
+ else if(m==9.5){
+ float polish=.76+.17*sin(P.y*.85+P.x*.16+v.x*7.)+.07*textureLod(fiber,P.xy*.025,1.).g;
+ frag=vec4(col*polish+vec3(.14,.093,.034),1.);return;
+ }
+ vec3 R=reflect(-v,n);
+ float fres=pow(1.-clamp(dot(n,v),0.,1.),4.);
+ float spec=pow(max(dot(n,normalize(v+L)),0.),shine);
+ float pane=smoothstep(.72,.92,abs(R.z))*smoothstep(-.1,.21,R.y);
+ float strip=smoothstep(.35,.48,abs(fract(R.x*4.)-.5));
+ vec3 env=vec3(.41,.455,.486)+n.y*.135+vec3(.39,.458,.51)*max(0.,dot(n,L));
+ env+=vec3(.46,.395,.296)*max(0.,dot(n,normalize(vec3(.31,.28,1.))));
+ env+=amber*heat*(.32+.81*max(0.,dot(normalize(D),n)));
+ col*=env*oc;
+ col+=gloss*(vec3(.82,.93,1.)*(spec+pane*(.53-.31*strip)+.62*fres)+amber*heat*pow(max(dot(R,normalize(D)),0.),18.));
+ vec3 high=max(col-.79,0.);
+ col=min(col,vec3(.79))+high/(1.+high*4.8)+.009;
+ col=mix(col,vec3(.65,.75,.73),smoothstep(16.,62.,-P.z)*.83);
  frag=vec4(col*vign,a);
 }`,
   );
@@ -196,7 +288,7 @@ void ENTRY(){
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
  }else if(local.z<-.23){
- col=vec3(.042,.35,.266);
+ col=vec3(.045,.315,.248)*(1.+.078*sin(113.*local.x+local.y*2.));
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
@@ -207,7 +299,9 @@ void ENTRY(){
  col*=texture(signs,(offset+clamp(vec2(local.x,-local.y)+.5,.006,.994))/8.).rgb;
  }
  }else if(m==3.)col*=.84;
- frag=vec4(col*min(lit,vec3(1.05)),1.);
+ vec3 radiance=col*min(lit,vec3(1.05));
+ vec3 hot=max(radiance-.81,0.);
+ frag=vec4(min(radiance,vec3(.81))+hot/(1.+hot*5.2),1.);
 }`,
   );
   gl.linkProgram(simple);
@@ -220,25 +314,28 @@ void ENTRY(){
 precision highp float;
 in vec3 P,lit,local;
 flat in vec4 ink;
-uniform sampler2D shore;
+uniform sampler2D shore,wood,wool;
 out vec4 frag;
 void ENTRY(){
  float m=ink.w;
  vec3 col=ink.rgb;
  if(m==5.||m==6.){
  vec2 uv=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
- col=textureLod(shore,clamp(uv,.002,.998),1.).rgb;
+ col=textureLod(shore,clamp(1.-abs(mod(uv,2.)-1.),.002,.998),1.).rgb;
  frag=vec4(m==6.?mix(col,vec3(.16,.31,.31),.55):col,1.);return;
  }
- if(m==4.){frag=vec4(col,1.);return;}
+ if(m==4.){frag=vec4(col*(1.-.43*abs(local.y)),1.);return;}
 
  if(m==7.||m==8.) {
    float f=1.-smoothstep(.18,.5,length(local.xz));
    frag=m==7.?vec4(.04,.02,.01,col.r*f):vec4(col,.22*f);return;
  }
- if(m==2.) col*=1.-.41*smoothstep(3.,10.,length(P.xz));
+ if(m==2.) col*=(.56+.96*textureLod(wool,P.xz*.13,2.).r)*(1.-.41*smoothstep(3.,10.,length(P.xz)));
+ if(m==1.)col*=.39+1.43*textureLod(wood,(P.xz+P.y)*vec2(.081,.31),2.).r;
  if(m==1.&&P.y< -3.8)col*=.65;
- frag=vec4(col*lit,1.);
+ vec3 radiance=col*lit;
+ vec3 hot=max(radiance-.81,0.);
+ frag=vec4(min(radiance,vec3(.81))+hot/(1.+hot*5.2),1.);
 }`,
   );
   gl.linkProgram(travel);
@@ -366,9 +463,56 @@ void ENTRY(){
       }
     return mesh(a);
   }
+  function ceramic(profile) {
+    const data = [];
+    function point(i, j) {
+      const [r, y] = profile[j],
+        [a, b] = profile[Math.max(0, j - 1)],
+        [c, d] = profile[Math.min(profile.length - 1, j + 1)],
+        t = (i * PI) / 16;
+      data.push(r * C(t), y, r * S(t), (d - b) * C(t), a - c, (d - b) * S(t));
+    }
+    for (let i = 0; i < 32; i++)
+      for (let j = 1; j < profile.length; j++) {
+        point(i, j - 1);
+        point(i, j);
+        point(i + 1, j);
+        point(i + 1, j);
+        point(i + 1, j - 1);
+        point(i, j - 1);
+      }
+    return mesh(data);
+  }
+  const cup = ceramic([
+      [0, -0.43],
+      [0.21, -0.43],
+      [0.23, -0.42],
+      [0.23, -0.33],
+      [0.32, -0.27],
+      [0.4, -0.11],
+      [0.46, 0.12],
+      [0.5, 0.25],
+      [0.5, 0.27],
+      [0, 0.27],
+    ]),
+    lid = ceramic([
+      [0, -0.23],
+      [0.5, -0.23],
+      [0.49, -0.14],
+      [0.4, -0.04],
+      [0.34, 0.16],
+      [0.22, 0.31],
+      [0.08, 0.36],
+      [0.095, 0.57],
+      [0.14, 0.72],
+      [0.14, 0.81],
+      [0.1, 0.8],
+      [0.06, 0.54],
+      [0, 0.52],
+    ]);
   const leaf = round(0, 5, 4),
     block = cube(),
-    bone = cube(0.095),
+    bone = cube(0.085),
     orb = round(0, 14, 9),
     rod = round(1, 10, 3),
     hoop = round(2, 26, 4),
@@ -376,6 +520,8 @@ void ENTRY(){
     smallRing = round(2, 12, 3);
   let moving = false,
     previous = "",
+    polishAt = 0,
+    polishTimer,
     settle = 0,
     sceneCache;
   const plane = mesh(
@@ -406,7 +552,7 @@ void ENTRY(){
   }
   function put(g, x, y, z, w, h, d, color, m = 0, Y = 0, X = 0, Z = 0) {
     if (moving) {
-      if (g === orb) g = smallOrb;
+      if (g === orb || g === cup || g === lid) g = smallOrb;
       else if (g === hoop) g = smallRing;
       else if (g === rod || g === leaf || (g === bone && m === 90)) g = block;
     }
@@ -446,6 +592,26 @@ void ENTRY(){
     if (floor !== null) {
       const gap = Math.max(0, y - floor - u * (0.675 - 0.36 * Math.abs(S(X)))),
         f = 1 + gap * 0.45;
+      if (!moving && gap < 0.15)
+        shade(
+          x,
+          z,
+          1.45 * u,
+          (1.04 + 0.85 * Math.abs(S(X))) * u,
+          floor + 0.011,
+          0.66,
+          Y,
+        );
+      if (!moving && gap < 0.3 && u < 1.9)
+        shade(
+          x + 0.26 * u,
+          z + 0.21 * u,
+          1.88 * u,
+          1.74 * u,
+          floor + 0.007,
+          0.31,
+          Y,
+        );
       if (u > 1.9)
         shade(
           x + 0.53,
@@ -453,7 +619,7 @@ void ENTRY(){
           u * 1.61,
           2.24 * u,
           floor + 0.008,
-          0.49,
+          0.32,
           Y - 0.4,
         );
       shade(
@@ -462,14 +628,15 @@ void ENTRY(){
         1.95 * u * f,
         (1.62 + Math.abs(S(X)) * 0.64) * u * f,
         floor + 0.009,
-        0.79 / f,
+        0.57 / f,
         Y,
       );
     }
   }
   const atlas = document.createElement("canvas"),
     p = atlas.getContext("2d");
-  atlas.width = atlas.height = 1024;
+  atlas.width = atlas.height = 2048;
+  p.scale(2, 2);
   function texture(i, name, img) {
     gl.activeTexture(gl.TEXTURE0 + i);
     const tex = gl.createTexture();
@@ -480,6 +647,13 @@ void ENTRY(){
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       gl.generateMipmap(gl.TEXTURE_2D);
+      const an = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (!software && an && (i === 1 || i === 2))
+        gl.texParameterf(
+          gl.TEXTURE_2D,
+          an.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(2, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+        );
       gl.texParameteri(
         gl.TEXTURE_2D,
         gl.TEXTURE_MIN_FILTER,
@@ -515,6 +689,31 @@ void ENTRY(){
   let dirty = true;
   const upload = texture(0, "signs", atlas);
   ["wood", "wool", "shore"].forEach((n, i) => texture(i + 1, n));
+  // 可重复的多尺度纤维，红通道为微粒，绿通道为顺纹，蓝通道为横向起伏。
+  const micro = document.createElement("canvas");
+  micro.width = micro.height = 1024;
+  const ctx = micro.getContext("2d"),
+    pixels = ctx.createImageData(1024, 1024);
+  let seed = 9531;
+  function noise() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 24) - 128;
+  }
+  for (let y = 0; y < 1024; y++) {
+    let stria = noise(),
+      wave = noise();
+    for (let x = 0; x < 1024; x++) {
+      const k = (y * 1024 + x) * 4;
+      stria = 0.91 * stria + 0.38 * noise();
+      wave = 0.986 * wave + 0.13 * noise();
+      pixels.data[k] = 128 + noise();
+      pixels.data[k + 1] = 128 + stria;
+      pixels.data[k + 2] = 128 + wave;
+      pixels.data[k + 3] = 255;
+    }
+  }
+  ctx.putImageData(pixels, 0, 0);
+  texture(4, "fiber", micro);
   function lettering() {
     const red = "#b51710",
       blue = "#0c2745",
@@ -563,6 +762,7 @@ void ENTRY(){
                 : blue
               : [green, blue, red][(n > 5 ? Math.floor(q / 3) : j) % 3];
             if (i < 18 || dice) {
+              if (!dice) p.scale(1, 0.76);
               p.beginPath();
               p.arc(0, 0, r, 0, PI * 2);
               p.fill();
@@ -576,6 +776,23 @@ void ENTRY(){
                 p.arc(0, 0, r * 0.21, 0, PI * 2);
                 p.fillStyle = "#fff0ca";
                 p.fill();
+                if (n === 1) {
+                  p.save();
+
+                  p.fillStyle = red;
+                  p.beginPath();
+                  p.arc(0, 0, 12, 0, PI * 2);
+                  p.fill();
+                  p.strokeStyle = "#ffecc3";
+                  p.lineWidth = 1.3;
+                  for (let k = 0; k < 16; k++) {
+                    p.rotate(PI / 8);
+                    p.beginPath();
+                    p.ellipse(0, 32, 3.1, 6, 0.28, 0, PI * 2);
+                    p.stroke();
+                  }
+                  p.restore();
+                }
               }
             } else {
               p.fillRect(-r * 0.5, -r, r, r * 2);
@@ -622,6 +839,8 @@ void ENTRY(){
   function flush() {
     for (const g of [
       bone,
+      cup,
+      lid,
       leaf,
       orb,
       rod,
@@ -823,11 +1042,11 @@ void ENTRY(){
           plane,
           x,
           y,
-          lz + 0.61 * u,
+          lz + 0.86 * u,
           5 * u,
           1,
           5 * u,
-          0xff9a39,
+          0xffad4e,
           8,
           0,
           PI / 2,
@@ -916,10 +1135,9 @@ void ENTRY(){
           let Z = z + j * 2 - 1.1;
           shade(x, Z, 2.85, 2.65, -0.47, 0.69);
           put(orb, x, -0.33, Z, 2.34, 0.23, 2.34, 0x7f9b81, 3);
-          put(orb, x, 0.12, Z, 1.73, 1.32, 1.73, 0x98aea1, 3);
-          put(rod, x, 0.51, Z, 1.86, 0.117, 1.86, gold, 3);
-          put(orb, x, 0.62, Z, 1.72, 0.44, 1.72, 0x93b5a3, 3);
-          put(orb, x, 0.91, Z, 0.42, 0.24, 0.42, jade, 3);
+          put(cup, x, 0.22, Z, 1.84, 1.1, 1.84, 0x98aea1, 3);
+          put(rod, x, 0.51, Z, 1.86, 0.042, 1.86, gold, 3);
+          put(lid, x, 0.62, Z, 1.72, 0.44, 1.72, 0x93b5a3, 3);
         }
       }
     }
@@ -991,7 +1209,7 @@ void ENTRY(){
       piece(
         [31, 9, 32][i + 1],
         x + i * 1.18 * u,
-        0.675 * u,
+        0.663 * u,
         Math.abs(i) * -0.68,
         u,
         -i * 0.46,
@@ -1008,9 +1226,9 @@ void ENTRY(){
       shade(X, Z, 3 * k, 2 * k);
       put(orb, X, 0.14, Z, 2.35 * k, 0.21, 2.35 * k, 0x628b78, 3);
       put(
-        orb,
+        cup,
         X,
-        0.63 * k + 0.08,
+        0.63 * k + 0.035,
         Z,
         1.51 * k,
         1.12 * k,
@@ -1018,9 +1236,8 @@ void ENTRY(){
         0x92b6a1,
         3,
       );
-      put(rod, X, 0.92 * k, Z, 1.61 * k, 0.105, 1.61 * k, gold, 3);
-      put(orb, X, 1 * k, Z, 1.54 * k, 0.41, 1.54 * k, 0xb4c9aa, 3);
-      put(orb, X, 1.27 * k, Z, 0.39, 0.25, 0.39, 0x507568, 3);
+      put(rod, X, 0.92 * k, Z, 1.61 * k, 0.042, 1.61 * k, gold, 3);
+      put(lid, X, 1 * k, Z, 1.54 * k, 0.41, 1.54 * k, 0xb4c9aa, 3);
     }
     roomModel(t, false, narrow);
   }
@@ -1104,7 +1321,7 @@ void ENTRY(){
       sceneryTris = tris - before;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       saved = key;
-      until = now + (quietView.matches ? Infinity : 2600);
+      until = now + (quietView.matches ? Infinity : verySlow ? 8500 : 3600);
     } else lamps(true, narrow);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, still);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -1148,7 +1365,12 @@ void ENTRY(){
       [x, y, zoom, ratio, canvas.width, canvas.height].join(),
       now,
     );
-    if (economy) {
+    if (economy && cues.length) {
+      polishAt = now + 210;
+      clearTimeout(polishTimer);
+      polishTimer = setTimeout(() => (dirty = true), 230);
+    }
+    if (moving || (economy && now < polishAt)) {
       program = simple;
       gl.useProgram(program);
       gl.uniform1f(loc("time"), t);
@@ -1380,7 +1602,8 @@ void ENTRY(){
       if (sel) {
         y += 0.28;
         z += 0.31;
-        box(x, base + 0.035, z, 1.03, 0.034, 1.24, gold, 3);
+        box(x, base + 0.035, z + 0.36, 0.88, 0.043, 0.089, gold, 3);
+        put(hoop, x, base + 0.038, z + 0.36, 0.28, 0.52, 0.28, gold, 3);
       }
       let b =
         result || quietView.matches
@@ -1511,7 +1734,7 @@ void ENTRY(){
     camera(0, 0, 0, yaw, 0.126 + orbitState.x * 0.41, 54, (54 * h) / w, 115);
     for (let [x, y, width] of strokes) {
       box(x / 10, y / 10, -0.51, width / 10, 0.112, 1.04, 0x94552c);
-      box(x / 10, y / 10, 0.14, width / 10, 0.126, 0.26, 0xffefc3);
+      box(x / 10, y / 10, 0.14, width / 10, 0.126, 0.26, 0xffe8ab, 9.5);
     }
     flush();
     el.getContext("2d").drawImage(
@@ -1542,7 +1765,7 @@ void ENTRY(){
     }
     const px = Math.min(
       moving ? Math.sqrt((verySlow ? 114000 : 245000) / w / h) : Infinity,
-      devicePixelRatio,
+      Math.max(1.19, devicePixelRatio * 1.18),
       verySlow && page
         ? ratio < 1
           ? 1
@@ -1563,6 +1786,8 @@ void ENTRY(){
     program = moving ? travel : rich;
     gl.useProgram(program);
     gl.uniform1i(loc("shore"), 3);
+    gl.uniform1i(loc("wood"), 1);
+    gl.uniform1i(loc("wool"), 2);
     tris = 0;
     tickCues(now);
     let t = quietView.matches ? 0 : now / 1000;
@@ -1624,7 +1849,8 @@ void ENTRY(){
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (document.hidden || ($("#intro") && frames > 0)) return;
+    if (document.hidden || $("#intro")) return;
+    if (software && !frames) economy = true;
     let dt = now - last;
     last = now;
     if (dt > 38 && dt < 9000) {
