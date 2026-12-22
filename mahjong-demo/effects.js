@@ -62,10 +62,11 @@ function effect(word, anchor, delay = 0, caption = "") {
   // 短动作只投影，不挡住手牌或棋谱。长动作采用有厚度的木牌。
   const loud = kick >= 7;
   let start, letter, label;
-  if (!local || loud) {
+  if(shape==="dice") rollPair(layer);
+  if ((!local || loud) && !["whirl","dice","compass"].includes(shape)) {
     label = document.createElement("div");
     label.className = "tally";
-    label.textContent = word === "吃子" ? "吃" : word;
+    label.textContent = word;
     label.style.fontSize = Math.min(78, u * (word.length > 2 ? .072 : loud ? .102 : .073)) + "px";
     if (caption) {
       const sub = document.createElement("small");
@@ -99,6 +100,19 @@ function effect(word, anchor, delay = 0, caption = "") {
       {transform:"none",offset:.39}, {transform:"none",opacity:1,offset:.73},
       {transform:"translateY(-12%) rotateX(12deg)",opacity:0}
     ];
+    const finish = {
+      coins:"rotateY(-85deg)",stars:"translateX(45%)",crown:"translateY(-65%) scale(.86)",
+      scroll:"scaleX(.07)",
+      chain:"translateX(75%)",clash:"scaleX(.1)",
+      pillar:"translateY(72%)",eclipse:"rotateY(-90deg)",gather:"translateX(-58%)",
+      storm:"translateZ(200px)",sun:"scale(1.42)",fuse:"rotate(18deg) translateY(80%)",
+      petals:"rotateX(78deg)",mist:"translateY(-45%)",whirl:"rotate(68deg) scale(.5)",compass:"scaleX(2)"
+    }[shape];
+    if(finish)fall[5].transform=finish;
+    if(["mist","scroll","shield","reverse","chain","stars","petals","arch"].includes(shape)){
+      fall.splice(1,3,{transform:"none",filter:"none",opacity:1,offset:shape==="mist"?.46:.29});
+      fall[0].easing="ease-out";
+    }
     letter = label.animate(calm ? [{opacity:.9},{opacity:.9,offset:.74},{opacity:0}] : fall,
       {duration:life,fill:"both"});
     letter.pause();
@@ -110,16 +124,17 @@ function effect(word, anchor, delay = 0, caption = "") {
       })),
       {duration:190,delay:local ? 0 : life*.21},
     );
-  [hz, hz * 1.5, hz * 2].forEach((v, i) =>
-    setTimeout(() => {
-      if (layer.isConnected) tone(v, 0.29 + i * 0.1);
-    }, i * 72),
-  );
-  if (loud)
-    for (const delay of [0, 160, 390])
-      setTimeout(() => {
-        if (layer.isConnected) drum();
-      }, delay);
+  const beats={
+    coins:[1,2,1.5],stars:[1,1.25,1.5,2],crown:[.75,1,1.5,2,3],scroll:[1.5,1],
+    whirl:[],dice:[1.5,1,.8],compass:[1,1.2,1.5,2],spiral:[1,1.5],fan:[1,.62],
+    chain:[1,1.25,1.5],clash:[1,.7],pillar:[1,.75,.5],eclipse:[.7,.5],gather:[.7,1,1.5],
+    storm:[1,1.25,1.5,2],sun:[1,2],fuse:[1,.5],mist:[1,.85,.67],petals:[1,1.5]
+  }[shape];
+  beats.forEach((v,i)=>setTimeout(()=>{
+    if(layer.isConnected)tone(hz*v,life>1100?.42:.14);
+  },i*(Math.min(136,life*.095))));
+  if(loud)for(const delay of [0,life*(shape==="clash"?.24:.31)])
+    setTimeout(()=>{if(layer.isConnected) drum()},delay);
   if(word==="结算" && !calm){
     const total=modal.querySelector("#total");
     total?.animate([
@@ -177,6 +192,19 @@ function effect(word, anchor, delay = 0, caption = "") {
     g.translate(cx,cy);
     g.scale(radius,radius*(r ? Math.max(.42,Math.min(1,r.height/r.width||1)) : .47));
     g.globalAlpha=opacity;
+    if(!calm && shape==="spiral"){
+      g.strokeStyle="#ddffe8";g.lineWidth=.045;g.beginPath();
+      g.arc(0,0,1.18-.35*t,t*5,t*5+1.6);g.stroke();
+    }
+    if(!calm && shape==="fan" && t>.56){
+      const f=(t-.56)/.44;
+      g.globalAlpha*=(1-f);
+      for(let i=0;i<11;i++){
+        g.rotate(2.4);
+        g.fillStyle=i%2?"#aac9ab":"#0f322d";
+        g.fillRect(.78+.68*Math.sqrt(f),0,.13,.044);
+      }
+    }
     const shadow=g.createRadialGradient(.12,.24,.3,.17,.28,1.38+z*.4);
     shadow.addColorStop(0,"#190d0500");
     shadow.addColorStop(.48,r?"#190b0422":"#190b044a");
@@ -240,7 +268,7 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
     if(dest && !quietView.matches) layer.landings.push({el,target:targets[i],x:dest.x+dest.width/2,y:dest.y+dest.height/2});
     const land = dest ? `translate(${dest.left + dest.width/2 - rect.left - rect.width/2}px,${dest.top + dest.height/2 - rect.top - rect.height/2}px) scale(${dest.width/size})` : "translateY(-30%) scale(.84)";
     const key = (offset, transform, opacity = 1, light = 1) =>
-      ({offset, transform, opacity, filter:`brightness(${Math.min(1.12,light)}) blur(${opacity===0?1.45:light>1.5?.42:0}px)`,easing:"cubic-bezier(.29,.06,.52,1)"});
+      ({offset, transform, opacity, filter:opacity===0?"blur(1px)":"none",easing:"cubic-bezier(.29,.06,.52,1)"});
     const beat = i * .014;
     const frames = win ? [
       key(beat,"perspective(400px) translateY(135%) rotateX(-95deg)",0),
@@ -259,6 +287,13 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
       key(.15, "none"),
       key(.24, "translateY(8%)", 1, 1.55),
       key(.37, "none")
+    ] : word==="暗杠" && !extra ? [
+      key(0,"translateY(125%) rotateY(165deg)",0),
+      key(.18,"translateY(-29%) rotateY(95deg)"),
+      key(.34,"rotateY(-9deg)"),key(.43,"none")
+    ] : word==="补杠" && !extra ? [
+      key(.12,"translate(150%,-110%) rotate(23deg)",0),
+      key(.34,"translateY(6%)"),key(.4,"translateY(-5%)"),key(.49,"none")
     ] : extra ? [
       key(.24,"translateY(-240%) rotateY(180deg)",0),
       key(.43,"translateY(-35%) rotateY(180deg)"),
@@ -280,4 +315,36 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
     motion.pause();
     layer.tileMotion.push(motion);
   });
+}
+
+// 骰点与桌心装饰一致，不进入牌局随机数。
+function rollPair(layer){
+  for(const side of [-1,1]){
+    const cube=document.createElement("div");
+    cube.className="bone";
+    cube.style.left="calc(50% + "+side*.85+"em)";
+    const faces=side<0?[4,2,3,5,1,6]:[2,3,5,4,1,6];
+    faces.forEach((n,i)=>{
+      const panel=document.createElement("i");
+      panel.style.transform=(i<4?"rotateY("+90*i:"rotateX("+(i===4?90:-90))+"deg) translateZ(.49em)";
+      for(const p of ["","4","08","048","0268","02468","023568"][n]){
+        const pip=document.createElement("b");
+        pip.style.cssText="left:"+(16+p%3*25)+"%;top:"+(16+Math.floor(p/3)*25)+"%;background:"+(n===4||n===1?"#a42614":"#22190f");
+        panel.append(pip);
+      }
+      cube.append(panel);
+    });
+    const shade=document.createElement("div");
+    shade.className="diceShade";
+    shade.style.left=cube.style.left;
+    layer.append(shade,cube);
+    if(!quietView.matches)cube.animate([
+      {transform:"translateY(-220%) rotateX(-400deg) rotateY(280deg)",opacity:0},
+      {transform:"rotateX(-98deg) rotateY(56deg)",offset:.39,opacity:1},
+      {transform:"translateY(-51%) rotateX(-46deg) rotateY(24deg)",offset:.54},
+      {transform:"rotateX(-9deg) rotateY(12deg)",offset:.68},
+      {transform:"translateY(-9%) rotateX(-16deg)",offset:.75},
+      {transform:"rotateX(-12deg) rotateY(9deg)"}
+    ],{duration:610,delay:side===1?52:0,fill:"both"});
+  }
 }

@@ -135,7 +135,7 @@ function tableShot(layer, target, win = false) {
   node.push.pause();
 }
 function startTable() {
-  app.innerHTML = `<main class="felt"><div class="salon"></div><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"></div><div id="surface"></div></div><div id="front"></div></main>`;
+  app.innerHTML = `<main class="felt"><div class="salon"></div><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"><i class="latticeLight"></i></div><div id="surface"></div></div><div id="front"></div></main>`;
   camera();
   renderTable("", "");
   effect("洗牌");
@@ -218,17 +218,27 @@ function fly(
     dy = from.top + from.height / 2 - box.top - box.height / 2;
   el.animate([{ opacity: 0 }, { opacity: 0 }], duration + delay);
   copy.style.visibility = "visible";
-  copy.style.boxShadow = "3px 6px 7px #190e0999";
+  const deal=duration===455, discard=!!origin&&!deal;
+  const height=deal?17:discard?54:35;
+  const shade=document.createElement("i");
+  shade.style.cssText="position:absolute;pointer-events:none;border-radius:14%;background:#071812;z-index:8";
+  for(const prop of ["left","top","width","height"])shade.style[prop]=copy.style[prop];
+  $(".felt").append(shade);
+  shade.animate([[0,1,0],[.5,.45,height],[.82,0,0],[.9,0,4],[1,0,0]].map(([offset,f,z])=>({
+    offset,transform:`translate(${dx*f+z*.28+2}px,${dy*f+z*.38+4}px)`,opacity:offset===0?0:.52-z*.007,
+    filter:"blur("+Math.min(9,1.2+z*.16)+"px)"
+  })),{duration,delay,fill:"backwards",easing:"ease-in-out"}).onfinish=()=>shade.remove();
+  copy.style.boxShadow="0 2px 1px #b49a69,0 5px 1px #145347";
   copy.animate(
     [
       {
         opacity: 0,
-        transform: `translate(${dx}px,${dy}px) rotateX(120deg) scale(.6)`,
+        transform: `translate(${dx}px,${dy}px) rotateX(${discard?12:deal?54:148}deg) scale(.6)`,
       },
       { opacity: 1, offset: 0.12 },
       {
-        transform: `translate3d(${dx * 0.45}px,${dy * 0.45 - 42}px,54px) rotateX(56deg) scale(1.18)`,
-        offset: 0.5,filter:"blur(1.1px)",easing:"ease-in",
+        transform: `translate3d(${dx * 0.45}px,${dy * 0.45 - height}px,54px) rotateX(${discard?-24:deal?16:56}deg) rotateZ(${discard?9:-4}deg) scale(${deal?1:1.14})`,
+        offset: 0.5,filter:"none",easing:"ease-in",
       },
       {transform:"none",filter:"none",offset:.82},
       {transform:"translateZ(5px) translateY(-3px) rotateX(4deg)",offset:.9},
