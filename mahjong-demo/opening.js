@@ -1,6 +1,5 @@
 function opening() {
-  const portrait = matchMedia("(orientation: portrait)").matches;
-  const base = portrait ? "opening/vertical" : "opening/landscape";
+  const base = "opening/landscape";
   const layer = document.createElement("div");
   layer.id = "intro";
   layer.innerHTML = '<video autoplay muted playsinline disablepictureinpicture aria-label="云间雀舍雨巷开场"></video>';
@@ -10,6 +9,7 @@ function opening() {
   document.body.append(layer);
 
   let timer, url, pending;
+  let lastTime = 0;
   window.introData = { video: "" };
   function enter() {
     if (!layer.isConnected) return;
@@ -28,7 +28,10 @@ function opening() {
   }
   layer.onclick = clip.onended = clip.onerror = enter;
   clip.ontimeupdate = () => {
-    if (layer.isConnected && clip.currentTime > 0) watchProgress();
+    if (layer.isConnected && clip.currentTime > lastTime) {
+      lastTime = clip.currentTime;
+      watchProgress();
+    }
   };
   watchProgress();
   clip.muted = true;
