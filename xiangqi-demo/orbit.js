@@ -1,33 +1,5 @@
 const quietView = matchMedia("(prefers-reduced-motion: reduce)");
 const clampView = (x, a, b) => Math.max(a, Math.min(b, x));
-let lightView = false;
-function monitorView() {
-  let prev = performance.now(),
-    slow = 0,
-    good = 0;
-  function sample(t) {
-    const dt = t - prev;
-    prev = t;
-    if (!page) {
-      setTimeout(() => requestAnimationFrame(sample), 350);
-      return;
-    }
-    if (dt > 34 && dt < 600) {
-      slow++;
-      good = 0;
-    } else if (dt > 0 && dt <= 24) {
-      good++;
-      slow = Math.max(0, slow - 1);
-    }
-    if (slow >= 6 || good >= 100) {
-      lightView = slow >= 6;
-      document.documentElement.classList.toggle("economy", lightView);
-      slow = good = 0;
-    }
-    requestAnimationFrame(sample);
-  }
-  requestAnimationFrame(sample);
-}
 function orbit(root, node, state, draw, game, base, delay = 0) {
   const points = new Map(),
     exhibit = !game;
@@ -42,7 +14,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
       points.size ||
       performance.now() < blocked ||
       quietView.matches ||
-      (spring?.playState === "running" && blocked > 0),
+      (spring && blocked > 0),
     );
   node.manual = manual;
   if (exhibit) {
@@ -60,27 +32,20 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
   function take() {
     clearTimeout(pending);
     node.push?.cancel();
-    if (spring && spring.playState === "running") {
-      const t = spring.currentTime / spring.effect.getTiming().duration;
-      const frame = spring.effect.getComputedTiming().progress ?? t;
-      for (const key of ["rot", "tilt", "z"])
-        state[key] =
-          spring.from[key] + (spring.to[key] - spring.from[key]) * frame;
-      spring.cancel();
-      draw();
-    }
+    cancelAnimationFrame(spring);
+    spring = 0;
   }
   function glide(to, duration) {
     const from = { rot: state.rot, tilt: state.tilt, z: state.z },
-      first = node.style.transform;
-    Object.assign(state, to);
-    draw();
-    if (quietView.matches) return;
-    spring = node.animate(
-      [{ transform: first }, { transform: node.style.transform }],
-      { duration, easing: "cubic-bezier(.22,.78,.28,1.08)" },
-    );
-    Object.assign(spring, { from, to });
+      begin = performance.now();
+    cancelAnimationFrame(spring);
+    function step(now) {
+      let u = quietView.matches ? 1 : clampView((now - begin) / duration, 0, 1);
+      for (let k in from) state[k] = to[k] + (from[k] - to[k]) * (1 - u) ** 3;
+      draw();
+      spring = u < 1 ? requestAnimationFrame(step) : 0;
+    }
+    step(begin);
   }
   const home = { rot: 0, tilt: base, z: 1 };
   node.reset = () => {
@@ -129,7 +94,13 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
     }
   } else if (node.closest("dialog") && !quietView.matches) {
     pending = setTimeout(() => {
-      if (!node.isConnected || !modal.open || manual()) return;
+      if (
+        !node.closest("dialog") ||
+        !node.isConnected ||
+        !modal.open ||
+        manual()
+      )
+        return;
       state.rot = -36;
       state.tilt = 18;
       state.z = 0.83;
@@ -242,21 +213,4 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
   }
   root.onpointerup = (e) => finish(e, false);
   root.onpointercancel = root.onlostpointercapture = (e) => finish(e, true);
-}
-function exhibit3D(node, delay = 0) {
-  if (!node) return;
-  const s = { rot: 0, tilt: 0, z: 1 };
-  node.classList.add("exhibit");
-  node.title = "拖动赏玩 · 双指缩放";
-  orbit(
-    node,
-    node,
-    s,
-    () => {
-      node.style.transform = `perspective(850px) rotateX(${s.tilt}deg) rotateY(${s.rot}deg) scale(${s.z})`;
-    },
-    null,
-    0,
-    delay,
-  );
 }

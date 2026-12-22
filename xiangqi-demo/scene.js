@@ -1,201 +1,437 @@
-// 顺木纹分成三片。切面保留棋子的字、材质和落点坐标。
-function fracture(j,p) {
-  if(quietView.matches) return;
-  const board=$(".stage .board");
-  ["0 0,38% 0,28% 42%,46% 64%,22% 100%,0 100%",
-   "38% 0,73% 0,63% 35%,81% 75%,57% 100%,22% 100%,46% 64%,28% 42%",
-   "73% 0,100% 0,100% 100%,57% 100%,81% 75%,63% 35%"].forEach((cut,i)=>{
-    const chip=document.createElement("div");
-    chip.className="cell splinter";
-    chip.style.cssText=position(j)+";pointer-events:none;clip-path:polygon("+cut+")";
-    chip.innerHTML=disk(p,true);
-    board.append(chip);
-    const pose=(d,z,a)=>`translate3d(${(i-1)*d}%,${(i===1?-1:.43)*d}%,${z}cqw) rotateZ(${(i-1)*a}deg) rotateX(${a*.65}deg)`;
-    chip.animate([
-      {transform:pose(0,1,0),easing:"ease-out"},
-      {transform:pose(59,6,25),offset:.29,filter:"blur(.7px)",easing:"ease-in"},
-      {transform:pose(93,.1,45),offset:.57,filter:"none",opacity:.94},
-      {transform:pose(104,1.1,51),offset:.69},
-      {transform:pose(114,0,55),offset:.83,opacity:.62},
-      {transform:pose(116,0,56),opacity:0}
-    ],{duration:580+i*35}).onfinish=()=>chip.remove();
-  });
+const vista = $("#vista"),
+  world = workshop(vista),
+  army = start(),
+  codes = "rheakcpRHEAKCP";
+let cam,
+  showcase,
+  film,
+  hover = -1,
+  carried;
+function gallery() {
+  showcase = { rot: 0, tilt: 0, z: 1 };
+  orbit($(".game"), $(".game"), showcase, () => {}, null, 0);
 }
-
-const lean =
-  navigator.hardwareConcurrency <= 4 || (navigator.deviceMemory || 8) <= 3;
-function opening() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const scene = document.createElement("div");
-  scene.id = "opening";
-  const army = start()
-    .map((p, j) => {
-      if (p === ".") return "";
-      const hit =
-        2990 + Math.min(Y(j), 9 - Y(j)) * 282 + Math.abs(4 - X(j)) * 144;
-      return `<div class="cell" data-hit="${hit}" style="${position(j)};--hit:${hit}ms">${disk(p, true)}<em></em></div>`;
-    })
-    .join("");
-  scene.innerHTML = `<div class="gorge"></div><div class="valley"></div><canvas></canvas><div class="fog"></div>
-    <div class="fore"><div class="board">${crag()}${grid()}${army}</div></div>
-    <canvas></canvas><div class="inscription"><span>${[..."楚汉棋院"].map((c,i)=>`<i style="--n:${i}">${c}</i>`).join("")}</span><b>弈</b></div><button>跳过　›</button>`;
-  document.body.append(scene);
-  app.inert = $("header").inert = true;
-  function dismiss() {
-    scene.remove();
-    app.inert = $("header").inert = false;
+function point(e, h = 0) {
+  const b = vista.getBoundingClientRect(),
+    r = cam.ray(e.clientX - b.left, e.clientY - b.top);
+  return add(cam.eye, r, (h - cam.eye[1]) / r[1]);
+}
+function pick(e) {
+  const p = point(e, 0.26),
+    a = point(e);
+  if (C.sel >= 0 && !carried) {
+    const lifted = point(e, 0.6);
+    if (Math.hypot(lifted[0] + 4 - X(C.sel), lifted[2] + 4.5 - Y(C.sel)) < 0.41)
+      return C.sel;
   }
-  scene.querySelector("button").onclick = dismiss;
-  const w = innerWidth,
-    h = innerHeight,
-    u = Math.min(w, h);
-  const [back, g] = Array.from(scene.querySelectorAll("canvas"), (c) => {
-    const scale = Math.min(1, (lean ? 850 : 1450) / Math.max(w, h));
-    c.width = w * scale;
-    c.height = h * scale;
-    const pen = c.getContext("2d");
-    pen.scale(scale, scale);
-    return pen;
+  for (const i of squares)
+    if (
+      C.b[i] !== "." &&
+      carried?.i !== i &&
+      Math.hypot(p[0] + 4 - X(i), p[2] + 4.5 - Y(i)) < 0.44
+    )
+      return i;
+  let x = Math.round(a[0] + 4),
+    z = Math.round(a[2] + 4.5);
+  if (x >= 0 && x <= 8 && z >= 0 && z <= 9) return z * 9 + x;
+}
+function connectBoard() {
+  const stage = $(".stage");
+  hover = -1;
+  carried = null;
+  stage.addEventListener("pointermove", (e) => {
+    hover = e.buttons || e.pointerType !== "mouse" ? -1 : pick(e);
   });
-  const beats = [
-    100, 580, 1090, 1320, 1630, 1840, 2070, 2350, 2990, 3280, 3560, 3840, 4150,
-    4410, 4940, 5370,
-  ];
-  let last = -1;
-  tone(87, 0.8);
-  const origin = performance.now();
-  setTimeout(dismiss, 6770);
-  function frame(now) {
-    if (!scene.isConnected) return;
-    const t = Math.max(0, now - origin);
-    if (t >= 6700) return dismiss();
-    const hit = beats.filter((v) => v <= t).at(-1) ?? -1;
-    if (hit > last) {
-      drum();
-      tone(t > 4900 ? 212 : 69, 0.58);
-      const n = t > 4900 ? 4 : t > 2900 ? 2 : 1;
-      scene.animate(
-        [0, -1, 0.7, -0.4, 0].map((k) => ({
-          translate: k * n + "px " + k * n * 0.65 + "px",
-        })),
-        180,
-      );
-      last = hit;
+  stage.onpointerleave = () => (hover = -1);
+  orbit(
+    stage,
+    stage,
+    C,
+    () => {},
+    {
+      max: 1.45,
+      hit: pick,
+      tap(j) {
+        if (j != null) choose(j);
+      },
+      pick(e) {
+        let i = pick(e);
+        if (i == null || C.end || C.busy || C.s !== 1 || side(C.b[i]) !== 1)
+          return;
+        return {
+          move(e) {
+            if (C.busy || C.end) return;
+            if (!carried) {
+              C.sel = i;
+              renderInfo();
+              effect("选中", i);
+            }
+            carried = { i, p: point(e, 0.55), j: pick(e) };
+          },
+          cancel() {
+            carried = null;
+            if (!C.busy) {
+              C.sel = -1;
+              renderInfo();
+            }
+          },
+          drop(e) {
+            let j = pick(e);
+            carried = null;
+            if (
+              !C.end &&
+              !C.busy &&
+              C.s === 1 &&
+              moves(C.b, 1, i).some((m) => m[1] === j)
+            )
+              play(i, j, true);
+            else {
+              effect("非法", i);
+              this.cancel();
+            }
+          },
+        };
+      },
+    },
+    32,
+  );
+}
+const beat = (i) =>
+  2340 + army.slice(0, i).filter((p) => p !== ".").length * 53;
+function opening() {
+  if (quietView.matches) return;
+  const root = document.createElement("div");
+  root.id = "opening";
+  root.innerHTML =
+    "<div>弈 隐 山 河<strong>楚汉棋院</strong><small>点按画面开启声音</small></div><button>跳过　›</button>";
+  document.body.append(root);
+  app.inert = $("header").inert = true;
+  if (localStorage.xiangqiQuiet === "1")
+    root.querySelector("small").textContent = "已静音 · 点此开启声音";
+  film = {
+    root,
+    time: performance.now(),
+    end() {
+      root.remove();
+      film = null;
+      app.inert = $("header").inert = false;
+      stopSound();
+    },
+  };
+  root.querySelector("button").onclick = film.end;
+  root.onpointerdown = (e) => {
+    if (
+      e.target.closest("button") ||
+      film.audio ||
+      (localStorage.xiangqiQuiet === "1" && !e.target.matches("small"))
+    )
+      return;
+    if (!film.ready) {
+      film.ready = true;
+      film.time = performance.now();
     }
-    back.clearRect(0, 0, w, h);
-    g.clearRect(0, 0, w, h);
-    if (t > 500 && t < 2750) {
-      back.globalAlpha = Math.min(1,(t-500)/520,(2750-t)/480);
-      battle(back, w, h, t);
-    }
-    // 落子由棋盘本地的接触阴影和棋子回弹表现。
-    if(t>2730 && t<4800){
-      const left=(t-2730)/2070*w;
-      const sheen=g.createLinearGradient(left-w*.32,0,left+w*.28,h*.4);
-      sheen.addColorStop(0,"transparent");
-      sheen.addColorStop(.5,"#fff3cc12");
-      sheen.addColorStop(1,"transparent");
-      g.fillStyle=sheen;
-      g.fillRect(0,0,w,h);
-    }
-    requestAnimationFrame(frame);
+    film.audio = true;
+    localStorage.xiangqiQuiet = "0";
+    head();
+    sound("开场", performance.now() - film.time);
+    root.querySelector("small").textContent = "山 高 水 长";
+  };
+}
+function frame(now) {
+  if (!showcase) return requestAnimationFrame(frame);
+  const game = !!page,
+    w = innerWidth,
+    stage = $(game ? ".stage" : ".game"),
+    b = stage.getBoundingClientRect(),
+    top = b.y + scrollY,
+    h = film ? innerHeight : Math.ceil(top + b.height + (game ? 0 : 95)),
+    mobile = w <= 800;
+  vista.style.height = h + "px";
+  if (film && !film.ready) {
+    film.time = performance.now();
+    film.ready = true;
   }
+  let t = quietView.matches ? 0 : now / 1000,
+    ms = film ? now - film.time : 5000,
+    flash,
+    accent;
+  fx = fx.filter((a) => (a.u = (now - a.time) / a.life) < 1);
+  world.tune(now);
+  if (film) {
+    film.root.querySelector("strong").style.letterSpacing =
+      0.025 + 0.15 * (1 - ease(ms / 1300)) + "em";
+  }
+  if (film && ms >= 5100) {
+    film.end();
+    return frame(now);
+  }
+  if (game) {
+    let a = C.rot,
+      d = 24,
+      tilt = C.tilt,
+      r = abs(sin(2 * a * rad)),
+      z = C.z,
+      center = [0, 0, 0];
+    let shot = fx.findLast((e) =>
+      ["吃子", "将军", "应将", "将死", "困毙", "结算"].includes(e.word),
+    );
+    if (shot) {
+      let { word: k, u, j, outcome: o } = shot,
+        v = sin(sat(u) * PI),
+        focus = k === "结算" ? [0, 0, 0] : xyz(j);
+      flash = focus;
+      accent = (
+        k === "应将"
+          ? [0.02, 0.31, 0.33]
+          : k === "困毙"
+            ? [-0.29, -0.21, -0.18]
+            : k === "结算"
+              ? o === "胜"
+                ? [0.6, 0.32, 0.08]
+                : o === "负"
+                  ? [-0.3, -0.14, -0.04]
+                  : [0.1, 0.16, 0.16]
+              : [0.87, 0.09, 0.02]
+      ).map((x) => x * v);
+      if (!stage.manual()) {
+        let delta = {
+          吃子: 0.14,
+          将军: 0.24,
+          应将: -0.06,
+          将死: 0.3,
+          困毙: 0.19,
+          结算: o === "胜" ? -0.09 : o === "负" ? 0.06 : 0,
+        }[k];
+        z *= 1 + delta * v;
+        center = add(center, focus, Math.max(0, delta) * 1.62 * v);
+        tilt += v * (k === "困毙" ? -12 : k === "将死" ? 13 : 0);
+      }
+    }
+    let scale =
+      Math.min(
+        b.width / (mobile ? 11.96 : 11.94),
+        b.height / (11.6 * cos(tilt * rad) + 1.65),
+      ) /
+      (1 + 0.34 * r);
+    cam = lens(
+      center,
+      a,
+      tilt,
+      d,
+      d * scale * z,
+      b.x + b.width * 0.5,
+      top + b.height * (mobile ? 0.47 : 0.423),
+    );
+  } else {
+    let pitch = clampView(63 + showcase.tilt, 25, 74),
+      rot = -19 + showcase.rot + sin(t * 0.22) * 3;
+    let sz =
+      Math.min(w / (mobile ? 15 : 21), b.height / (mobile ? 17 : 12.85)) *
+      showcase.z;
+    let x = w * (mobile ? 0.505 : 0.654),
+      y = top + b.height * (mobile ? 0.69 : 0.645);
+    if (film) {
+      let e = ease(ms / 2450),
+        v = ease((ms - 2380) / 2500);
+      cam = lens(
+        [mix(-3, 0, e), mix(4.4, 0, e), mix(-7, 0, e)],
+        mix(-44, -21, e) + v * 12,
+        mix(79, 49, e) + v * 13,
+        mix(9, 22, e),
+        Math.min(w * 1.48, h * 2.02) * (1 - 0.35 * v) * (0.57 + 0.43 * e),
+        w * 0.5,
+        h * (0.49 - 0.06 * e),
+      );
+    } else
+      cam = lens([0, 0, 0], rot, pitch, 22, sz * 22, x, y + sin(t * 0.55) * 3);
+  }
+  const { begin, land, board, man, marks, shadow, mist, g } = world;
+  if (prize && modal.open && prize.root.isConnected && now >= prize.time) {
+    const { pen, s, id } = prize,
+      cv = pen.canvas;
+    const l = Math.min(240, vista.width, vista.height),
+      u = quietView.matches ? 1 : ease((now - prize.time) / 1170),
+      draw = C.end === "和棋";
+    const key = [s.rot, s.tilt, s.z, u, l].join(",");
+    if (l >= 1 && key !== prize.key) {
+      prize.key = key;
+      if (cv.width !== l) cv.width = cv.height = l;
+      const view = lens(
+        [0, 0.13, 0],
+        s.rot,
+        clampView(30 + s.tilt, 1, 68),
+        3,
+        702 * s.z,
+        120,
+        120,
+      );
+      view.medal = true;
+      g.clearColor(0.085, 0.18, 0.164, 1);
+      begin(view, w, h, t);
+      g.clearColor(0.82, 0.89, 0.86, 1);
+      g.viewport(0, 0, l, l);
+      g.uniform4f(
+        g.getUniformLocation(g.getParameter(g.CURRENT_PROGRAM), "proj"),
+        5.85 * s.z,
+        5.85 * s.z,
+        0,
+        0,
+      );
+      if (draw) {
+        man([-0.208, 0.066, 0], 0.45, 0.23 * (1 - u), 11);
+        man([0.208, 0.066, 0], 0.45, -0.23 * (1 - u), 4);
+      } else if (id === 11)
+        man([0, -0.31 * (1 - u), 0], 0.8 + 0.2 * u, 0.82 * (1 - u), id);
+      else man([0, 0.28 * (1 - u), 0], 0.9, -0.52 * (1 - u), id);
+      pen.drawImage(vista, 0, vista.height - l, l, l, 0, 0, l, l);
+    }
+  }
+  begin(cam, w, h, t, flash, accent);
+  board();
+  land();
+  const pieces = [],
+    bdr = game ? C.b : army;
+  let flight = game && C.flight,
+    back = game && C.back,
+    last = game && C.hist[(C.step ?? C.hist.length) - 1];
+  for (let i of squares) {
+    let p = bdr[i];
+    if (p === ".") continue;
+    let pos = xyz(i),
+      ang = 0,
+      size = 1;
+    if (film) {
+      let gap = beat(i) - ms;
+      if (gap > 530) continue;
+      pos[1] =
+        gap > 0
+          ? 9 * (gap / 530) ** 2
+          : abs(sin(gap * 0.027)) * 0.15 * sat(1 + gap / 220);
+      ang = 1.4 * sat(gap / 530);
+    } else if (game) {
+      if (
+        C.step == null &&
+        C.end?.includes("将死") &&
+        p === (C.s === 1 ? "K" : "k") &&
+        fx.some((a) => a.word === "结算" || a.word === "残局通关")
+      ) {
+        ang = -1.45;
+        pos[1] = 0.419;
+      }
+      if (carried?.i === i) {
+        pos = carried.p;
+        ang = -0.18;
+      } else if (flight?.i === i) {
+        let u = sat((now - flight.time) / 330),
+          v = flight.dragged ? 1 : ease(u);
+        pos = add(pos, add(xyz(flight.j), pos, -1), v);
+        pos[1] =
+          (flight.dragged ? 0.55 : 0.33) * (1 - u) +
+          (flight.dragged ? 0.15 : 0.91) * sin(u * PI);
+        ang = 0.24 * sin(2 * PI * u);
+      } else if (C.sel === i && !flight) {
+        pos[1] = 0.34 + 0.035 * sin(t * 5);
+        ang = -0.126;
+      } else if (hover === i && side(p) === 1 && !C.end) {
+        pos[1] = 0.13;
+        ang = 0.068;
+      }
+      if (back && !flight) {
+        back.turns.forEach(({ move: [from, to] }, k) => {
+          if (from !== i) return;
+          const u = sat((now - back.time - k * 180) / 380);
+          pos = add(pos, add(xyz(to), pos, -1), 1 - ease(u));
+          pos[1] = sin(PI * u) * 0.52;
+          ang = -0.49 * sin(u * PI);
+        });
+        if (now - back.time > 570) C.back = null;
+      }
+      for (let a of fx)
+        if (a.j === i) {
+          let u = sat(a.u);
+          if (a.word === "选中" && !flight && !carried && C.sel === i)
+            pos[1] *= ease(u * 2.6);
+          if (a.word === "非法") pos[0] += 0.09 * sin(6 * PI * u) * (1 - u);
+          if (["落地", "吃子"].includes(a.word))
+            pos[1] += abs(sin(PI * 2 * u)) * 0.14 * (1 - u) ** 3;
+          if (a.word === "将死") {
+            ang = -1.45 * ease(u * 2.1);
+            pos[1] += 0.42 * abs(sin(ang));
+          }
+          if (a.word === "将军") ang = 0.22 * sin(PI * u * 4) * (1 - u);
+          if (a.word === "应将") pos[1] += 0.31 * sin(PI * u);
+          if (a.word === "困毙") ang = 0.07 * sin(PI * u * 7) * (1 - u);
+        }
+    }
+    pieces.push([pos, size, ang, codes.indexOf(p)]);
+  }
+  if (game) {
+    for (let a of fx)
+      if (a.word === "吃子") {
+        let u = sat(a.u);
+        pieces.push([
+          add(
+            xyz(a.j, 0.27 + 0.75 * abs(sin(PI * 1.54 * u)) * (1 - u)),
+            [1.35, 0, 0.43],
+            Math.sqrt(u),
+          ),
+          1 - ease((u - 0.61) / 0.39),
+          u * 5.3,
+          codes.indexOf(a.caption),
+        ]);
+      }
+  }
+  g.enable(g.BLEND);
+  g.depthMask(false);
+  for (let [[x, y, z]] of pieces) {
+    shadow(
+      [x + 0.13 + y * 0.6, 0.009, z + 0.11 + y * 0.45],
+      1.31 + y * 0.39,
+      0,
+      0,
+      0.92 / (1 + 2 * y),
+    );
+    shadow([x, 0.011, z], 1.17, 0, 0, 0.87 / (1 + 9 * y));
+  }
+  if (film)
+    for (let i of squares)
+      if (army[i] !== ".") {
+        let u = (ms - beat(i)) / 235;
+        if (u > 0 && u < 1)
+          marks[3](xyz(i, 0.02), 0.86 + u * 0.65, 0, 0, 1 - u);
+      }
+  if (game) {
+    const mark = (i, k, s, o = 1, height = 0.014) =>
+      marks[k](xyz(i, height), s, 0, 0, o);
+    if (last && !flight) for (let i of last.move) mark(i, 0, 1.08);
+    if (C.sel >= 0 && !flight) mark(C.sel, 3, 1.1 + 0.04 * sin(5 * t));
+    for (let i of C.spots || [])
+      mark(
+        i,
+        carried?.j === i ? 3 : C.b[i] === "." ? 1 : 2,
+        C.b[i] === "." ? 0.4 : 1.01,
+      );
+    if (check(C.b, C.s)) mark(C.b.indexOf(C.s === 1 ? "K" : "k"), 2, 1.1);
+    for (let a of fx) {
+      let u = sat(a.u);
+      if (a.word === "困毙")
+        for (let i = 0; i < 4; i++)
+          mark(a.j, 4, 1.07 + (1 - u) ** 4 * 3, 0.9, i * 0.09 + 0.03);
+      if (a.word === "应将") mark(a.j, 1, 1 + u * 2, 1 - u);
+      if (a.word === "将军") mark(a.j, 2, 1.03 + (1 - u) ** 3 * 2, 0.89);
+      if (a.word === "吃子" || a.word === "落地")
+        mark(
+          a.j,
+          3,
+          0.9 + Math.sqrt(u) * (a.word === "吃子" ? 2.5 : 0.7),
+          (1 - u) ** 3,
+        );
+    }
+  }
+  g.disable(g.BLEND);
+  g.depthMask(true);
+  for (let args of pieces) man(...args);
+  mist(t);
   requestAnimationFrame(frame);
 }
-const mistCache = new Map();
-function glow(g, x, y, r, color) {
-  let sprite = mistCache.get(color);
-  if (!sprite) {
-    sprite = document.createElement("canvas");
-    sprite.width = sprite.height = 96;
-    const ctx = sprite.getContext("2d");
-    const grad = ctx.createRadialGradient(48, 48, 0, 48, 48, 48);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, "transparent");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 96, 96);
-    mistCache.set(color, sprite);
-  }
-  g.drawImage(sprite, x - r, y - r, r * 2, r * 2);
-}
-function battle(g, w, h, t) {
-  const u = Math.min(w, h),
-    phase = t * 0.005;
-  g.save();
-  g.globalCompositeOperation = "lighter";
-  g.save();
-  g.globalCompositeOperation = "source-over";
-  for (const sign of [-1, 1]) {
-    for (let k = 0; k < 6; k++) {
-      const scale =
-        ((1 + k * 0.34) * u * (0.78 + 0.16 * Math.sin(k * 4 + sign))) / 870;
-      const x = w * 0.5 + sign * (0.26 + k * 0.048) * w * (1 + t * 0.00006);
-      const y = h * (0.69 + k * 0.023 + 0.031 * Math.cos(2 * k + sign));
-      g.save();
-      g.translate(x, y);
-      g.scale(sign * scale, scale);
-      g.globalAlpha *= 0.78;
-      g.rotate(
-        0.18 * Math.cos(k * 5 + sign) + 0.08 * Math.sin(k + phase * 0.42),
-      );
-      g.fillStyle = "#241714";
-      g.fillRect(-0.75, -72, 1.5, 78);
-      g.fillStyle = "#c48748";
-      g.fillRect(-0.6, -74, 0.8, 12);
-      for (let m = 0; m < 28; m++) {
-        const wave = Math.sin(phase * 1.5 + k - m * 0.32);
-        const d = m * 0.19 * wave;
-        const height = 18 - m * 0.25 + Math.sin(m * 9) * m * 0.09;
-        g.fillStyle =
-          sign < 0
-            ? `rgb(${135 + wave * 48},${21 + wave * 8},14)`
-            : `rgb(19,${36 + wave * 15},${49 + wave * 21})`;
-        g.fillRect(m, -65 + d, 1.2, height);
-        g.fillStyle = "#da974e91";
-        g.fillRect(m, -64 + d, 1.2, 0.48);
-        g.fillRect(m, -67 + d + height, 1.2, 0.48);
-      }
-      g.restore();
-    }
-  }
-  g.restore();
-  for (const sign of [-1, 1]) {
-    const fire = w * 0.5 + sign * u * 0.38;
-    glow(
-      g,
-      fire,
-      h * 0.72,
-      u * (0.069 + 0.012 * Math.sin(t * 0.018)),
-      "#ff83287d",
-    );
-    for (let j = 0; j < 14; j++) {
-      const v = (j / 14 + t * 0.00029) % 1;
-      glow(
-        g,
-        fire + u * 0.065 * v * Math.cos(v * 5 + phase * 0.14),
-        h * 0.72 - u * 0.31 * v,
-        u * (0.022 + 0.091 * v),
-        "#838e9e20",
-      );
-    }
-  }
-  // 近景逆光飞烬，穿过骑阵的尘浪
-  for(let j=0;j<(lean?24:64);j++){
-    const v=(t*.00065+j*.618)%1;
-    const x=w*(.5+((j*.3819)%1-.5)*(1+v)), y=h*(.96-v*(.32+j%7*.085));
-    g.strokeStyle="#ffaf52";
-    g.lineWidth=1+v;
-    g.beginPath();g.moveTo(x,y);g.lineTo(x+(x-w*.5)*.025,y-8*v);g.stroke();
-  }
-  for(let i=0;i<18;i++){
-    const v=(i*.33+t*.0007)%1;
-    glow(g,w*(i/17+.05*Math.sin(i+phase*.2)),h*(.97-v*.26),u*(.13+v*.21),"#f5ae5636");
-  }
-  g.restore();
-}
-
-// 崖顶与四面岩壁共享盘面坐标。局部 Y 轴转向盘底。
-function crag(){
-  return '<div class="shelf"></div>'+[0,90,180,270].map((a,i)=>
-    `<div class="scarp" style="--a:${a}deg;--reach:${i%2?60:67}cqw;--span:${i%2?134:120}%;--stream:${[23,57,35,69][i]}%"><i></i></div>`).join("");
-}
+requestAnimationFrame(frame);
