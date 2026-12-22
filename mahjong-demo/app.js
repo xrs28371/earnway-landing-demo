@@ -216,5 +216,6 @@ function home() {
   <button class="primary start" onclick="mah()"><label>${rooms[room[0]]}入座　⟶</label></button>
   <p>${level(0)}</p></section>
   <nav>${btn("每日福利", "welfare()")}${btn("赏金令 · Lv." + (1 + Math.floor(user.xp / 100)), "missions()")}${btn("积分排行榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录 / 注册", "login()")}</nav></main>`;
+  teahouse($(".lobby"));
   exhibit3D($(".sample"));
 }

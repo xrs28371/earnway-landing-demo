@@ -8,14 +8,14 @@ const scores = {
   暗杠: ["eclipse", "#9ebfc4", 106, 1130, 11],
   补杠: ["gather", "#cee49b", 410, 990, 7],
   听牌: ["petals", "#ffc1a0", 810, 900, 1],
-  胡: ["storm", "#ffce61", 523, 2040, 15],
+  胡: ["storm", "#ffce61", 523, 2010, 15],
   自摸: ["sun", "#ffe5a4", 660, 1420, 4],
   点炮: ["fuse", "#ff7746", 127, 810, 7],
   流局: ["mist", "#bacfc8", 320, 1200, 0],
   洗牌: ["whirl", "#94e3cd", 225, 900, 1],
   发牌: ["compass", "#ffe2a1", 460, 990, 2],
   骰子: ["dice", "#ffae68", 355, 980, 3],
-  结算: ["scroll", "#efd095", 384, 920, 2],
+  结算: ["scroll", "#efd095", 384, 810, 2],
   晋级: ["crown", "#ffcf57", 510, 1560, 7],
   签到: ["coins", "#ffcf76", 690, 1090, 3],
   任务完成: ["stars", "#b2e2cc", 830, 1040, 3],
@@ -61,62 +61,9 @@ function effect(word, anchor, delay = 0, caption = "") {
   layer.append(canvas);
   // 短动作只投影，不挡住手牌或棋谱。长动作采用有厚度的木牌。
   const loud = kick >= 7;
-  let start, letter, label;
+  let start;
   if(shape==="dice") rollPair(layer);
-  if ((!local || loud) && !["whirl","dice","compass"].includes(shape)) {
-    label = document.createElement("div");
-    label.className = "tally";
-    label.textContent = word;
-    label.style.fontSize = Math.min(78, u * (word.length > 2 ? .072 : loud ? .102 : .073)) + "px";
-    if (caption) {
-      const sub = document.createElement("small");
-      sub.textContent = caption;
-      label.append(sub);
-    }
-    layer.append(label);
-    const entry = {
-      chain: "translateX(-85%) rotateY(-32deg)",
-      clash: "translateZ(150px) rotateX(32deg)",
-      pillar: "translateY(-105%)",
-      eclipse: "rotateY(84deg)",
-      gather: "translateX(66%) rotateY(60deg)",
-      petals: "rotateX(-66deg)",
-      storm: "translateZ(190px) rotateX(-24deg)",
-      sun: "rotateY(-70deg)",
-      fuse: "rotateZ(-17deg) translateX(-60%)",
-      mist: "translateY(-40%)",
-      whirl: "rotateZ(-28deg)",
-      compass: "rotateX(60deg)",
-      dice: "rotateY(75deg) rotateZ(27deg)",
-      scroll: "scaleX(.15)",
-      crown: "translateY(60%) rotateX(-35deg)",
-      coins: "rotateY(105deg)",
-      stars: "rotateX(62deg) rotateZ(-8deg)",
-    }[shape];
-    const fall = [
-      {transform:entry,opacity:0,filter:"blur(1.4px)",easing:"cubic-bezier(.5,.04,.83,.49)"},
-      {transform:"translateY(4%) rotateX(8deg)",opacity:1,offset:.21,filter:"none"},
-      {transform:"translateY(-5%) rotateX(-5deg)",offset:.29},
-      {transform:"none",offset:.39}, {transform:"none",opacity:1,offset:.73},
-      {transform:"translateY(-12%) rotateX(12deg)",opacity:0}
-    ];
-    const finish = {
-      coins:"rotateY(-85deg)",stars:"translateX(45%)",crown:"translateY(-65%) scale(.86)",
-      scroll:"scaleX(.07)",
-      chain:"translateX(75%)",clash:"scaleX(.1)",
-      pillar:"translateY(72%)",eclipse:"rotateY(-90deg)",gather:"translateX(-58%)",
-      storm:"translateZ(200px)",sun:"scale(1.42)",fuse:"rotate(18deg) translateY(80%)",
-      petals:"rotateX(78deg)",mist:"translateY(-45%)",whirl:"rotate(68deg) scale(.5)",compass:"scaleX(2)"
-    }[shape];
-    if(finish)fall[5].transform=finish;
-    if(["mist","scroll","shield","reverse","chain","stars","petals","arch"].includes(shape)){
-      fall.splice(1,3,{transform:"none",filter:"none",opacity:1,offset:shape==="mist"?.46:.29});
-      fall[0].easing="ease-out";
-    }
-    letter = label.animate(calm ? [{opacity:.9},{opacity:.9,offset:.74},{opacity:0}] : fall,
-      {duration:life,fill:"both"});
-    letter.pause();
-  }
+  if(!local) scenery(layer,word,life,caption);
   if (kick && !calm && !$(".table")?.manual?.())
     (modal.open ? modal : $(".felt") || app).animate(
       [0, -1, 0.8, -0.55, 0.32, -0.16, 0].map((n) => ({
@@ -149,7 +96,7 @@ function effect(word, anchor, delay = 0, caption = "") {
     start ??= now;
     if(layer.push && layer.push.playState!=="idle")layer.push.currentTime=now-start;
     const t = Math.max(0, (now - start) / life);
-    if (letter) letter.currentTime = now - start;
+
     if (layer.tileMotion) {
       if(t>.72) for(const track of layer.landings){
         if(!track.target.isConnected) continue;
@@ -180,13 +127,6 @@ function effect(word, anchor, delay = 0, caption = "") {
     const radius = Math.max(12, Math.min(u*.15, r ? r.width*.65 : u*.1));
     const z = calm ? 0 : Math.max(0,1-t/.22)**2 + .14*Math.max(0,1-Math.abs(t-.29)/.08);
     const opacity = Math.min(1,(1-t)*4);
-    if (label) {
-      const above = cy>h*.44;
-      const ly = r && !layer.tileMotion ? cy+(above?-1:1)*(radius+label.offsetHeight*.72) : h*(word==="结算" ? .24 : .40);
-      const margin = Math.min(w/2,label.offsetWidth/2+8);
-      label.style.left = Math.max(margin,Math.min(w-margin, r && !layer.tileMotion ? cx : w/2))+"px";
-      label.style.top = Math.max(62,Math.min(h-58,ly))+"px";
-    }
     g.clearRect(0,0,w,h);
     g.save();
     g.translate(cx,cy);
@@ -239,8 +179,8 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
   if (!layer.isConnected || !faces.length) return;
   const win = word === "胡", ready = word === "听牌", kong = word.endsWith("杠");
   const life = scores[word][3], unit = Math.min(innerWidth, innerHeight);
-  const size = Math.min(unit * (win ? .095 : .145), innerWidth * .86 / (faces.length + .6));
-  const y = innerHeight * .46 + unit * (win ? .225 : ready ? .14 : .185);
+  const size = Math.min(unit * (win ? .095 : .145), innerWidth * .86 / (faces.length * 1.05 + .6));
+  const y = innerHeight * .47 + unit * (win ? .18 : ready ? .10 : .15);
   layer.contact = targets[0] || (ready ? $(".listen .tile") : $(".hub"));
   layer.classList.add("showcase");
 
@@ -311,7 +251,21 @@ function stageTiles(layer, faces, word, targets = [], winningIndex = -1) {
       const hit=frames.at(-1).offset;
       settled.push(key(hit+.036,"translateY(-4%) rotateX(4deg)"),key(hit+.069,"none"));
     }
-    const motion = el.animate([...settled,key(win ? .68 : .72,"none"),key(.96,quietView.matches?"none":land,dest ? .95 : 0),key(1,quietView.matches?"none":land,0)],{duration:life,fill:"both"});
+    const pose = win ? `translateY(${Math.pow(mid,2)*.63-14}%) rotate(${mid*3}deg)`
+      : ready ? `rotate(${mid*9}deg) translateY(${Math.abs(mid)*9}%)`
+      : word==="吃" ? `translateY(${-mid*21}%) rotate(-9deg)`
+      : word==="补杠" && i===3 ? "translate(-105%,-57%) rotate(90deg)"
+      : word==="暗杠" && !extra ? `translate(${(i%2? -1:1)*24}%,${i%2?10:-16}%) rotateY(29deg)`
+      : word==="明杠" && !extra ? `translateY(${i%2?0:-18}%)` : "none";
+    const motion = el.animate([...settled,key(win ? .68 : .72,pose),key(.96,quietView.matches?"none":land,dest ? .95 : 0),key(1,quietView.matches?"none":land,0)],{duration:life,fill:"both"});
+    if(!quietView.matches){
+      const shade=el.animate([
+        {boxShadow:"3px 2px #ccb692,5px 6px #144a40,10px 36px 12px #100b0638"},
+        {boxShadow:"1px 3px #c7b18c,2px 6px #144a40,3px 9px 3px #090b09b8",offset:ready?.55:.4},
+        {boxShadow:"1px 2px #b99b68,1px 4px #144a40,3px 6px 2px #080806cc"}
+      ],{duration:life,fill:"both"});
+      shade.pause();layer.tileMotion.push(shade);
+    }
     motion.pause();
     layer.tileMotion.push(motion);
   });
@@ -346,5 +300,74 @@ function rollPair(layer){
       {transform:"translateY(-9%) rotateX(-16deg)",offset:.75},
       {transform:"rotateX(-12deg) rotateY(9deg)"}
     ],{duration:610,delay:side===1?52:0,fill:"both"});
+  }
+}
+
+// 道具独立编排，时间是该动作时长的比例。
+function scenery(layer,word,life,caption){
+  const calm=quietView.matches;
+  function prop(cls,html,path,begin=0,end=1,easing="ease-out"){
+    const el=document.createElement("div");
+    el.className="prop "+cls;
+    el.innerHTML=html;
+    layer.append(el);
+    if(!calm) el.animate(path.map((transform,i)=>({transform,opacity:i===0||i===path.length-1?0:1})),
+      {duration:life*(end-begin),delay:life*begin,fill:"both",easing});
+    return el;
+  }
+  function lens(node,steps){
+    if(!node||calm||node.manual?.())return;
+    node.animate(steps,{duration:life,easing:"ease-in-out"});
+  }
+  const table=$(".table"),hand=$(".hand"),result=$(".result");
+  const svg=body=>'<svg viewBox="0 0 420 180">'+body+'</svg>';
+  switch(word){
+    case "吃":
+      prop("branch",svg('<path d="M4 169Q125 161 250 58T413 15" stroke="#ceaf74" fill="none" stroke-width="4"/><image href="bamboo.svg" width="208" x="97" height="176"/>'),
+        ["translateX(-70%) rotate(-25deg)","rotate(-6deg)","none","translateX(46%) rotate(10deg)"]);
+      prop("jade","吃",["translate(-170%,70%) rotate(-80deg)","rotate(-18deg)","rotate(9deg)","translate(170%,-35%)"]);
+      lens(table,[{rotate:"0deg"},{rotate:"-3deg"},{rotate:"0deg"}]);break;
+    case "碰":
+      for(const side of [-1,1])prop("wedge",svg('<path fill="#812f1b" d="M0 55L184 72L209 91L155 116L4 136L65 109L0 111Z"/><path fill="#edbd73" d="M9 91L182 84L204 91L24 98L93 91Z"/>'),
+        [`translateX(${side*70}%)`,"none",`translateX(${side*8}%)`,"scaleY(.1)"],0,.69).style.scale=side===1?"-1 1":"1";
+      prop("strike","碰",["rotate(-14deg) translateY(-70%)","rotate(-8deg)","rotate(-11deg)","translateY(20%) rotate(-6deg)"],.1,.89);
+      lens(table,[0,-5,4,-2,0].map(n=>({rotate:n*.38+"deg"})));break;
+    case "明杠":
+      for(let i=0;i<4;i++)prop("bronze","",["translateY(-240%)","none","translateY(-9%)","none","translateY(70%)"],i*.045,.96,"cubic-bezier(.42,0,.6,1)").style.left=(50+(i-1.5)*8)+"%";
+      prop("lintel","明 杠",["translateY(-190%)","translateY(10%)","none","scaleX(1.3)"],.15);break;
+    case "暗杠":
+      for(const side of [-1,1])prop("shutter","",[`translateX(${side*115}%)`,"none","none",`translateX(${side*115}%)`],0,1,"ease-in-out").style.left=side<0?"25%":"75%";
+      prop("moon","暗杠",["rotateY(-89deg)","rotateY(7deg)","none","rotateY(90deg)"],.08);break;
+    case "补杠":
+      prop("lock",svg('<path d="M74 134H40V54H145M272 54H380V134H346" stroke="#ebbd76" stroke-width="7" fill="none"/><path d="M54 134H31V45H150M267 45H389V134H365" fill="none" stroke="#714122" stroke-width="4"/>'),
+        ["scaleX(1.7)","scaleX(1.1)","none","scaleY(.4)"]);
+      prop("tag","补杠",["translate(140%,-100%) rotate(45deg)","rotate(-13deg)","rotate(6deg)","none","translateY(80%)"],.12);break;
+    case "听牌":
+      for(let i=0;i<3;i++)prop("echo","",["scale(.12)","scale(.45)","scale(1.2)"],i*.12,.73+i*.12);
+      prop("reed","听牌",["translateY(35%)","none","translateY(-6%)","translateY(-24%)"],0,1,"ease-in-out");
+      lens($(".listen"),[{scale:"1"},{scale:"1.16"},{scale:"1"}]);break;
+    case "胡":
+      for(const side of [-1,1])prop("swallow",sparrow(side<0?0:1),
+        [`translate(${side*380}%,120%) rotate(${side*33}deg)`,`translate(${side*185}%,-90%)`,`translate(${side*135}%,-20%)`,`translate(${side*320}%,-210%)`],0,.9);
+      prop("fanArt","胡<small>"+caption+"</small>",["scaleX(.04) rotate(-18deg)","scaleX(1.03)","none","none","rotateX(74deg)"],0,.93);
+      lens(result,[{scale:".84"},{scale:"1.03"},{scale:"1"}]);break;
+    case "自摸":
+      prop("sunrise","自摸",["translateY(100%)","translateY(16%)","none","translateY(-35%)"],0,1,"ease-in-out");
+      prop("prize",caption,["translate(130%,180%) rotateY(-176deg)","translateY(-15%) rotateY(32deg)","rotate(-9deg)","translateY(80%) rotateY(72deg)"],.04);
+      lens(modal,[{scale:"1"},{scale:".96"},{scale:"1"}]);break;
+    case "点炮":
+      prop("split",svg('<path fill="#e6b968" d="M4 170L168 99L134 89L410 4L218 86L263 92Z"/>'),["translateX(-60%)","none","scale(1.24)"]);
+      for(const i of [0,1])prop("cut",word[i],[`translateX(${i?180:-180}%)`,"none","none",`translateY(${i?-140:140}%) rotate(40deg)`],0,1,"ease-in").style.left=i?"59%":"41%";
+      lens(modal,[0,-7,3,-1,0].map(n=>({translate:n+"px 0"})));break;
+    case "流局":
+      prop("tide","流　局",["translateX(18%)","none","translateX(-3%)","translateX(-20%)"],0,1,"linear");
+      lens($(".settle .sample"),[{rotate:"x 0deg"},{rotate:"x 71deg"},{rotate:"x 0deg"}]);break;
+    case "结算":
+      prop("seal","结算",["translateZ(170px) rotate(18deg)","rotate(-12deg)","rotate(-12deg)","rotate(-12deg)"],0,1,"ease-in");
+      break;
+    case "洗牌":lens(table,[{rotate:"0deg"},{rotate:"6deg"},{rotate:"0deg"}]);break;
+    case "骰子":lens($(".hub"),[{scale:"1"},{scale:"1.21"},{scale:"1"}]);break;
+    case "发牌":lens(hand,[{translate:"0 6px"},{translate:"0 0"}]);break;
+    default:prop("tally",word,["rotateX(65deg)","none","none","translateY(-50%)"]);
   }
 }

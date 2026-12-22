@@ -22,10 +22,7 @@ function victory(j, self, caption) {
       [],
       M.h[j].length - 1,
     );
-    // 双雀化为木牌两侧的浅浮雕，跟随胡牌木牌入场。
-    scene.querySelector(".tally").insertAdjacentHTML("beforeend",
-      [0,1].map(i=>`<i class="carving">${sparrow(i)}</i>`).join(""));
-    effect(self ? "自摸" : "点炮", null, 1750);
+    effect(self ? "自摸" : "点炮", null, 2010, tile(M.h[j].at(-1)));
     document.querySelectorAll(".result .tile").forEach((el, i) =>
       el.animate(
         [
@@ -37,17 +34,16 @@ function victory(j, self, caption) {
       ),
     );
   }
-  effect("结算", null, j < 0 ? 1100 : 3330);
+  effect("结算", null, j < 0 ? 1200 : 3440);
 }
 function camera() {
   const root = $(".felt"),
     table = $(".table"),
-    s = { rot: 0, tilt: 49, z: 1 };
+    s = { rot: 0, tilt: 26, z: 1 };
   function drawView() {
     const fit = 1 + 0.14 * Math.abs(Math.sin((s.rot * Math.PI) / 90));
     table.style.setProperty("--sun", (130-s.rot)+"deg");
-    if(!quietView.matches && !lightView && innerWidth>760)
-      root.querySelector(".salon").style.translate = (-8*Math.sin(s.rot*Math.PI/180))+"px 0";
+    depthView(root,s.rot,s.tilt,s.z);
     table.style.transform = `rotateX(${s.tilt}deg) rotateZ(${s.rot}deg) scale(${s.z / fit})`;
   }
   orbit(
@@ -112,7 +108,7 @@ function camera() {
         };
       },
     },
-    49,
+    26,
   );
 }
 function tableShot(layer, target, win = false) {
@@ -124,10 +120,10 @@ function tableShot(layer, target, win = false) {
   const x = (b.x + b.width / 2 - r.x - r.width / 2) * 0.65,
     y = (b.y + b.height * 0.44 - r.y - r.height / 2) * 0.65;
   const close = {
-    translate: x + "px " + y + "px",
-    scale: win ? "1.22" : "1.28",
+    translate: `calc(-50% + ${x*.38}px) calc(-50% + ${y*.38}px)`,
+    scale: win ? "1.17" : ({"明杠":"1.12","补杠":"1.06","暗杠":".94"}[layer.dataset.action]),
   };
-  const rest = { translate: "0 0", scale: "1" };
+  const rest = { translate: "-50% -50%", scale: "1" };
   layer.push = node.push = node.animate(
     [rest, { ...close, offset: 0.26 }, { ...close, offset: 0.54 }, rest],
     { duration: scores[layer.dataset.action][3], easing: "ease-in-out" },
@@ -135,7 +131,8 @@ function tableShot(layer, target, win = false) {
   node.push.pause();
 }
 function startTable() {
-  app.innerHTML = `<main class="felt"><div class="salon"></div><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"><i class="latticeLight"></i></div><div id="surface"></div></div><div id="front"></div></main>`;
+  app.innerHTML = `<main class="felt"><div class="rail">${btn("‹ 大厅", "home()")}<b>${M.chi ? "可吃 · " : ""}${rooms[M.r]} ×${multi[M.r]}</b>${btn("规则", "mrules()")}${btn("重开", "mah()")}</div><div class="table"><div class="cloth"><i class="latticeLight"></i></div><div id="surface"></div></div><div id="front"></div></main>`;
+  teahouse($(".felt"));
   camera();
   renderTable("", "");
   effect("洗牌");
@@ -372,5 +369,22 @@ function renderTable(cmd, listen) {
     delete M.fetch;
     delete M.move;
     delete M.claim;
+  }
+}
+
+function teahouse(root) {
+  const lamp = '<i class="lamp"><b>雀</b></i>';
+  root.insertAdjacentHTML("afterbegin",`<div class="salon">
+    <div class="canal"></div>
+    <div class="window"><i></i><i></i></div>
+    <div class="eaves">${lamp}${lamp}</div>
+    <div class="sill"><i></i></div>
+  </div>`);
+}
+function depthView(root,rot,tilt,z){
+  const x=Math.sin(rot*Math.PI/180), y=(tilt-26)/36;
+  for(const [i,el] of [...root.querySelector(".salon").children].entries()){
+    const d=[.14,.48,.8,1][i];
+    el.style.transform=`translate3d(${-d*x*6}vw,${d*y*2}vh,0) scale(${1+(z-1)*d*.32})`;
   }
 }
