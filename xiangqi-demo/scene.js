@@ -17,6 +17,7 @@ function point(e, h = 0) {
   return add(cam.eye, r, (h - cam.eye[1]) / r[1]);
 }
 function pick(e) {
+  if (C.garden) return;
   const p = point(e, 0.26),
     a = point(e);
   if (C.sel >= 0 && !carried) {
@@ -95,6 +96,22 @@ function connectBoard() {
     },
     32,
   );
+  const button = document.createElement("button"),
+    reset = stage.reset;
+  button.textContent = "观景";
+  stage.reset = () => {
+    reset();
+    C.garden = false;
+    button.textContent = "观景";
+  };
+  button.onclick = () => {
+    const enter = !C.garden;
+    stage.reset();
+    C.garden = enter;
+    button.textContent = enter ? "回棋盘" : "观景";
+  };
+  stage.querySelector(".lens").append(button);
+  stage.querySelector(".lens button:nth-child(2)").onclick = stage.reset;
 }
 const beat = (i) =>
   2340 + army.slice(0, i).filter((p) => p !== ".").length * 53;
@@ -167,7 +184,7 @@ function frame(now) {
   }
   if (game) {
     let a = C.rot,
-      d = 24,
+      d = 20,
       tilt = C.tilt,
       r = abs(sin(2 * a * rad)),
       z = C.z,
@@ -210,7 +227,7 @@ function frame(now) {
     let scale =
       Math.min(
         b.width / (mobile ? 11.96 : 11.94),
-        b.height / (11.6 * cos(tilt * rad) + 1.65),
+        b.height / (10 * cos(tilt * rad) + 9.12),
       ) /
       (1 + 0.34 * r);
     cam = lens(
@@ -220,11 +237,23 @@ function frame(now) {
       d,
       d * scale * z,
       b.x + b.width * 0.5,
-      top + b.height * (mobile ? 0.47 : 0.423),
+      top + b.height * (mobile ? 0.578 : 0.576),
     );
+    if (C.garden) {
+      const span = mobile ? 6.8 : 13.7;
+      cam = lens(
+        [mobile ? 3 : 0, 0.86, -10],
+        clampView(a * 0.42, -24, 24),
+        clampView(72 + (tilt - 32) * 0.44, 56, 82),
+        10,
+        (10 * b.width * z) / span,
+        b.x + b.width * 0.5,
+        top + b.height * 0.51,
+      );
+    }
   } else {
-    let pitch = clampView(63 + showcase.tilt, 25, 74),
-      rot = -19 + showcase.rot + sin(t * 0.22) * 3;
+    let pitch = clampView(48 + showcase.tilt, 25, 74),
+      rot = -10 + showcase.rot + sin(t * 0.22) * 3;
     let sz =
       Math.min(w / (mobile ? 15 : 21), b.height / (mobile ? 17 : 12.85)) *
       showcase.z;

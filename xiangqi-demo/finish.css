@@ -336,7 +336,7 @@ dialog:has(#total)::backdrop {
     padding: 0;
   }
   .stage {
-    height: min(120vw, 68dvh);
+    height: min(147vw, max(130vw, calc(100dvh - 250px)));
     min-height: 350px;
   }
   .side {

@@ -99,45 +99,95 @@ void ma` +
  N=normalize(N-vec3(dx,0.,dz)*.72);
  }}
  if(k>=1.&&k<=3.){
- vec2 w=vec2(st.x*.86,st.y*15.+1.2*sin(st.x*1.5+st.y)+fb(st*2.)*3.);
+ vec2 w=vec2(st.x*.67,st.y*8.+fb(st*.48)*2.2+fb(st*1.4)*.52);
  float g=fb(w);
- base*=.86+.21*g+.05*sin(w.y*4.+8.*g)+.08*noise2(w*6.);
+ base*=.907+.126*g+.053*noise2(w*vec2(4.,15.))+.033*fb(w*3.);
  }else if(k==4.||k==5.){
- float m=fb(st*1.25),h=fb(st*7.+m*3.);
- base*=.29+.69*m+.57*h+.31*noise2(st*62.)+.13*sin(p.y*31.+m*17.);
- if(k==5.)base=mix(base,vec3(.23,.32,.13)*(.55+h),smoothstep(.42,.75,N.y*.43+m*.6+(h-.5)*.6));
- N=normalize(N+.24*(vec3(m,h,noise2(st*20.))-.5));
+ vec3 face=abs(normalize(cross(dFdx(p),dFdy(p))));
+ vec2 uv=face.y>max(face.z,face.x)?p.xz:vec2(face.x>face.z?p.z:p.x,p.y);
+ uv+=fb(st*.76)*.18;
+ float m=fb(uv*1.37),h=fb(uv*6.+m),fleck=noise2(uv*98.);
+ float stratum=fb(uv*vec2(2.,17.)+m*1.7);
+ float seam=abs(fb(uv*vec2(4.,1.)+h*.34)-.48);
+ float wet=fb(uv*vec2(9.,.74));
+ float crack=smoothstep(.007,.041,seam);
+ base*=.21+.53*m+.39*h+.32*fleck+.53*stratum;
+ if(k==5.){
+ base*=mix(.69,1.09,crack)*(.78+.37*wet);
+ float moss=smoothstep(.63,.93,N.y*.28+.61*m+.32*h+.18*fleck);
+ base=mix(base,vec3(.221,.298,.125)*(.22+1.35*h+.4*fleck),moss);
+ N=normalize(mix(N,normalize(cross(dFdx(p),dFdy(p))),.46));
+ }else{
+ base*=.64+.39*smoothstep(0.,.09,min(q.y,q.x)*(1.-q.y)*(1.-q.x)*5.);
+ base=mix(base,vec3(.22,.285,.096),smoothstep(.63,.83,m*.7+h*.3+.15*(1.-q.y)));
+ }
+ base*=.55+.48*smoothstep(-1.68,-1.13,p.y);
+ N=normalize(N+vec3(h-.5,stratum-.5,wet-.5)*.54);
+ shine=.04+.15*(1.-wet);
  }else if(k==6.){
- vec2 w=p.xz;float a=fb(w*.66+vec2(tm*.12,0.));
- vec2 flow=vec2(w.x*3.+a*6.,w.y*13.-tm*2.6+a*5.);
- float b=fb(flow),e=fb(flow+13.);
- float rip=min(length(w-vec2(-8.28,-3.54)),length(w-vec2(7.13,-3.47)))+a*.27;
- b+=.23*sin(32.*rip-9.*tm)*exp(-rip);
- N=normalize(vec3((b-.5)*.68,1.,(e-.5)*.76));
- vec3 R=reflect(-V,N);
- float sky=smoothstep(.08,.91,R.y+.34*sin(R.x*9.+a*2.));
- base=mix(vec3(.016,.14,.145),vec3(.23,.53,.49),a)+mix(vec3(.04,.11,.09),vec3(.77,.91,.88),sky)*(.09+.6*pow(1.-max(0.,dot(V,N)),2.));
- base+=vec3(.95,.99,.93)*smoothstep(.765,.91,b);
- vec3 env=texture(mirror,gl_FragCoord.xy/screen+N.xz*.067).rgb;
- base=mix(base,env,.29+.2*pow(1.-max(0.,dot(V,N)),2.));
- base+=vec3(.66,.8,.77)*(smoothstep(.25,.72,b)*exp(-rip*1.3)+.18*pow(max(0.,cos(19.*rip-5.*tm)),6.)*exp(-rip*.52));
- shine=.34;
+ vec2 w=p.xz;
+ float a=fb(w*.56+tm*.035),channel=abs(w.x+1.4*sin(w.y*.72+a));
+ vec2 flow=vec2(w.x*2.4+a*2.,w.y*11.-tm*2.6+a*5.+channel*.69);
+ float b=fb(flow),e=fb(flow*1.7+vec2(tm*.45,0.));
+ vec2 drop=w-vec2(-3.52,-8.19);
+ float rip=length(vec2(max(abs(drop.x)-.96,0.),drop.y))+a*.36+.17*e;
+ float crest=cos(16.*rip-5.*tm+e*1.4)*exp(-rip*.56);
+ N=normalize(vec3((b-.5)*.54,1.,(e-.5)*.63+.15*crest));
+ float bank=abs(max(abs(w.x)-5.27,abs(w.y)-5.81));
+ float shallow=1.-smoothstep(.13,1.47,min(bank,8.6-channel)+a-.41);
+ vec2 bed=w+N.xz*.58;
+ vec3 pool=mix(vec3(.024,.135,.163),vec3(.129,.415,.391),smoothstep(.23,.86,a+.084*sin(w.y+channel)));
+ pool=mix(pool,vec3(.43,.438,.274)*(.16+.82*fb(bed*4.)+.55*fb(bed*21.)),shallow);
+ vec3 env=texture(mirror,gl_FragCoord.xy/screen+N.xz*vec2(.046,.127)).rgb;
+ float fres=pow(1.-max(0.,dot(V,N)),2.);
+ base=mix(pool,env,.26+.69*fres)+vec3(.13,.19,.19)*(b+e-.8);
+ base*=.44+.65*smoothstep(0.,.73,bank);
+ base+=vec3(1.,.97,.81)*smoothstep(.806,.984,b+.21*(e-.5));
+ base=mix(base,vec3(.89,.98,.94),clamp((b+e)*exp(-rip*1.37)+.21*max(0.,crest),0.,1.));
+ shine=.78;
  }else if(k==7.){
- float f=fb(vec2(q.x*43.+.31*sin(q.y*8.+tm),q.y*4.-tm*5.));
- base=mix(vec3(.23,.55,.57),vec3(1.),smoothstep(.16,.8,f+noise2(vec2(q.x*100.,q.y-tm))*.26));
- }else if(k==8.)base*=.36+.78*fb(st*14.)+.51*noise2(st*54.);
+ float u=fract(q.x),v=q.y;
+ float wind=fb(vec2(p.x*5.,v*12.-tm*4.));
+ vec2 f=vec2(p.x*9.+.39*sin(v*8.+tm),v*7.-tm*2.8);
+ float stream=fb(f),foam=fb(f*vec2(1.6,3.2)+tm*.6);
+ if(n.y<.5){
+ float edge=min(u,1.-u)-.19*(foam-.42)-.24*v*(wind-.45);
+ alpha=smoothstep(-.07,.21,edge)*(.41+.52*stream+.22*foam);
+ }
+ base=mix(vec3(.341,.524,.542),vec3(1.16,1.2,1.19),smoothstep(.32,1.04,.62*stream+.65*foam+.18*v));
+ if(n.y>.5)base=mix(vec3(.085,.28,.28),base,.22+.51*smoothstep(-12.8,-9.9,p.z));
+ }else if(k==8.)base*=.6+.58*fb(st*14.)+.33*noise2(st*54.);
+ else if(k==0.){
+ float fleck=fb(vec2(st.x*33.,p.y*.83));
+ base*=.76+.38*fleck+.12*noise2(st*63.);
+ shine=.21;
+ }
  vec3 lit=base*(vec3(.53,.61,.65)+vec3(.59,.52,.39)*max(0.,dot(N,L)));
  lit+=vec3(1.,.93,.72)*shine*pow(max(0.,dot(normalize(L+V),N)),k==6.?95.:36.);
  vec2 coord=.5+(p.xz+p.y*vec2(.62,.48))/34.;
  if(max(abs(coord.x-.5),abs(coord.y-.5))<.49){
  float shadow=texture(sun,vec3(coord,.5-(p.y+.047)/38.));
- lit*=mix(vec3(.58,.68,.76),vec3(1.),shadow);
+ vec2 d=vec2(.0012,.00064);
+ for(int i=0;i<4;i++){
+ shadow+=texture(sun,vec3(coord+d,.5-(p.y+.067)/38.));
+ d=vec2(-d.y,d.x);
+ }
+ lit*=mix(vec3(.49,.596,.68),vec3(1.),shadow*.2);
+ if(k==7.)lit=mix(lit,base,.72);
+ if(k==6.)lit=mix(lit,base,.61);
+ }
+ if(k==0.||k==4.){
+ vec3 t=vec3(abs(p.x-3.36),p.y-.02,abs(p.z+10.14));
+ float l=length(t-vec3(1.49,1.78,1.49));
+ lit+=vec3(.97,.37,.056)*exp(-l*3.5);
+ lit*=1.-.52*exp(-5.*length(t-vec3(1.21,.26,1.21)));
  }
  if(k==0.&&c.r>1.)lit=c*(.94+.06*sin(tm*5.+p.x));
  lit+=accent*exp(-.68*length(p-flash));
- float fog=1.-exp(-max(0.,length(p.xz)-8.)*.058-max(0.,-p.y-2.)*.13);
- fog+=.11*smoothstep(8.,17.,length(p.xz))*fb(st*.29+tm*.035);
- result=vec4(mix(lit,vec3(.85,.91,.87),min(1.,fog)),1.);
+ float dist=length(p.xz);
+ float fog=1.-exp(-max(0.,dist-11.)*.054-max(0.,dist-14.)*.11*exp(-.28*max(0.,p.y+1.)));
+ fog+=.23*smoothstep(10.,19.,length(p.xz))*fb(st*.29+tm*.035);
+ result=vec4(mix(lit,vec3(.85,.91,.87),min(1.,fog)),alpha);
 }`;
 function surfaceBook(g) {
   const sheet = document.createElement("canvas");
@@ -338,7 +388,7 @@ function workshop(canvas) {
   const gold = [0.94, 0.68, 0.31],
     wood = [0.44, 0.205, 0.099],
     rock = [0.34, 0.39, 0.34],
-    roof = [0.12, 0.195, 0.19],
+    roof = [0.175, 0.26, 0.26],
     red = [0.64, 0.15, 0.06];
   function box(x, y, z, w, h, l, col, k = 0) {
     const pt = (u, v, t) => [
@@ -417,7 +467,7 @@ function workshop(canvas) {
       [1, 0.98, 0.64],
       [0.12, 0.22, 0.23],
     ].map((c) => plane(c, 10));
-  box(0, -0.42, 0, 10.24, 0.86, 11.26, rock, 4);
+  box(0, -0.42, 0, 10.24, 0.19, 11.26, rock, 4);
   box(0, -0.39, 0, 10.38, 0.17, 11.4, [0.53, 0.54, 0.46], 4);
   for (const [y, w, h, c] of [
     [-0.29, 9.91, 0.17, wood],
@@ -439,158 +489,241 @@ function workshop(canvas) {
       box(i * 4.43, 0.006, j * 5.295, 0.88, 0.23, 0.15, gold);
     }
   const board = mesh();
-  function mound(x, y, z, w, h, l, c = rock, k = 5, res = 17, rough = 0.135) {
-    let a = rnd() * 42;
-    patch(res, Math.ceil(res * 0.66), c, k, (u, v) => {
-      let t = 2 * PI * u,
-        b =
-          sin(t * 5 + a) +
-          0.6 * cos(t * 9 - a) +
-          0.48 * sin(t * 15 + v * 3) +
-          0.35 * sin(t * 3 + v * 15);
+  // 断崖由连续变径截面构成。山脚外展并伸入水下。
+  function stone(x, y, z, w, h, l, m = 12, col = rock) {
+    const phase = rnd() * 6.28,
+      tall = h > 3;
+    patch(m, tall ? 18 : 5, col, 5, (u, v) => {
+      let a = u * PI * 2,
+        f = a + phase,
+        top = v ** (tall ? 7 : 3);
       let r =
-        (1 + rough * b + 0.05 * sin(t * 19 + v * 11)) *
-        (1 - v ** (h > 6 ? 6 : 3)) ** 0.48 *
-        (1 + 0.2 * (1 - v));
-      if (h > 6) r *= 1 + 0.08 * sin(v * 34 + a) + 0.15 * cos(v * 7 + a);
-      if (k === 8) r *= 1 + 0.16 * sin(t * 23 + v * 18);
+        Math.sqrt(1 - top) *
+        (1 +
+          (tall ? 0.64 : 0.2) * (1 - v) ** 2 +
+          0.091 * sin(3 * f) +
+          0.068 * cos(7 * f + v) +
+          0.056 * sin(11 * f + v * 4) +
+          0.041 * cos(21 * f + v * 9) +
+          0.074 * sin(17 * v + phase) +
+          0.038 * cos(49 * v + 3 * a));
       return [
         [
-          x + w * cos(t) * r,
-          y +
-            h * (v - 1) +
-            h * (h > 6 ? 0.065 : 0.04) * sin(t * 7 + a) * sin(PI * v),
-          z + l * r * sin(t),
+          x + w * cos(a) * r,
+          y - h * (1 - v) + Math.min(h * 0.1, 0.26) * sin(5 * f) * sin(v * PI),
+          z + l * sin(a) * r,
         ],
+        unit([cos(a), 0.2 + top * 4, sin(a)]),
       ];
     });
   }
-  function pine(x, y, z, s) {
-    const bark = [0.22, 0.14, 0.085];
-    ring(x, y - 0.4, z, 0.037 * s, s + 0.4, bark, 0, 6);
-    for (let i = 0; i < 7; i++) {
-      let a = i * 2.4,
-        r = (0.39 - i * 0.05) * s,
-        h = s * (0.41 + i * 0.096);
-      let dx = r * cos(a),
-        dz = r * sin(a);
-      patch(5, 1, bark, 0, (u, v) => [
-        [
-          x + dx * v + 0.023 * s * cos(u * 6.28),
-          y + h + s * v * 0.2,
-          z + dz * v + 0.023 * s * sin(u * 6.28),
-        ],
-      ]);
-      let green = rnd() * 0.1;
-      mound(
-        x + dx,
-        y + h + s * 0.32,
-        z + dz,
-        s * 0.32,
-        s * 0.18,
-        s * 0.27,
-        [0.085 + green, 0.23 + green, 0.134],
-        8,
-        11,
-        0.265,
+  function twig(a, b, r, s, c, k = 0) {
+    let d = unit(add(b, a, -1)),
+      e = unit(cross(d, abs(d[1]) > 0.93 ? [1, 0, 0] : [0, 1, 0])),
+      f = cross(d, e);
+    patch(6, 1, c, k, (u, v) => {
+      const n = add(
+        e.map((t) => t * cos(2 * PI * u)),
+        f,
+        sin(2 * PI * u),
       );
-    }
+      return [add(v ? b : a, n, v ? s : r), n];
+    });
   }
-  function cliff(x, y, z, r, far = false) {
-    mound(
-      x,
-      y,
-      z,
-      r,
-      y + 10,
-      r * 0.84,
-      far ? [0.13, 0.29, 0.27] : rock,
-      5,
-      far ? 10 : 26,
-    );
-    for (let j = 0; j < (far ? 2 : 10); j++) {
+  // 每簇针叶沿枝梢散开，顶梢受光。
+  function spray(x, y, z, s, count, grass = false) {
+    for (let i = 0; i < count; i++) {
       let a = rnd() * 6.28,
-        w = r * (0.12 + rnd() * 0.27),
-        h = y - rnd() * Math.min(y + 3, r * 1.6);
-      let dx = x + cos(a) * r * 0.88,
-        dz = z + sin(a) * r * 0.77;
-      mound(
-        dx,
-        h,
-        dz,
-        w,
-        h + 10,
-        w * 1.03,
-        [0.28, 0.34, 0.31],
-        5,
-        far ? 9 : 13,
-      );
-      if (!far && j % 2 === 0) pine(dx, h - 0.14, dz, 0.6 + rnd());
-    }
-  }
-  for (let i = 0; i < 24; i++) {
-    let a = i * 2.4,
-      r = 22 + rnd() * 26;
-    cliff(r * cos(a), rnd() * 18 + 1, r * sin(a), 2.4 + rnd() * 4, true);
-  }
-  for (let i = 0; i < 15; i++) {
-    let a = i * 2.4,
-      r = 14 + rnd() * 4;
-    if (sin(a) > 0.28 && abs(cos(a)) < 0.67) continue;
-    cliff(r * cos(a), rnd() * 8 + 1, r * sin(a), 1.5 + rnd() * 2);
-  }
-  patch(1, 1, [0.08, 0.45, 0.41], 6, (u, v) => [
-    [(u - 0.5) * 60, -1.68, (v - 0.5) * 60],
-    [0, 1, 0],
-  ]);
-  for (let j of [-1, 1]) {
-    for (let i = 0; i < 26; i++) {
-      let z = rnd() * 18 - 9,
-        x = j * (9 + sin(z * 0.78 + j) * 1.37 + rnd() * 1.8),
-        h = rnd() * 1.52 - 1.34,
-        w = 0.31 + rnd() * 1.21;
-      mound(x, h, z, w, 3, w, rock, 5, 12);
-      if (i % 4 === 0) pine(x, h - 0.09, z, 0.7 + rnd() * 1.65);
-    }
-    for (let i = 0; i < 64; i++) {
-      let t = rnd() - 0.5,
-        w = 0.14 + rnd() * 0.51;
-      let x = i % 2 ? j * 5.05 : t * 10,
-        z = i % 2 ? t * 11 : j * 5.56;
-      mound(x, -0.5 - rnd(), z, w, 2, w, rock, 5, 10);
-      if (i % 7 === 0)
-        mound(x, -0.38, z, w * 0.76, 0.45, w * 0.87, [0.29, 0.4, 0.13], 8, 9);
-    }
-  }
-  function falls(x, y, z, width, dir) {
-    for (let i = -1; i <= 1; i++) {
-      let w = width * (i === 0 ? 0.66 : 0.24),
-        dx = x + i * width * 0.47;
-      patch(16, 14, [1, 1, 1], 7, (u, v) => {
-        let t = v * v,
-          h = (y + 1.7) * t;
-        return [
-          [
-            dx + w * (u - 0.5) * (1 + t * 0.31),
-            y - h,
-            z +
-              dir *
-                (v * 0.89 + 0.044 * sin(u * 29) + 0.035 * cos(u * 16 + v * 8)),
-          ],
-        ];
-      });
-      for (let j = 0; j < 8; j++)
-        mound(
-          dx + w * (rnd() - 0.5),
-          -1.52 - rnd() * 0.13,
-          z + dir * (0.83 + rnd() * 0.37),
-          0.24,
-          0.29,
-          0.29,
-          [0.77, 0.96, 0.94],
-          8,
+        b = rnd(),
+        r = s * (grass ? 0.34 : b),
+        h = s * (grass ? 0.5 + rnd() : 0.4 - 0.42 * b * b + 0.25 * rnd()),
+        dx = cos(a),
+        dz = sin(a),
+        w = s * (grass ? 0.06 : 0.156),
+        g = 0.6 + 0.64 * rnd() + (h / s) * 0.44,
+        c = (grass ? [0.36, 0.42, 0.13] : [0.11, 0.254, 0.128]).map(
+          (t) => t * g,
+        ),
+        base = pts.length / 12;
+      for (let j of [-1, 1, 0]) {
+        let d = j ? r * 0.39 : r + s * 0.28;
+        pts.push(
+          x + d * dx + j * w * dz,
+          y + (j ? 0 : h),
+          z + d * dz - j * w * dx,
+          ...c.map((t) => (j ? t * 0.57 : t * 1.26)),
+          dx,
+          0.8,
+          dz,
+          0,
+          0,
           8,
         );
+      }
+      idx.push(base, base + 1, base + 2);
+    }
+  }
+  function pine(x, y, z, s) {
+    let a = [x, y - 0.85, z],
+      bark = [0.245, 0.147, 0.088],
+      t = rnd() * 6;
+    for (let i = 0; i < 9; i++) {
+      let b = [
+        x + s * (0.13 * sin(t + i * 0.74) + 0.021 * i),
+        y + s * (0.16 + i * 0.102),
+        z + 0.085 * s * cos(i + t),
+      ];
+      twig(a, b, s * (0.052 - 0.005 * i), s * (0.047 - 0.005 * i), bark);
+      a = b;
+      if (i < 2) continue;
+      for (let j = 0; j < 2; j++) {
+        let angle = i * 2.4 + j * PI + t,
+          len = (0.56 - i * 0.052) * s * (0.65 + rnd() * 0.6),
+          mid = add(a, [cos(angle), 0.14, sin(angle)], len * 0.61);
+        twig(a, mid, s * 0.02, s * 0.01, bark);
+        for (let k of [-1, 0, 1]) {
+          let tip = add(
+            mid,
+            [cos(angle + k), 0.23 + rnd() * 0.52, sin(angle + k)],
+            len * 0.52,
+          );
+          twig(mid, tip, s * 0.011, 0.003, bark);
+          spray(...tip, s * (0.128 + 0.098 * rnd()), s > 1.3 ? 36 : 16);
+        }
+      }
+    }
+    spray(...a, s * 0.18, 32);
+  }
+  // 连绵山脊，近水处逐渐展宽。
+  for (let layer = 0; layer < 3; layer++) {
+    let phase = layer * 5;
+    patch(256, 18, [0.155, 0.269, 0.247], 5, (u, v) => {
+      let a = 2 * PI * u,
+        f = a + phase,
+        r =
+          17 +
+          layer * 11 +
+          v * 6 +
+          2 * sin(f * 7) +
+          1.3 * cos(f * 13) +
+          0.47 * sin(f * 37 + v * 6) +
+          0.29 * cos(v * 23 + f * 21),
+        h =
+          6 +
+          layer * 5 +
+          3.4 * sin(f * 8) +
+          2 * cos(f * 17) +
+          1.2 * sin(39 * f) +
+          0.6 * cos(73 * f);
+      return [[r * cos(a), -3 + v * (h + 3), r * sin(a)]];
+    });
+  }
+  for (let i = 0; i < 23; i++) {
+    let a = i * 2.4,
+      r = 16 + rnd() * 5,
+      h = 2 + rnd() * 9;
+    if (sin(a) < -0.82) continue;
+    stone(
+      r * cos(a),
+      h,
+      r * sin(a),
+      2 + rnd(),
+      h + 3,
+      2,
+      32,
+      [0.24, 0.32, 0.29],
+    );
+  }
+  patch(1, 1, rock, 6, (u, v) => [
+    [(u - 0.5) * 92, -1.68, (v - 0.5) * 92],
+    [0, 1, 0],
+  ]);
+  function shore(x, y, z, w, l) {
+    stone(x, y, z, w, y + 2.6, l, 26);
+    for (let i = 0; i < 10; i++) {
+      let a = i * 2.4,
+        b = x + cos(a) * w,
+        d = z + sin(a) * l,
+        r = w * (0.09 + 0.26 * rnd()),
+        h = mix(-1.62, y, rnd() ** 2);
+      stone(b, h, d, r, h + 2.1, r * 0.9);
+      if (i % 2) spray(b, h - 0.04, d, 0.13 + rnd() * 0.21, 17, true);
+    }
+  }
+  for (let sign of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      let z = -10 + i * 2.1,
+        x = sign * (10 + 1.2 * sin(z * 0.64 + sign)),
+        y = rnd() ** 2 * 3 - 0.93;
+      shore(x, y, z, 1.4 + rnd(), 1.9);
+      if (i % 2 === 0) pine(x, y - 0.08, z, 1 + rnd() * 2.3);
+    }
+    // 分层砌筑的台基，水线局部堆积卵石。
+    for (let j = 0; j < 3; j++) {
+      for (let i = 0; i < 8; i++) {
+        let x = (i - 3.5) * 1.29,
+          z = (i - 3.5) * 1.43;
+        box(
+          x,
+          -0.56 - j * 0.39,
+          sign * (5.52 + 0.06 * j),
+          1.278,
+          0.383,
+          0.38,
+          rock,
+          4,
+        );
+        box(
+          sign * (4.99 + 0.06 * j),
+          -0.56 - j * 0.39,
+          z,
+          0.38,
+          0.383,
+          1.416,
+          rock,
+          4,
+        );
+      }
+    }
+    for (let j = 0; j < 5; j++) {
+      let x = sign * (2 + rnd() * 3),
+        z = j % 2 ? 5.76 : -5.76;
+      for (let i = 0; i < 14; i++) {
+        let b = x + rnd() * 1.8 - 0.9,
+          d = z + rnd() * 0.7 - 0.35,
+          w = 0.09 + 0.41 * rnd(),
+          h = -1.72 + w * (0.3 + rnd() * 1.26);
+        stone(b, h, d, w * 1.28, 1, w * 0.77, 9);
+        if (i % 4 === 0) spray(b, h - 0.06, d, 0.22 + rnd() * 0.29, 15, true);
+      }
+    }
+  }
+  function falls(x, y, z, width) {
+    for (let i = 0; i < 17; i++) {
+      let dx = x + width * (i / 16 - 0.5),
+        w = width * (0.019 + 0.096 * rnd()),
+        drift = rnd() * 0.3 - 0.15,
+        speed = 1.18 + 0.51 * rnd(),
+        height = y + 0.07 * rnd();
+      patch(6, 15, [1, 1, 1], 7, (u, v) => {
+        let t = v * v;
+        return [
+          [
+            dx +
+              drift * t +
+              w * (u - 0.5) * (1 + t * 0.75) +
+              0.033 * sin(i + v * 12) * v,
+            height - (height + 2.03) * t,
+            z -
+              0.66 * Math.exp(-v * 12) +
+              v * speed +
+              0.037 * sin(u * 6 + i + v * 6) +
+              0.13 * cos(i),
+          ],
+          [0, 0, 1],
+          [u + i, v],
+        ];
+      });
     }
   }
   // 亭前岩阶、飞瀑、双檐攒尖顶。
@@ -610,8 +743,45 @@ function workshop(canvas) {
       for (let i of [-1, 1]) {
         let a = x + i * 1.21,
           b = z + j * 1.21;
+        for (let axis of [0, 1]) {
+          twig(
+            [a, y + 1.39, b],
+            [a - i * 0.48 * axis, y + 1.86, b - j * 0.48 * (1 - axis)],
+            0.057,
+            0.073,
+            wood,
+          );
+          for (let d of [0.17, 0.33, 0.49]) {
+            let px = a - i * d * axis,
+              pz = b - j * d * (1 - axis);
+            box(px, y + 1.85, pz, 0.061, 0.46 - d * 0.82, 0.061, gold);
+          }
+        }
         ring(a, y + 0.24, b, 0.093, 1.83, red);
-        ring(a, y + 0.24, b, 0.145, 0.25, rock);
+        ring(a, y + 0.24, b, 0.145, 0.25, rock, 4);
+        box(a, y + 0.37, b, 0.39, 0.13, 0.39, rock, 4);
+        for (let n = 0; n < 3; n++) {
+          let len = 0.37 + n * 0.215;
+          box(a, y + 1.8 + n * 0.108, b, len, 0.092, 0.21, wood);
+          box(a, y + 1.85 + n * 0.108, b, 0.21, 0.092, len, red);
+        }
+        for (let n = 0; n < 8; n++) {
+          let ang = (n * PI) / 4;
+          ring(
+            a + i * 0.28 + 0.124 * cos(ang),
+            y + 1.48,
+            b + j * 0.28 + 0.124 * sin(ang),
+            0.009,
+            0.29,
+            wood,
+            0,
+            5,
+          );
+        }
+        for (let h of [1.46, 1.75])
+          ring(a + i * 0.28, y + h, b + j * 0.28, 0.133, 0.035, gold);
+        ring(a + i * 0.28, y + 1.29, b + j * 0.28, 0.022, 0.17, red);
+
         for (let h of [0.51, 1.78, 1.95]) ring(a, y + h, b, 0.113, 0.065, gold);
         box(a, y + 2.02, b, 0.41, 0.18, 0.41, wood);
         ring(
@@ -625,46 +795,136 @@ function workshop(canvas) {
         ring(a + i * 0.28, y + 1.77, b + j * 0.28, 0.016, 0.45, gold);
         for (let m = 0; m < 7; m++) {
           let v = m * 0.39 - 1.17;
+          if (i === 1 && m % 2 === 1) {
+            box(x + v, y + 0.84, b, 0.087, 0.58, 0.087, wood);
+            box(x + v, y + 0.86, b, 0.096, 0.044, 0.096, gold);
+          }
           box(x + v, y + 0.7, b, 0.046, 0.44, 0.046, red);
           box(a, y + 0.7, z + v, 0.046, 0.44, 0.046, red);
         }
-        for (let h of [0.49, 0.74, 1.84, 2.03]) {
+        for (let h of [0.35, 0.49, 0.74, 1.84, 2.03]) {
           box(x, y + h, b, 2.65, 0.083, 0.095, red);
           box(a, y + h, z, 0.095, 0.083, 2.65, red);
         }
       }
     for (let t of [0, 1]) {
-      let w = t ? 1.54 : 2.14,
+      let w = t ? 1.32 : 1.82,
         h = y + 2.03 + t * 0.78;
       box(x, h, z, w * 1.36, 0.29, w * 1.36, wood);
       for (let s of [-1, 1])
         for (let flip of [0, 1]) {
+          for (let n = 0; n < 36; n++) {
+            let a = (n + 0.5) / 18 - 1;
+            let pt = (r, h) => [
+              x + r * (flip ? a : s),
+              h,
+              z + r * (flip ? s : a),
+            ];
+            let yy = h + 0.34 * a ** 4;
+            twig(
+              pt(w - 0.048, yy),
+              pt(w + 0.048, yy - 0.017),
+              0.047,
+              0.048,
+              roof,
+            );
+            twig(
+              pt(w + 0.048, yy - 0.017),
+              pt(w + 0.055, yy - 0.017),
+              0.038,
+              0,
+              [0.43, 0.43, 0.32],
+            );
+          }
           for (let l of [0, 1])
-            patch(72, 8, l ? gold : roof, 0, (u, v, i) => {
+            patch(72, 8, l ? wood : roof, 0, (u, v, i) => {
               let a = u * 2 - 1,
                 r = w * (1 - v * (t ? 0.99 : 0.59)),
-                b = 0.52 * a ** 4 * (1 - v) ** 2 + 0.99 * v * v;
+                b = 0.34 * a ** 4 * (1 - v) ** 2 + 0.91 * v * v;
               let yy = h + b + (l ? -0.078 + v * 0.018 : (i % 2) * 0.032);
               return [[x + r * (flip ? a : s), yy, z + r * (flip ? s : a)]];
             });
         }
     }
-    ring(x, y + 3.65, z, 0.085, 0.5, gold);
+    ring(x, y + 3.65, z, 0.115, 0.23, gold);
+    twig([x, y + 3.85, z], [x, y + 4.36, z], 0.116, 0.009, gold);
   }
-  cliff(7.58, 2.38, -6.9, 2.82);
-  box(7.58, 2.37, -6.9, 3.64, 0.73, 3.64, rock, 4);
-  pavilion(7.58, 2.42, -6.9);
-  cliff(-8.91, 4.3, -7, 2.6);
-  for (let [x, y, z, w] of [
-    [-8.28, 3.45, -4.47, 1.6],
-    [7.13, 2.12, -4.39, 1.58],
-    [-6.6, 1.4, -6, 0.6],
-    [10.7, 3.4, -3.9, 0.76],
+  const rearStart = pts.length;
+  shore(3.36, 0.09, -11.05, 3.06, 2.97);
+  box(3.36, 0.14, -11.05, 3.58, 1.92, 3.58, rock, 4);
+  const hut = pts.length;
+  pavilion(3.36, 0.16, -11.05);
+  for (let i = hut; i < pts.length; i += 12) {
+    let y = pts[i + 1] - 0.16;
+    pts[i + 1] += 0.48 * ease((y - 0.7) / 0.83) - 0.45 * Math.max(y - 2.03, 0);
+  }
+  pine(5.86, -0.35, -11.64, 2.65);
+  pine(1.18, -0.37, -10.74, 1.46);
+  for (let i = 0; i < 6; i++)
+    box(
+      3.36,
+      0.14 - i * 0.21,
+      -9.23 + i * 0.29,
+      1.62,
+      0.44,
+      0.39,
+      [0.53, 0.52, 0.44],
+      4,
+    );
+  shore(-3.68, 2.34, -12.82, 3.28, 1.66);
+  for (let i = 0; i < 14; i++) {
+    let x = -5.17 + 0.25 * i;
+    stone(x, 2.26 + rnd() * 0.09, -10.89, 0.49, 4.6, 0.58);
+  }
+  patch(18, 14, rock, 7, (u, v) => [
+    [
+      -3.52 + (u - 0.5) * 2.84,
+      2.43 + 0.03 * sin(21 * u + 14 * v),
+      -13.9 + 3 * v,
+    ],
+    [0, 1, 0],
+    [u, v],
+  ]);
+  const waterSeed = seed;
+  for (let i = 0; i < 68; i++) rnd();
+  for (let [x, y, z, w, s] of [
+    [-6, 3.6, -11.34, 1.45, 2.8],
+    [-1.42, 2.72, -11.24, 0.78, 1.8],
+    [-5.72, 0.46, -9.42, 1.05, 1.35],
+    [-0.68, -0.63, -9.1, 0.88, 1.1],
+    [6.64, 2.64, -12.61, 1.42, 3.2],
   ]) {
-    box(x, y - 0.02, z - 0.53, w * 1.14, y + 2, 1.07, rock, 5);
-    falls(x, y, z, w, 1);
+    shore(x, y, z, w, w);
+    pine(x, y - 0.08, z, s);
+  }
+  // 上游河床与被水切开的石脊。
+  for (let i = 0; i < 16; i++) {
+    let sign = i % 2 ? 1 : -1,
+      z = -11.1 - 0.24 * i,
+      x = -3.52 + sign * (1.53 + rnd() * 0.45);
+    stone(x, 2.58 + rnd() * 0.89, z, 0.54 + rnd() * 0.55, 5.6, 0.92);
+    if (i % 3 === 0) spray(x, 2.73, z, 0.41, 25, true);
+  }
+  stone(-3.65, 2.27, -14, 2.2, 4.8, 2);
+  pine(-5.22, 2.93, -13.7, 1.95);
+  for (let i = 0; i < 42; i++) {
+    let x = -5.22 + rnd() * 3.42,
+      z = -9.66 + rnd() * 0.77;
+    stone(x, -1.96 + rnd() * 0.38, z, 0.115 + rnd() * 0.27, 1, 0.23, 9);
+  }
+  for (let i = rearStart; i < pts.length; i += 12) {
+    pts[i + 2] += 0.91;
+    pts[i + 1] = -0.7 + (pts[i + 1] + 0.7) * 0.84;
   }
   const land = mesh();
+  // 透明水丝最后混合，后方岩石可透过水帘看到。
+  seed = waterSeed;
+  falls(-3.52, 2.41, -10.42, 2.95);
+  for (let i = 0; i < pts.length; i += 12) {
+    pts[i + 2] += 0.91;
+    pts[i + 1] = -0.7 + (pts[i + 1] + 0.7) * 0.84;
+  }
+  const cascade = mesh();
   // 静态日照深度图与以水面为轴的镜像相机。
   function pass(id, size, depth) {
     const f = g.createFramebuffer(),
@@ -774,6 +1034,7 @@ function workshop(canvas) {
       }
       board.raw();
       land.raw();
+      if (cam) cascade.raw();
       g.bindFramebuffer(g.FRAMEBUFFER, null);
       g.useProgram(pr);
     };
@@ -781,12 +1042,14 @@ function workshop(canvas) {
   g.uniform1i(slot.sun, 2);
   g.uniform1i(slot.mirror, 3);
   pass(2, 1536, true)();
-  const reflection = pass(3, 384, false);
+  const reflection = pass(3, 640, false);
 
   patch(1, 1, [0.9, 0.96, 0.91], 11, (u, v) => [
     [(u - 0.5) * 2, (v - 0.5) * 0.42, 0],
   ]);
   const cloud = mesh();
+  patch(1, 1, [1, 0.48, 0.09], 9, (u, v) => [[u - 0.5, v - 0.5, 0]]);
+  const glow = mesh();
   // 用连续采样剔除切页或偶发停顿，保持拾取坐标始终是逻辑像素。
   let quality = 1,
     lastFrame = 0,
@@ -804,7 +1067,7 @@ function workshop(canvas) {
       fast = ms < 22 ? fast + 1 : 0;
     }
     if (slow >= 12) {
-      quality = Math.max(0.68, quality - 0.16);
+      quality = Math.max(0.79, quality - 0.16);
       slow = 0;
     }
     if (fast >= 120) {
@@ -847,6 +1110,7 @@ function workshop(canvas) {
   function mist(t) {
     g.enable(g.BLEND);
     g.depthMask(false);
+    cascade();
     for (let j = 0; j < 20; j++) {
       let a = j * 2.4,
         r = 10 + (j % 12);
@@ -855,9 +1119,30 @@ function workshop(canvas) {
         5 + (j % 5),
         0,
         0,
-        0.54,
+        0.46,
       );
     }
+    for (let i = 0; i < 14; i++)
+      cloud(
+        [
+          -5.06 + i * 0.24,
+          -1.46 + 0.19 * sin(t * 2 + i),
+          -7.74 + 0.27 * cos(i),
+        ],
+        1.48 + 0.6 * sin(i * 3.5 + t),
+        0,
+        0,
+        0.62,
+      );
+    for (let i of [-1, 1])
+      for (let j of [-1, 1])
+        glow(
+          [3.36 + 1.49 * i, 1.79, -10.14 + 1.49 * j + 0.13],
+          0.72,
+          0,
+          0,
+          0.37,
+        );
     g.depthMask(true);
     g.disable(g.BLEND);
   }
