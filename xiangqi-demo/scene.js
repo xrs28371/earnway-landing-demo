@@ -36,9 +36,9 @@ function opening() {
       return `<div class="cell" data-hit="${hit}" style="${position(j)};--hit:${hit}ms">${disk(p, true)}<em></em></div>`;
     })
     .join("");
-  scene.innerHTML = `<div class="valley"></div><canvas></canvas><div class="fog"></div>
-    <div class="fore"><div class="board">${grid()}${army}</div></div>
-    <canvas></canvas><div class="inscription"><span>楚汉棋院</span><b>弈</b></div><button>跳过　›</button>`;
+  scene.innerHTML = `<div class="gorge"></div><div class="valley"></div><canvas></canvas><div class="fog"></div>
+    <div class="fore"><div class="board">${crag()}${grid()}${army}</div></div>
+    <canvas></canvas><div class="inscription"><span>${[..."楚汉棋院"].map((c,i)=>`<i style="--n:${i}">${c}</i>`).join("")}</span><b>弈</b></div><button>跳过　›</button>`;
   document.body.append(scene);
   app.inert = $("header").inert = true;
   function dismiss() {
@@ -84,8 +84,8 @@ function opening() {
     }
     back.clearRect(0, 0, w, h);
     g.clearRect(0, 0, w, h);
-    if (t < 2750) {
-      back.globalAlpha = Math.min(1, (2750 - t) / 700);
+    if (t > 500 && t < 2750) {
+      back.globalAlpha = Math.min(1,(t-500)/520,(2750-t)/480);
       battle(back, w, h, t);
     }
     // 落子由棋盘本地的接触阴影和棋子回弹表现。
@@ -126,15 +126,15 @@ function battle(g, w, h, t) {
   g.save();
   g.globalCompositeOperation = "source-over";
   for (const sign of [-1, 1]) {
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 6; k++) {
       const scale =
         ((1 + k * 0.34) * u * (0.78 + 0.16 * Math.sin(k * 4 + sign))) / 870;
-      const x = w * 0.5 + sign * (0.104 + k * 0.051) * w * (1 + t * 0.00006);
-      const y = h * (0.365 + k * 0.023 + 0.031 * Math.cos(2 * k + sign));
+      const x = w * 0.5 + sign * (0.26 + k * 0.048) * w * (1 + t * 0.00006);
+      const y = h * (0.69 + k * 0.023 + 0.031 * Math.cos(2 * k + sign));
       g.save();
       g.translate(x, y);
       g.scale(sign * scale, scale);
-      g.globalAlpha *= 0.74;
+      g.globalAlpha *= 0.78;
       g.rotate(
         0.18 * Math.cos(k * 5 + sign) + 0.08 * Math.sin(k + phase * 0.42),
       );
@@ -164,7 +164,7 @@ function battle(g, w, h, t) {
     glow(
       g,
       fire,
-      h * 0.29,
+      h * 0.72,
       u * (0.069 + 0.012 * Math.sin(t * 0.018)),
       "#ff83287d",
     );
@@ -173,39 +173,29 @@ function battle(g, w, h, t) {
       glow(
         g,
         fire + u * 0.065 * v * Math.cos(v * 5 + phase * 0.14),
-        h * 0.3 - u * 0.31 * v,
+        h * 0.72 - u * 0.31 * v,
         u * (0.022 + 0.091 * v),
         "#838e9e20",
       );
     }
   }
-  // 谷口枪阵依次前压，近景起伏幅度更大
-  g.save();
-  g.globalCompositeOperation = "source-over";
-  for (const side of [-1, 1])
-    for (let i = 0; i < 132; i++) {
-      const row = i % 6,
-        z = ((0.4 + row * 0.23) * u) / 900;
-      const x =
-        w * 0.5 +
-        side *
-          (w * (0.16 + 0.34 * ((i * 0.618) % 1) + row * 0.024) - t * 0.008 * z);
-      const y = h * (0.408 + row * 0.03) + z * 9 * Math.cos(i * 13 + phase);
-      g.fillStyle = row < 3 ? "#282328ad" : "#150f11db";
-      g.beginPath();
-      g.arc(x, y, 5 * z, 0, 7);
-      g.fill();
-      g.strokeStyle = "#241719";
-      g.lineWidth = 1.6 * z;
-      const tip = x - side * z * (14 + 10 * Math.sin(i + phase * 0.4)),
-        high = y - z * (38 + (i % 21));
-      g.beginPath();
-      g.moveTo(x, y + 6 * z);
-      g.lineTo(tip, high);
-      g.stroke();
-      g.fillStyle = "#ffce83";
-      g.fillRect(tip, high, 1.4 * z, 4 * z);
-    }
+  // 近景逆光飞烬，穿过骑阵的尘浪
+  for(let j=0;j<(lean?24:64);j++){
+    const v=(t*.00065+j*.618)%1;
+    const x=w*(.5+((j*.3819)%1-.5)*(1+v)), y=h*(.96-v*(.32+j%7*.085));
+    g.strokeStyle="#ffaf52";
+    g.lineWidth=1+v;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+(x-w*.5)*.025,y-8*v);g.stroke();
+  }
+  for(let i=0;i<18;i++){
+    const v=(i*.33+t*.0007)%1;
+    glow(g,w*(i/17+.05*Math.sin(i+phase*.2)),h*(.97-v*.26),u*(.13+v*.21),"#f5ae5636");
+  }
   g.restore();
-  g.restore();
+}
+
+// 崖顶与四面岩壁共享盘面坐标。局部 Y 轴转向盘底。
+function crag(){
+  return '<div class="shelf"></div>'+[0,90,180,270].map((a,i)=>
+    `<div class="scarp" style="--a:${a}deg;--reach:${i%2?60:67}cqw;--span:${i%2?134:120}%;--stream:${[23,57,35,69][i]}%"><i></i></div>`).join("");
 }

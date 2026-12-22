@@ -128,6 +128,17 @@ function effect(word, anchor, delay = 0, caption = "") {
       {transform:"none",offset:.39}, {transform:"none",opacity:1,offset:.73},
       {transform:"translateY(-12%) rotateX(12deg)",opacity:0}
     ];
+    const finish = {
+      coins:"rotateY(-85deg)",stars:"translateX(45%)",crown:"translateY(-65%) scale(.86)",
+      scroll:"scaleX(.07)",reverse:"translateX(-110%)",clock:"scale(.7)",arch:"translateY(-32%)",
+      shield:"rotateY(72deg)",cross:"scale(1.26)",cage:"scaleY(.08)",alarm:"translateZ(130px)",
+      shatter:"rotate(-12deg) translateY(54%)",
+    }[shape];
+    if(finish)fall[5].transform=finish;
+    if(["mist","scroll","shield","reverse","chain","stars","petals","arch"].includes(shape)){
+      fall.splice(1,3,{transform:"none",filter:"none",opacity:1,offset:shape==="mist"?.46:.29});
+      fall[0].easing="ease-out";
+    }
     letter = label.animate(calm ? [{opacity:.9},{opacity:.9,offset:.74},{opacity:0}] : fall,
       {duration:life,fill:"both"});
     letter.pause();
@@ -140,16 +151,16 @@ function effect(word, anchor, delay = 0, caption = "") {
       })),
       {duration:190,delay:local ? 0 : life*.21},
     );
-  [hz, hz * 1.5, hz * 2].forEach((v, i) =>
-    setTimeout(() => {
-      if (layer.isConnected) tone(v, 0.29 + i * 0.1);
-    }, i * 72),
-  );
-  if (loud)
-    for (const delay of [0, 105, 240, 390, 550])
-      setTimeout(() => {
-        if (layer.isConnected) drum();
-      }, delay);
+  const beats={
+    coins:[1,2,1.5],stars:[1,1.25,1.5,2],crown:[.75,1,1.5,2,3],scroll:[1.5,1],
+    quake:[1,.6],blade:[1,1.33],target:[1],shatter:[1,.8,.43],alarm:[1,2,1,2],
+    shield:[1.5,1.25,1],cross:[1,.5],cage:[1,.89,.75],clock:[1,1,1],reverse:[2,1.5,1],arch:[1,1.5,2],
+  }[shape];
+  beats.forEach((v,i)=>setTimeout(()=>{
+    if(layer.isConnected)tone(hz*v,life>1100?.42:.14);
+  },i*(shape==="clock"?240:Math.min(136,life*.095))));
+  if(loud)for(const delay of [0,life*.31])
+    setTimeout(()=>{if(layer.isConnected) drum()},delay);
   if(word==="结算" && !calm){
     const total=modal.querySelector("#total");
     total?.animate([
@@ -196,6 +207,7 @@ function effect(word, anchor, delay = 0, caption = "") {
     g.translate(cx,cy);
     g.scale(radius,radius*(r ? Math.max(.42,Math.min(1,r.height/r.width||1)) : .47));
     g.globalAlpha=opacity;
+    if(r && !calm) strikeMark(g,shape,t,color);
     const shadow=g.createRadialGradient(.12,.24,.3,.17,.28,1.38+z*.4);
     shadow.addColorStop(0,"#190d0500");
     shadow.addColorStop(.48,r?"#190b0422":"#190b044a");
@@ -222,3 +234,36 @@ function effect(word, anchor, delay = 0, caption = "") {
 }
 
 // 落点冲击、屏幕题字与局势图案分层绘制
+// 在棋子投影处画短促的接触反馈，始终留出字面。
+function strikeMark(g,shape,t,color){
+  g.save();
+  g.lineWidth=.046;g.strokeStyle=color;g.lineCap="round";
+  const arc=(r,a,len)=>{g.beginPath();g.arc(0,0,r,a,a+len);g.stroke()};
+  if(shape==="target"){
+    for(let k=0;k<4;k++) arc(.88+.33*(1-t)**3,k*1.57+t*.65,.57);
+  }else if(shape==="blade"){
+    g.globalAlpha*=Math.sin(t*Math.PI);
+    arc(.9,-2.8+t*3,.82);
+  }else if(shape==="quake"||shape==="shatter"){
+    const split=shape==="shatter";
+    g.globalAlpha*=(1-t)**2;
+    for(let i=0;i<(split?16:9);i++){
+      g.rotate(2.4);g.save();
+      g.translate(.74+(split?1.8:.62)*Math.sqrt(t)*(.6+i%4*.18),0);
+      g.rotate(t*i);
+      g.fillStyle=i%2?"#613200":"#f4cd87";
+      g.beginPath();g.moveTo(0,0);g.lineTo(split?.31:.095,.04);g.lineTo(.06,.085);g.fill();g.restore()
+    }
+  }else if(shape==="alarm"||shape==="cross"){
+    for(let i=0;i<4;i++){
+      g.rotate(Math.PI/2);g.beginPath();
+      g.moveTo(.74,.02);g.lineTo(1.61-t*.53,-.14);g.lineTo(1.24,.02);g.fillStyle="#aa2312";g.fill()
+    }
+  }else if(shape==="shield"){
+    for(const a of [-1.2,1.94])arc(.87+.52*t,a,2.37*(1-t));
+  }else if(shape==="cage"){
+    g.strokeStyle="#293839";
+    for(let i=0;i<4;i++){g.rotate(Math.PI/2);g.fillStyle="#263236";g.fillRect(.87+(1-t)**5,-.67,.09,1.34)}
+  }
+  g.restore();
+}

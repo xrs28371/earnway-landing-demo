@@ -52,7 +52,7 @@ function chess(puzzle = null) {
   };
   app.innerHTML =
     gameBar("中国象棋 · 3D", "crules", "chess") +
-    `<main class="arena"><div class="stage"><div class="rival"><b>將</b><span>黑方</span></div><div class="board">${seq(
+    `<main class="arena"><div class="stage"><div class="rival"><b>將</b><span>黑方</span></div><div class="board">${crag()}${seq(
       15,
     )
       .map(
@@ -333,6 +333,11 @@ function play(i, j, dragged = false) {
     .querySelectorAll(".spot")
     .forEach((flag) => flag.classList.remove("spot"));
   el.style.cssText = position(j) + ";transition:none";
+  const ground=document.createElement("i");
+  ground.style.cssText=position(j)+";border-radius:50%;background:#260f07;pointer-events:none";
+  ground.className="cell";
+  $(".stage .board").append(ground);
+  ground.animate(path.map(([f,z])=>({transform:flight(f-1,0),translate:(z*.26)+"px "+(z*.4)+"px",opacity:.48-z*.0036,filter:"blur("+Math.min(9,1+z*.09)+"px)"})),320).onfinish=()=>ground.remove();
   el.animate(
     path.map(([f, z]) => ({
       transform: flight(f - 1, z),

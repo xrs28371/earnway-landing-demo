@@ -125,7 +125,7 @@ dialog .mini:enabled{box-shadow:inset 0 1px #ffe3a629}
 .stage .rival{pointer-events:none}
 @media(max-width:800px){.stage{height:min(104vw,76vh)}}
 
-/* 棋院。厅内匾额与棋盘共用月门外的庭院。 */
+/* 棋院与峡谷共用远景 */
 body{background:#170f0b}
 #app:has(.lobby){background:linear-gradient(#190e07b0,#1b100cef 73%),var(--river-scene) center top/cover}
 .lobby nav{background:#1c100cbb}
@@ -184,14 +184,65 @@ dialog[open]:not(:has(#total)){background:linear-gradient(130deg,#372018ec,#190f
 .stage .board .cell.danger:before{content:"";position:absolute;inset:-11%;border:3px double #8a1e0b;border-radius:50%;box-shadow:1px 2px 2px #45240c7a;animation:pressure .55s ease-out both}
 @keyframes pressure{from{transform:translateZ(8cqw) scale(1.43);opacity:.2}to{transform:translateZ(.1cqw)}}
 .stage .board .cell.splinter .disk{box-shadow:2px 3px 3px #281103b8}
-/* 远沿约在棋盘后方，桌面不跟随棋盘旋转。 */
-#app:has(.arena){background:linear-gradient(110deg,#21160721,#1e110940),var(--desk) center bottom/100% 123% no-repeat,#2b160e}
-@media(max-width:800px){
- #app:has(.arena){background:linear-gradient(#12090330,transparent 32%,#1b0d08d6 85%),var(--desk) 48% -19vw/auto 137vw no-repeat,#24140f}
-}
 .gamebar{background:linear-gradient(#0d0908ac,transparent);text-shadow:1px 2px 4px #080403}
 .arena .stage .board{box-shadow:1cqw 2cqw 3cqw #17080066}
 .stage .rival.thinking{box-shadow:1px 3px 5px #200f0899;border-color:#f8ca73}
 .economy .cell.echo .disk>i,.economy .cell.splinter .disk>i{display:none}
 .kingLock{position:absolute;inset:-16%;border-radius:20%;border:.42cqw double #922b11;box-shadow:inset .1cqw .16cqw #e5bc6d,.1cqw .23cqw #54240d,.23cqw .39cqw .24cqw #49210b91;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.stage .board .cell.danger:before,.stage .ward:after{animation:none}}
+/* 峡谷远景、临水石台和瀑帘 */
+#app:has(.arena){background:linear-gradient(#061d2333,#091c2040),var(--river-scene) center/cover}
+#app:has(.lobby){background:linear-gradient(#0e2426ae,#131717e8 77%),var(--river-scene) center/cover}
+.game.g1,.game.g1 .hills{background-position:center 26%}
+.arena .side,dialog[open]:has(#total){background:linear-gradient(120deg,#172626f0,#1b110df7),var(--river-scene) right/cover}
+.arena .stage{overflow:visible}
+.shelf,.scarp{position:absolute;pointer-events:none}
+.shelf{inset:-17%;transform:translateZ(-19px);background:var(--island) center/100% 100%;filter:drop-shadow(4px 8px 5px #02171499)}
+.scarp{width:var(--span);left:50%;top:50%;height:37cqw;transform-origin:50% 0;transform:translateX(-50%) translateZ(-20px) rotateZ(var(--a)) translateY(var(--reach)) rotateX(-90deg);background:linear-gradient(#0c181599,#13272140),var(--river-scene) left 54%/310% auto;mask-image:radial-gradient(ellipse 54% 95% at 50% 0,#000 48%,transparent)}
+.scarp i{position:absolute;left:var(--stream);width:14%;inset-block:0;background:repeating-linear-gradient(92deg,#c6eff57a,transparent 7%,#ffffff97 11%),var(--river-scene) 97% 56%/800% 310%;mask-image:linear-gradient(90deg,transparent,#000 23% 70%,transparent);overflow:hidden}
+.economy .scarp i{animation:none}
+.gamebar{background:linear-gradient(#081311b5,transparent)}
+.gorge{position:absolute;inset:0;background:var(--river-scene) center/cover;animation:sweep 6.7s both}
+.valley{background-position:50% 50%;background-size:cover;mask-image:none;animation:charge 2.83s both}
+@keyframes sweep{0%{transform:scale(1.25) translate(-8%,6%)}24%{transform:scale(1.65) translate(7%,-10%)}42%{transform:scale(2.1) translateY(-21%)}72%{transform:scale(1.06)}100%{transform:scale(1.13) translateX(-3%)}}
+@keyframes charge{0%,18%{opacity:0;transform:scale(1.05)}40%{opacity:1;transform:scale(1.13) translateX(3%) rotate(-2deg)}77%{opacity:1;transform:scale(1.36) translate(-3%,3%) rotate(1deg)}100%{opacity:0;transform:scale(2.6) translateY(-13%)}}
+.fog{animation:veil 1.08s 2.1s both;background:radial-gradient(ellipse at 50% 60%,#fffbe2,#ffcb8999 31%,transparent 67%)}
+.fore{animation:approach 3s both}
+.fore .board{animation:plunge 3.95s 2.35s both}
+@keyframes plunge{from{transform:translate(-50%,-38%) rotateX(73deg) rotateZ(-36deg) scale(1.45)}39%{transform:translate(-50%,-48%) rotateX(31deg) rotateZ(-9deg) scale(.87)}68%{transform:translate(-50%,-50%) rotateX(44deg) rotateZ(9deg) scale(.91)}to{transform:translate(-50%,-50%) rotateX(53deg) rotateZ(14deg)}}
+.inscription{animation:reveal .5s 4.62s both;background:radial-gradient(ellipse,#041515e0,#08171755)}
+.inscription i{display:inline-block;font-style:normal;animation:cut .47s calc(4.62s + var(--n)*.11s) both}
+.inscription b{animation-delay:5.41s}
+@keyframes reveal{from{opacity:0}}
+@keyframes cut{from{clip-path:inset(0 0 100%);transform:translateY(-38%) scale(1.6)}to{clip-path:inset(-20%)}}
+.inscription span{color:#ffe3a8;background:none}
+@media(max-aspect-ratio:1/1){.valley{background-size:auto 68%;background-repeat:no-repeat;background-color:#190f0b;mask-image:linear-gradient(transparent,#000 18% 82%,transparent)}.gorge{background-position:85% center}#app:has(.arena){background-position:86% top;background-size:auto 75vh;background-color:#142321;background-repeat:no-repeat}}
+@media(prefers-reduced-motion:reduce){.scarp i{animation:none}}
+.arena .stage{overflow:clip;perspective:145vh}
+.arena .stage .board{width:min(67%,56vh,665px);top:-9%}
+.stage .rival{top:1%}
+.arena .stage .board .grid{background-image:linear-gradient(var(--sun),#fff6d760,transparent 41%,#57280744),var(--wood-texture)}
+.board .disk>span:before{background:linear-gradient(var(--sun,140deg),#fff6,transparent 30% 82%,#ad843226)}
+@media(max-width:800px){.arena .stage{height:min(119vw,72vh);perspective:152vw}.arena .stage .board{width:min(80%,55vh);top:-6%}}
+:is([data-action=签到],[data-action=将军]) .tally{background:linear-gradient(140deg,#b4341b,#671509),var(--wood-texture) center/cover;background-blend-mode:overlay;color:#fff1d0;border:4px double #ffdfac;border-radius:.13em;rotate:-6deg}
+:is([data-action=任务完成],[data-action=结算],[data-action=残局通关]) .tally{background:linear-gradient(95deg,#ae7e47,#fff0cb 12%,#ead4a3 88%,#99643a),var(--wood-texture) center/cover;background-blend-mode:multiply;color:#452311;text-shadow:0 1px #ffe7bb;border-inline:.12em double #643718;border-radius:0}
+:is([data-action=晋级],[data-action=将死]) .tally{background:linear-gradient(130deg,#642610,#230c0a 45%,#6e2513),var(--wood-texture) center/cover;border-block:5px double #f9d497;box-shadow:0 .07em #704227,0 .17em .2em #1609038c}
+:is([data-action=应将],[data-action=困毙],[data-action=悔棋]) .tally{background:linear-gradient(115deg,#486261,#0e2128),var(--wood-texture) center/cover;color:#d5eee4;border-color:#b4d6c9;box-shadow:inset 0 0 0 3px #123632,0 .08em #182223,0 .19em .24em #03131088}
+[data-action=晋级] .tally:before{content:"❖";display:block;font:.55em Georgia;color:#ffda84}
+[data-action=签到] .tally{border-radius:50%;padding:.55em .24em}
+[data-action=任务完成] .tally:before{content:"✓ ";color:#22654e}
+[data-action=限时] .tally{border-radius:50%;padding:.5em;border:.065em dashed #ecab67}
+.arena .stage .board{top:-4%}
+@media(max-width:800px){.arena .stage .board{top:-3%}.arena .stage{perspective:190vw}}
+@media(max-aspect-ratio:1/1){
+ .valley{background-size:cover;mask-image:none;animation-name:closeCharge}
+ @keyframes closeCharge{0%,18%{opacity:0}40%{opacity:1;transform:scale(1.07) translateX(2%)}77%{opacity:1;transform:scale(1.15) translate(-2%,2%)}100%{opacity:0;transform:scale(2.3) translateY(-11%)}}
+}
+.stage .rival{z-index:1}
+.scarp i{background-image:repeating-linear-gradient(94deg,transparent,#ffffff4a 6%,transparent 12%),var(--river-scene)}
+
+.scarp i:after{content:"";position:absolute;inset:-100% 0 0;background:repeating-linear-gradient(94deg,transparent,#fff6 7%,transparent 15%);mask-image:repeating-linear-gradient(transparent,#000 12%,transparent 25%);animation:torrent 1.45s linear infinite}
+@keyframes torrent{to{transform:translateY(50%)}}
+@media(max-aspect-ratio:1/1){.gorge{background-position:99% center}#app:has(.arena){background-position:95% top}}
+@media(prefers-reduced-motion:reduce){.scarp i:after{animation:none}}
+.economy .scarp i:after{animation:none}
