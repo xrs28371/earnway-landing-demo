@@ -596,7 +596,7 @@ body:not(.flat) .commands,body:not(.flat) .felt .s0 {bottom:calc(var(--rackH) + 
   .felt .s2 {left:2%;translate:0;top:16%}
 }
 @media(max-aspect-ratio:1/1){
- body:not(.flat) .felt .seat {top:var(--seats)}
+ body:not(.flat) .felt .seat {top:62px}
  .felt .lens button,.felt .lens .enlarge {min-width:0;padding:0 2.7vw;font-size:min(3.35vw,14px)}
 }
 @media(min-aspect-ratio: 1/1){

@@ -1886,6 +1886,8 @@ void ENTRY(){
     }
     let w = canvas.width,
       h = canvas.height;
+    // 软件绘制时等连续摸打停下再更新静景，避免出牌时重绘整间茶室。
+    if (software && cues.length) until = Math.max(until, now + 8500);
     if (saved !== key || (now > until && !cues.length)) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, still);
       if (dimensions !== w + "," + h) {
@@ -1927,15 +1929,19 @@ void ENTRY(){
     const narrow = ratio < 1;
     const h = canvas.clientHeight, w = h * ratio;
     const usable = h - handHeight(w,h);
-    const width = Math.max(29.2, 24.5*w/usable)*(1+.31*Math.abs(S(2*y)))/zoom;
-    const center = usable*(narrow ? .60 : .64);
-    const pitch = clip((narrow ? .82 : .72)+x,.17,1.54);
-    $(".left").style.left = "50%";
-    $(".left").style.top = center+"px";
-    $(".felt").style.setProperty("--seats", (center-16.7*w/width)+"px");
+    // 拉远桌面镜头并缩小投影宽度，放大远端牌，同时保留两侧桌角。
+    const orbitScale = (1+.31*Math.abs(S(2*y)))/zoom;
+    const width = Math.max(25.3, 16.6*w/usable)*orbitScale;
+    const center = usable*(narrow ? .605 : .685);
+    const pitch = clip((narrow ? .36 : .38)+x,.17,1.54);
+    // 低视角下首张弃牌会与桌心的余牌数重叠。
+    const occupied = M.river.some(row => row.length);
+    $(".left").style.left = occupied && !narrow ? "14%" : "50%";
+    $(".left").style.top = (occupied && narrow ? usable*.81 : center)+"px";
     let flying;
-    const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,44,0,1-2*(center+dy)/h);
-    camera(0,0,0,y,narrow?pitch:clip(.49+x,.17,1.54),width,width/ratio,44,0,1-2*(center-(narrow?2.1:.8)*w/width)/h);
+    const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,78,0,1-2*(center+dy)/h);
+    const roomWidth = Math.max(28, 24*w/usable)*orbitScale;
+    camera(0,0,0,y,clip(.33+x,.17,1.54),roomWidth,roomWidth/ratio,44,0,1-2*(center-(narrow ? 3 : 3.2)*w/roomWidth)/h);
     gl.uniform4f(loc("framing"),1/99,-1/53,.56,.64-7/53);
     backdrop(
       t,
@@ -1949,7 +1955,7 @@ void ENTRY(){
     if (!economy || moving) board();
     if (economy && cues.length) {
       // 软件绘制时等连续摸打结束再恢复精细材质，避免在下一次落牌时重绘。
-      const delay = software ? 810 : 210;
+      const delay = software ? 1650 : 210;
       polishAt = now + delay;
       clearTimeout(polishTimer);
       polishTimer = setTimeout(() => (dirty = true), delay + 20);
