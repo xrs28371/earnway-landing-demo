@@ -228,11 +228,9 @@ function frame(now) {
       above ? b.x+b.width/2 : mix(b.x+margin*.78,cam.x,turn),
       above ? top+lift*.54 : mix(top+b.height*.37,cam.y,turn));
     cam.scenery.remote = true;
-    if (!C.rot && C.tilt === 27 && C.z === 1) {
-      const left = cam.project([-4.95,0,0])[0];
-      cam.valley = above
-        ? [0,0,(top-9)/h,Math.max(112,lift+9)/h]
-        : [left/w,(2*cam.x-left)/w,(top-25)/h,1-(top-25)/h];
+    if (above) {
+      cam.scenery = lens([0,0,-10],heading,72,48,48*w/14*z,w*.5,top+lift*.58);
+      cam.scenery.remote=true;
     }
   } else {
     let pitch = clampView(48 + showcase.tilt, 25, 74),
