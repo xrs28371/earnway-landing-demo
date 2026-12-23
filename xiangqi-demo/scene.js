@@ -412,13 +412,13 @@ function frame(now) {
   g.depthMask(false);
   for (let [[x, y, z]] of pieces) {
     shadow(
-      [x + 0.13 + y * 0.6, 0.009, z + 0.11 + y * 0.45],
-      1.19 + y * 0.54,
+      [x + 0.109 + y * 0.6, 0.009, z + 0.086 + y * 0.45],
+      1.13 + y * 0.54,
       0,
       0,
-      0.75 / (1 + 2 * y),
+      0.59 / (1 + 2 * y),
     );
-    shadow([x, 0.011, z], 1.1, 0, 0, 0.78 / (1 + 9 * y));
+    shadow([x, 0.011, z], 1.04, 0, 0, 0.92 / (1 + 9 * y));
   }
   if (film)
     for (let i of squares)

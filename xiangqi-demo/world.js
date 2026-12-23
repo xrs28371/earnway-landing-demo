@@ -130,29 +130,31 @@ void ma` +
  vec2 du=vec2(face?.0011:.00092,0.);
  vec2 slope=vec2(texture(ink,q.xy+du).g-texture(ink,q.xy-du).g,
  texture(ink,q.xy+du.yx).g-texture(ink,q.xy-du.yx).g);
- N=normalize(N-vec3(slope.x,0.,slope.y)*(face?.96:1.22));
+ N=normalize(N-vec3(slope.x,0.,slope.y)*(face?.96:.69));
  base+=vec3(.26,.193,.11)*dot(slope,vec2(.64,.8));
  }
  vec2 uv=abs(N.y)>.55?p.xz:vec2(abs(N.x)>.55?p.z:p.x,p.y);
- float curl=fb(uv*vec2(.38,1.1))-.5;
- float band=length(vec2(.16*uv.x+.38,uv.y+1.9+curl*.26))+.08*fb(uv*vec2(.8,3.));
- if(!token&&abs(N.x)>.7) band=length(uv-vec2(.3,.7))+.06*curl;
- float ring=sin(band*32.+2.7*fb(uv*.94));
- float fibre=fb(vec2(uv.x*1.9,band*46.));
- float pore=noise2(vec2(uv.x*12.,band*114.));
- float tone=.84+.24*fb(uv*.58)+.19*(fibre-.5)+.09*pore-.105*pow(.5+.5*ring,5.);
+ // 面板顺纹，四根边框各顺长边取材。
+ if(!top&&!token&&abs(N.y)>.55&&abs(p.x)>abs(p.z)-.5)uv=uv.yx;
+ float curl=fb(uv*vec2(.31,.72))-.5;
+ float bend=uv.y+.088*curl+.05*sin(uv.x*.87+uv.y);
+ float band=length(vec2(.14*uv.x-.22,bend+1.52));
+ float fibre=fb(vec2(uv.x*1.32,bend*39.));
+ float pore=noise2(vec2(uv.x*9.,bend*96.));
+ float late=pow(.5+.5*sin(band*27.+2.4*curl),6.);
+ float tone=.955+.12*curl+.135*(fibre-.5)+.046*(pore-.5)-.048*late;
  if(token){
  if(!face)base*=dark?vec3(.42,.59,.68):vec3(.99,.69,.44);
  if(dark&&face)base*=vec3(.89,.98,1.11);
  tone=mix(tone,1.,dark?.71:.38);
  shine=dark?.31:.205;
  }else{
- shine=.085+.11*fibre;
+ shine=.043+.065*fibre;
  if(top){
  float rim=min(4.65-abs(p.x),5.15-abs(p.z));
- tone*=.66+.34*smoothstep(0.,.14,rim);
+ tone*=.53+.32*smoothstep(0.,.15,rim)+.15*smoothstep(0.,.79,rim);
  base*=vec3(1.,.964,.935);
- }else if(c.r>.9){shine=.54;tone*=.88+.23*fb(st*16.);}
+ }else if(c.r>.9){shine=.32;tone*=.87+.13*fibre;}
  }
  base*=tone;
  N=normalize(N+vec3(.019*curl,0.,.035*(fibre-.5)));
@@ -302,7 +304,7 @@ function surfaceBook(g) {
   function print() {
     let t = pen;
     t.resetTransform();
-    t.fillStyle = "#e9bc7c";
+    t.fillStyle = "#efcc93";
     t.fillRect(0, 0, 2048, 2048);
     t.scale(160, 160);
     t.translate(0.65, 0.65);
@@ -327,26 +329,56 @@ function surfaceBook(g) {
             path.lineTo(X(j) + x * 0.07, Y(j) + y * 0.06);
             path.lineTo(X(j) + x * 0.07, Y(j) + y * 0.2);
           }
-    t.lineWidth = 0.032;
-    t.strokeStyle = "#fff0bb";
+    // 河心浅刻远山，避开交点与题字。
     t.save();
-    t.translate(0.013, 0.024);
+    t.clip(new Path2D("M0 4H8V5H0Z"));
+    const wash=t.createLinearGradient(0,4,0,5);
+    wash.addColorStop(0,"#77371029");
+    wash.addColorStop(.5,"#fff3c92b");
+    wash.addColorStop(1,"#843d172e");
+    t.fillStyle=wash;
+    t.fillRect(0,4,8,1);
+    for(let j=0;j<3;j++){
+      t.beginPath();
+      for(let i=0;i<=480;i++){
+        let x=i/60, d=Math.abs(x-4);
+        let rise=Math.max(0,1-d*.78)*(.61-j*.15+.14*sin(13*x+j*4)+.048*sin(41*x)+.025*sin(i*2));
+        t.lineTo(x,5-rise);
+      }
+      t.fillStyle=["#92542139","#75401942","#68311952"][j];
+      t.fill();
+    }
+    t.restore();
+    t.lineJoin="round";
+    t.lineWidth=.037;
+    t.strokeStyle="#fff1c7";
+    t.save();
+    t.translate(.009,.018);
     t.stroke(path);
     t.restore();
-    t.strokeStyle = t.fillStyle = "#4a210e";
+    t.lineWidth=.031;
+    t.strokeStyle="#462314";
     t.stroke(path);
-    t.lineWidth = 0.052;
-    t.strokeRect(-0.105, -0.105, 8.21, 9.21);
-    t.font = '116px "Ma Shan Zheng",serif';
+    t.lineWidth=.055;
+    t.strokeRect(-.115,-.115,8.23,9.23);
+    // 九宫中心小菱花，留出十字线。
+    for(let y of [1,8]){
+      t.beginPath();
+      t.arc(4,y,.128,0,2*PI);
+      t.lineWidth=.023;
+      t.strokeStyle="#863c21";
+      t.stroke();
+    }
+    t.font = '125px "Ma Shan Zheng",serif';
     t.save();
     t.scale(1 / 160, 1 / 160);
     t.shadowColor="#ffedb6";
     t.shadowOffsetY=3;
-    t.fillStyle="#792919";
+    t.fillStyle="#651d10";
     [..."楚河汉界"].forEach((v, i) =>
-      t.fillText(v, [1.18, 2.54, 5.46, 6.82][i] * 160, 725),
+      t.fillText(v, [1.23, 2.48, 5.52, 6.77][i] * 160, 725),
     );
-    t.fillStyle="#47200d"; t.shadowOffsetY=1; t.font = "bold 34px serif";
+    t.fillStyle="#47200d"; t.shadowOffsetY=1; t.font = "bold 39px serif";
     for (let i = 0; i < 9; i++) {
       t.fillText(i + 1, i * 160, -76);
       t.fillText(han[8 - i], i * 160, 1520);
@@ -544,25 +576,20 @@ function workshop(canvas) {
       });
   }
   bevel(5.12,-.375,.09,.07,[.53,.55,.49],4);
-  bevel(4.65,.002,.046,-.032,wood,2);
-  bevel(4.696,.034,.025,.003,gold,2);
-  bevel(4.721,.031,.155,0,wood,2);
-  bevel(4.876,.031,.022,.005,gold,2);
-  bevel(4.898,.026,.047,.048,wood,2);
-  bevel(4.915,-.2,.044,.043,wood,2);
-  bevel(4.959,-.243,.006,.024,gold,2);
-  bevel(4.965,-.267,-.022,.043,wood,2);
+  const rimWood = [.36,.142,.071], brass = [.93,.655,.32];
+  // 榫框连续截面，从内唇到下沿。
+  bevel(4.65,0,.045,-.058,rimWood,2);
+  bevel(4.695,.058,.038,-.008,brass,2);
+  bevel(4.733,.066,.134,-.012,rimWood,2);
+  bevel(4.867,.078,.047,.018,wood,2);
+  bevel(4.914,.060,.031,.062,rimWood,2);
+  bevel(4.945,-.002,0,.172,rimWood,2);
+  bevel(4.945,-.174,-.032,.042,wood,2);
+  bevel(4.913,-.216,.032,.027,brass,2);
+  bevel(4.945,-.243,0,.05,rimWood,2);
+  bevel(4.945,-.293,-.06,.032,rimWood,2);
   box(0, -0.42, 0, 10.24, 0.19, 11.26, rock, 4);
   box(0, -0.39, 0, 10.38, 0.17, 11.4, [0.53, 0.54, 0.46], 4);
-  for (const [y, w, h, c] of [
-    [-0.29, 9.91, 0.17, wood],
-    [-0.26, 9.85, 0.035, gold],
-    [-0.08, 9.83, 0.18, [0.31, 0.13, 0.06]],
-    [-0.022, 9.89, 0.065, wood],
-    [-0.01, 9.68, 0.02, gold],
-    [-0.005, 9.59, 0.01, wood],
-  ])
-    box(0, y, 0, w, h, w + 1, c, 2);
   patch(1, 1, wood, 1, (u, v) => [
     [(u - 0.5) * 9.3, 0, (v - 0.5) * 10.3],
     [0, 1, 0],
@@ -570,13 +597,17 @@ function workshop(canvas) {
   ]);
   for (let i of [-1, 1])
     for (let j of [-1, 1]) {
-      for(let n of [0,.38,.78])for(let flip of [0,1]){
-        let x=i*(4.795-(flip?n:0)),z=j*(5.295-(flip?0:n));
-        ring(x,.043,z,.047,.016,wood,2);
-        patch(12,1,gold,2,(u,v)=>[[x+.042*v*cos(2*PI*u),.079-.02*v,z+.042*v*sin(2*PI*u)]]);
+      // 齐平铜角，短边收口，铆钉单独起弧。
+      for(let flip of [0,1]){
+        patch(1,1,brass,2,(u,v)=>{
+          let r=4.74+.12*v, t=r-u*(.66-.08*v);
+          return [[i*(flip?r:t),.071+.011*v,j*(.5+(flip?t:r))]];
+        });
+        for(let n of [.21,.49]){
+          let x=i*(4.8-(flip?0:n)),z=j*(5.3-(flip?n:0));
+          patch(12,1,rimWood,2,(u,v)=>[[x+.035*v*cos(2*PI*u),.098-.02*v,z+.035*v*sin(2*PI*u)]]);
+        }
       }
-      box(i * 4.795, 0.041, j * 4.91, 0.15, 0.23, 1, gold);
-      box(i * 4.43, 0.043, j * 5.295, 0.88, 0.23, 0.15, gold);
     }
   const board = mesh();
   const wave=plane([1,.36,.018],12), vortex=plane([1,.044,.008],13),
