@@ -6,7 +6,7 @@ let C,
 function crules() {
   pop(
     "象棋规则",
-    "<p>红方先行。车直走，马走日且不能蹩腿，象走田不过河且不能塞眼。士斜行一步，将帅直行一步，均限九宫。炮隔一子吃，兵卒过河后可横行。</p><p>不能送将或将帅照面。被将且无解为将死，未被将但无路为困毙，均判负。同方第三次回到同一局面，单方长将判负，其次判单方持续追捉同一无根子负，其余和棋。连续六十回合未吃子和棋。</p><p>点击棋子再点目标。拖动棋盘调整视角，滚轮或加减缩放。悔棋退回到上次红方行动前。胜局 +60 积分乘场次倍率，段位胜 +30、负 −15，每 100 分晋级。进阶场与高手场负局分别扣 40、80 积分。</p>",
+    "<p>红方先行。车直走，马走日且不能蹩腿，象走田不过河且不能塞眼。士斜行一步，将帅直行一步，均限九宫。炮隔一子吃，兵卒过河后可横行。</p><p>不能送将或将帅照面。被将且无解为将死，未被将但无路为困毙，均判负。同方第三次回到同一局面，单方长将判负，其次判单方持续追捉同一无根子负，其余和棋。连续六十回合未吃子和棋。</p><p>点击棋子再点目标。选择 3D 旋转后拖动空处调整视角，双指或滚轮缩放。悔棋退回到上次红方行动前。胜局 +60 积分乘场次倍率，段位胜 +30、负 −15，每 100 分晋级。进阶场与高手场负局分别扣 40、80 积分。</p>",
   );
 }
 function chess(puzzle = null) {
@@ -26,7 +26,7 @@ function chess(puzzle = null) {
     s: 1,
     hist: [],
     sel: -1,
-    tilt: 32,
+    tilt: 27,
     rot: 0,
     z: 1,
   };
@@ -35,7 +35,7 @@ function chess(puzzle = null) {
     `<div class="arena"><div class="stage"><div class="rival"><b>將</b><span>黑方</span></div></div>
  <aside class="side"><div class="seal">${puzzle == null ? rooms[C.r] + " · ×" + multi[C.r] + "　" + level(1) : "第" + han[puzzle] + "关 · " + puzzles[puzzle][0]}</div><div id="clock"></div><div id="review"></div>${puzzle != null ? btn("切换关卡", "levels()", "mini") : `<div class="row"><span>对手难度</span><select onchange="sound('难度');normal=this.value==='普通'"><option>简单</option><option ${normal ? "selected" : ""}>普通</option></select></div><div>${btn("残局闯关", "levels()", "link")}${btn("限时对战", "timing()", "link")}</div>`}
  <div id="status"></div><div id="losses"></div><h3>棋谱<small id="turns"></small></h3><div id="record"></div>
- <div class="controls">${btn("↶ 悔棋", "undo()", "mini")}${btn("−", "zoom(-.1)")}${btn("＋", "zoom(.1)")}${btn("视角复位", "resetView()", "mini")}</div><small>拖空处旋转 · 双指缩放 · 点按或拖子</small></aside></div>`;
+ <div class="controls">${btn("↶ 悔棋", "undo()", "mini")}</div><small>点按或拖子 · 3D 模式可拖空处旋转、双指或滚轮缩放</small></aside></div>`;
   $(".gamebar button:last-child").onclick = () => chess(puzzle);
   if (limit && puzzle == null) {
     C.ms = [limit * 1000, limit * 1000];

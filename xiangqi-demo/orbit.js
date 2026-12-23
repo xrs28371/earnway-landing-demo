@@ -3,6 +3,7 @@ const clampView = (x, a, b) => Math.max(a, Math.min(b, x));
 function orbit(root, node, state, draw, game, base, delay = 0) {
   const points = new Map(),
     exhibit = !game;
+  let free = exhibit;
   let drag,
     span,
     startZ,
@@ -55,38 +56,39 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
     blocked = 0;
   };
   node.adjust = (d) => {
+    if (!free) return;
     take();
     state.z = clampView(state.z + d, 0.72, game?.max || 1.2);
     draw();
     blocked = performance.now() + 450;
   };
   function release() {
-    if (exhibit || root.querySelector(".returnView")?.ariaPressed === "true")
-      pending = setTimeout(
-        () => {
-          state.rot = (((state.rot % 360) + 540) % 360) - 180;
-          glide({ ...home, z: exhibit ? 1 : state.z }, 590);
-        },
-        exhibit ? 850 : 380,
-      );
+    if (exhibit) pending = setTimeout(() => glide(home, 590), 850);
   }
   draw();
   if (!exhibit) {
     const controls = document.createElement("div");
     controls.className = "lens";
     controls.innerHTML =
-      '<button class="returnView" aria-pressed="false">保持视角</button><button title="视角复位">复位</button>';
+      '<button aria-pressed="true">固定视角</button><button aria-pressed="false" title="拖空处旋转，双指或滚轮缩放">3D 旋转</button>';
     root.append(controls);
-    const toggle = controls.firstChild;
-    toggle.title = "切换松手后的视角 · 拖动旋转 · 双指或滚轮缩放";
-    toggle.onclick = () => {
-      const yes = toggle.ariaPressed !== "true";
-      toggle.ariaPressed = String(yes);
-      toggle.textContent = yes ? "自动回正" : "保持视角";
-      clearTimeout(pending);
-      release();
+    const [fixed, rotate] = controls.children;
+    fixed.onclick = rotate.onclick = e => {
+      const next = e.currentTarget === rotate;
+      if (free === next) return;
+      take();
+      drag?.item?.cancel();
+      points.clear();
+      drag = null;
+      window.turning = false;
+      free = next;
+      fixed.ariaPressed = String(!free);
+      rotate.ariaPressed = String(free);
+      if (!free) {
+        state.rot = ((state.rot % 360 + 540) % 360) - 180;
+        glide(home, 460);
+      }
     };
-    controls.lastChild.onclick = node.reset;
   } else if (node.closest("dialog") && !quietView.matches) {
     pending = setTimeout(() => {
       if (
@@ -123,7 +125,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
       (!exhibit && e.target.closest("button,select,.talk,.commands"))
     )
       return;
-    take();
+    if (free) take();
     points.set(e.pointerId, e);
     const item = game?.pick(e);
     root.setPointerCapture(e.pointerId);
@@ -148,6 +150,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
     if (e.pointerType === "mouse" && !(e.buttons & 1)) return finish(e, true);
     points.set(e.pointerId, e);
     if (points.size >= 2) {
+      if (!free) return;
       window.turning=true;
       state.z = clampView((startZ * distance()) / span, 0.72, game?.max || 1.2);
       draw();
@@ -159,6 +162,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
       y = e.clientY - d.y;
     if (!d.moved && Math.hypot(x, y) < 7) return;
     d.moved = true;
+    if (!free && !d.item) return;
     window.turning=true;
     if (d.item) return d.item.move(e);
     if (!exhibit && d.hit != null && C.b[d.hit] !== ".") return;

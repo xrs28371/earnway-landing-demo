@@ -94,24 +94,8 @@ function connectBoard() {
         };
       },
     },
-    32,
+    27,
   );
-  const button = document.createElement("button"),
-    reset = stage.reset;
-  button.textContent = "观景";
-  stage.reset = () => {
-    reset();
-    C.garden = false;
-    button.textContent = "观景";
-  };
-  button.onclick = () => {
-    const enter = !C.garden;
-    stage.reset();
-    C.garden = enter;
-    button.textContent = enter ? "回棋盘" : "观景";
-  };
-  stage.querySelector(".lens").append(button);
-  stage.querySelector(".lens button:nth-child(2)").onclick = stage.reset;
 }
 const beat = (i) =>
   2340 + army.slice(0, i).filter((p) => p !== ".").length * 53;
@@ -220,24 +204,11 @@ function frame(now) {
     const xs = corners.map(p=>p[0]), ys = corners.map(p=>p[1]);
     const low = Math.min(...ys), high = Math.max(...ys);
     const scale = Math.min(
-      (b.width - 10) / (2 * Math.max(...xs.map(abs))),
-      (b.height - (mobile ? 80 : 106)) / (high - low)
+      (b.width - 8) / (2 * Math.max(...xs.map(abs))),
+      (b.height - (mobile ? 80 : 60)) / (high - low)
     );
     cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2,
-      top+b.height/2-4-scale*(low+high)/2);
-    if (C.garden) {
-      tilt = C.tilt;
-      const span = mobile ? 6.8 : 13.7;
-      cam = lens(
-        [mobile ? 3 : 0, 1.43, -10],
-        clampView(a * 0.42, -24, 24),
-        clampView(72 + (tilt - 32) * 0.44, 56, 82),
-        10,
-        (10 * b.width * z) / span,
-        b.x + b.width * 0.5,
-        top + b.height * 0.51,
-      );
-    }
+      top+b.height/2-(mobile ? 10 : 24)-scale*(low+high)/2);
   } else {
     let pitch = clampView(48 + showcase.tilt, 25, 74),
       rot = -10 + showcase.rot + sin(t * 0.22) * 3;
