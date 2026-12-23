@@ -149,7 +149,7 @@ void ENTRY(){
  vec3 micro=texture(boneTexN,surfaceUV).rgb;
  float edge=smoothstep(.414,.5,max(abs(local.x),abs(local.y)));
  float foot=smoothstep(.26,.5,-local.y)*(1.-smoothstep(.3,.75,n.y));
- oc=1.-.23*foot-.095*smoothstep(.34,.5,abs(local.x));
+ oc=1.-.32*foot-.195*smoothstep(.34,.5,abs(local.x));
  col=col*vec3(.985,1.005,1.055)*(1.+dust.r*.42);
  float through=pow(1.-abs(dot(n,v)),2.)*max(0.,dot(-L,v));
  col+=edge*(.04+dust.g*.11+.17*through)*vec3(1.,.8,.46);
@@ -162,30 +162,35 @@ void ENTRY(){
  vec2 face=q.z>=max(q.x,q.y)?local.xy:q.x>=q.y?local.zy:local.xz;
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
- }else if(local.z<-.23){
+ }else if(local.z<-.18){
  vec2 bamboo=vec2(local.y,local.x+local.z*.3);
  vec2 b=bamboo*vec2(.48,.56);
  vec3 streak=texture(reed,b).rgb;
  vec3 splitN=texture(reedN,b).rgb;
  n=normalize(n+vec3((splitN.xy-.5)*.42,0.));
- col=vec3(.76,.535,.27)*(1.+(streak.g-.68)*5.2);
+ col=vec3(.72,.45,.206)*(1.+(streak.g-.68)*5.2);
  gloss=.28-.12*splitN.b;shine=58.;
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
  }
- else if(local.z<-.195)col=vec3(.75,.62,.38);
+ else if(local.z<-.145)col=vec3(.55,.33,.158);
  else if(local.z>.485&&m<90.){
  float id=m-10.;
  vec2 offset=vec2(mod(id,8.),floor(id/8.));
  vec2 st=(offset+clamp(uv,.012,.988))/8.;
  vec3 dye=texture(signs,st).rgb;
- vec2 cut=vec2(.00086,.0011);
+ vec2 cut=vec2(.00105,.00122);
  float upper=textureLod(signs,st-cut,1.1).g,lower=textureLod(signs,st+cut,1.1).g;
  upper=mix(lower,upper,smoothstep(.001,.006,abs(dFdx(st.x))*-1.+.006));
  float depth=1.-dye.g;
  col*=dye*(1.-.23*depth);
- col+=vec3(.29,.24,.18)*(lower-upper)*(.52+.48*depth);
+ float slope=lower-upper;
+ vec2 side=vec2(.00086,0.);
+ float flank=textureLod(signs,st+side,.9).g-textureLod(signs,st-side,.9).g;
+ col+=vec3(.62,.49,.36)*slope*(.66+.34*depth);
+ n=normalize(n+vec3(-.72*flank,.77*slope-.44*flank,0.));
+ oc*=1.-.31*depth*(1.-lower);
  gloss*=1.-.68*depth;
  }
  
@@ -233,19 +238,30 @@ void ENTRY(){
  }
  else if(m==3.){
  bool glaze=col.g>col.r;
- gloss=glaze?.39:.31;shine=glaze?112.:64.;
+ gloss=glaze?.46:.31;shine=glaze?112.:64.;
  float reflection=reflect(-v,n).y;
  col*=.62+.39*abs(reflection)+.056*textureLod(fiber,P.xy*.24,1.5).r;
- if(glaze)col*=(.71+.48*texture(stone,(P.xy+P.z)*.18).g)*.72+.28*smoothstep(-.35,.2,local.y);
+ if(glaze){
+ col*=(.93+.22*texture(stone,(P.xy+P.z)*.18).g)*(.72+.28*smoothstep(-.4,.22,local.y));
+ col+=vec3(.16,.20,.22)*smoothstep(.59,.78,reflection);
+ }
  }
  else if(m==4.){
  vec2 sheet=P.xy+vec2(P.z,0.);
  float tissue=texture(fiber,sheet*.091).g-.5+.55*(texture(fiberN,sheet*.091).r-.5);
  if(col.r>.95){
  float rim=abs(dot(n,v));
- float flame=.91+.07*sin(time*1.7)-.5*abs(local.y)+.57*tissue;
- col=mix(vec3(.65,.175,.036),vec3(1.06,.86,.5),rim*flame);
- col*=.96+.04*cos(local.y*140.);
+ float angle=atan(local.z,local.x);
+ float ribs=abs(sin(angle*6.));
+ float slat=abs(sin(local.y*22.));
+ float glow=pow(rim,.67)*(1.-.69*pow(abs(local.y),2.))+.032*sin(time*1.7);
+ float pulp=texture(fiber,vec2(angle*.32,local.y*.48)).g-.5;
+ col=mix(vec3(.65,.045,.018),vec3(1.32,.69,.21),glow);
+ col*=1.+.65*pulp+.37*tissue+.045*cos(angle*12.);
+ col*=.73+.27*smoothstep(.01,.21+fwidth(ribs)*.25,ribs);
+ col*=.84+.16*smoothstep(.02,.33,slat);
+ if(abs(local.y)>.84)col=mix(col,vec3(.51,.075,.022),.58);
+ if(abs(abs(local.y)-.855)<.016)col=vec3(1.,.68,.21);
  }else{
  float grid=abs(fract(P.y/1.06+.03)-.5);
  col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.79*tissue)+amber*heat*.5;
@@ -253,7 +269,16 @@ void ENTRY(){
  frag=vec4(col*vign,1.);return;
  }
  else if(m==6.5)col*=.43+.94*texture(stone,(P.xy+P.z)*.12).rgb;
- else if(m==6.6)col*=.35+texture(reed,P.yx*.47).g;
+ else if(m==6.6){
+ col*=.19+texture(reed,P.yx*.47).g+.24*cos(atan(local.z,local.x)*7.);
+ gloss=.14;shine=29.;
+ }
+ else if(m==6.7){
+ if(n.z<0.)n=-n;
+ col*=.85+.31*local.x+.22*texture(reed,local.xz*2.).g;
+ col+=vec3(.14,.13,.035)*(1.-smoothstep(.0,.026,abs(local.z-.09*local.x*local.x)));
+ gloss=.086;
+ }
  else if(m==9.5){
  float polish=.61+.57*studioLight(reflect(-v,n),1.8).g+.26*texture(stone,P.xy*.053).r;
  frag=vec4(col*polish+vec3(.14,.093,.034),1.);return;
@@ -311,12 +336,12 @@ void ENTRY(){
  vec2 face=q.z>=max(q.x,q.y)?local.xy:q.x>=q.y?local.zy:local.xz;
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
- }else if(local.z<-.23){
- col=vec3(.76,.535,.27)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.48,.56),.9).g-.68)*5.2);
+ }else if(local.z<-.18){
+ col=vec3(.72,.45,.206)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.48,.56),.9).g-.68)*5.2);
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
- }else if(local.z<-.195)col=vec3(.75,.62,.38);
+ }else if(local.z<-.145)col=vec3(.55,.33,.158);
  else if(local.z>.485&&m<90.){
  float id=m-10.;
  vec2 offset=vec2(mod(id,8.),floor(id/8.));
@@ -360,12 +385,12 @@ void ENTRY(){
  vec2 face=q.z>=max(q.x,q.y)?local.xy:q.x>=q.y?local.zy:local.xz;
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
- }else if(local.z<-.23){
- col=vec3(.76,.535,.27)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.48,.56),.9).g-.68)*5.2);
+ }else if(local.z<-.18){
+ col=vec3(.72,.45,.206)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.48,.56),.9).g-.68)*5.2);
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
- }else if(local.z<-.195)col=vec3(.75,.62,.38);
+ }else if(local.z<-.145)col=vec3(.55,.33,.158);
  else if(local.z>.485&&m<90.){
  float id=m-10.;
  vec2 offset=vec2(mod(id,8.),floor(id/8.));
@@ -577,6 +602,104 @@ void ENTRY(){
       [0.06, 0.54],
       [0, 0.52],
     ]);
+  // 叶片沿主脉折面，梢部下垂。
+  function blade() {
+    const a = [];
+    function vertex(i, s) {
+      const f = i / 5,
+        w = Math.pow(Math.max(0, S(PI * f)), 0.78);
+      a.push(
+        f,
+        0.35 * f - 0.81 * f * f + w * 0.081 * (1 - Math.abs(s)),
+        0.14 * s * w + 0.09 * f * f,
+        1.62 * f - 0.35,
+        1,
+        s * 0.72 + f * 0.24,
+      );
+    }
+    for (let i = 0; i < 5; i++)
+      for (let s = -1; s < 1; s++) {
+        vertex(i, s);
+        vertex(i + 1, s);
+        vertex(i, s + 1);
+        vertex(i, s + 1);
+        vertex(i + 1, s);
+        vertex(i + 1, s + 1);
+      }
+    return mesh(a);
+  }
+  function fillet(profile) {
+    const data = [];
+    function vertex(i, k) {
+      const [r, y] = profile[i],
+        a = (k * PI) / 3;
+      data.push(0.017 * S(a), y, r + 0.008 + 0.017 * C(a), S(a), 0, C(a));
+    }
+    for (let i = 1; i < profile.length - 2; i++)
+      for (let k = 0; k < 6; k++) {
+        vertex(i, k);
+        vertex(i + 1, k);
+        vertex(i, k + 1);
+        vertex(i + 1, k);
+        vertex(i + 1, k + 1);
+        vertex(i, k + 1);
+      }
+    return mesh(data);
+  }
+  const frond = blade(),
+    ribsProfile = [
+      [0, -1],
+      [0.49, -1],
+      [0.64, -0.91],
+      [0.83, -0.75],
+      [0.96, -0.49],
+      [1, -0.25],
+      [1, 0],
+      [1, 0.25],
+      [0.96, 0.49],
+      [0.83, 0.75],
+      [0.64, 0.91],
+      [0.49, 1],
+      [0, 1],
+    ],
+    paper = ceramic(ribsProfile),
+    splint = fillet(ribsProfile),
+    kettle = ceramic([
+      [0, 0],
+      [0.47, 0],
+      [0.5, 0.08],
+      [0.5, 0.14],
+      [0.73, 0.22],
+      [0.91, 0.44],
+      [0.95, 0.62],
+      [0.89, 0.87],
+      [0.72, 1.04],
+      [0.49, 1.12],
+      [0.5, 1.22],
+      [0, 1.22],
+    ]),
+    spout = ceramic([
+      [0.26, 0],
+      [0.24, 0.19],
+      [0.13, 0.55],
+      [0.11, 0.79],
+      [0.14, 0.86],
+      [0.1, 0.86],
+      [0.07, 0.73],
+      [0, 0.39],
+    ]),
+    bowl = ceramic([
+      [0, 0],
+      [0.22, 0],
+      [0.23, 0.09],
+      [0.34, 0.17],
+      [0.44, 0.31],
+      [0.5, 0.62],
+      [0.47, 0.62],
+      [0.4, 0.33],
+      [0.29, 0.21],
+      [0, 0.15],
+    ]);
   const leaf = round(0, 5, 4),
     block = cube(),
     bone = cube(0.085),
@@ -748,7 +871,9 @@ void ENTRY(){
         saved = "";
         dirty = true;
       };
-      const src = getComputedStyle(document.documentElement).getPropertyValue("--img-" + name);
+      const src = getComputedStyle(document.documentElement).getPropertyValue(
+        "--img-" + name,
+      );
       a.src = src.slice(src.indexOf('"') + 1, src.lastIndexOf('"'));
     }
     return update;
@@ -786,6 +911,10 @@ void ENTRY(){
         p.textAlign = "center";
         p.textBaseline = "middle";
         p.fillText(s, 0, y, 116);
+      }
+      if (i < 34) {
+        p.translate(0, -1.5);
+        p.scale(0.93, 0.91);
       }
       if (i < 9) {
         label(han[i], blue, -30, 64);
@@ -895,6 +1024,12 @@ void ENTRY(){
   });
   function flush() {
     for (const g of [
+      frond,
+      paper,
+      splint,
+      kettle,
+      spout,
+      bowl,
       bone,
       cup,
       lid,
@@ -944,7 +1079,12 @@ void ENTRY(){
   function lamps(game, narrow) {
     const short = clip((790 - innerHeight) / 125);
     const pos = game
-      ? [9.7, narrow ? 9.6 : 4.15, -15, narrow ? 1.54 : 1.22]
+      ? [
+          narrow ? 10.3 : 11.15,
+          narrow ? 7.62 : 3.25,
+          narrow ? -15 : -13.25,
+          narrow ? 1.54 : 1.22,
+        ]
       : narrow
         ? [2.94, 4.03 - 1.92 * short, -4, 0.62 - 0.17 * short]
         : [7.9, 5.15, -4, 1];
@@ -1009,97 +1149,205 @@ void ENTRY(){
             box(x + k * span * 0.079, top - 0.65, z, 0.097, 1.25, 0.12, ink, 1);
         box(x, top - 1.28, z, span, 0.18, 0.24, oak, 1);
       }
-      // 临窗兰竹
-      for (let j = 0; j < (quick ? 3 : 7); j++) {
-        const base = (game ? -9 : narrow ? -4.4 : -9.4) + S(j * 17) * 1.23,
-          Z = z + 1.7 + C(j) * 0.64;
-        let a = 0.22 * S(j * 9);
+      if (game) {
+        const cx = -6.8,
+          cz = z + 1.83;
+        box(cx, -10.8, cz, 3.25, 15.92, 2.67, ink, 1);
+        box(cx, -2.83, cz, 4.34, 0.24, 3.53, oak, 1);
+        put(quick ? orb : cup, cx, -1.68, cz, 4.08, 2.39, 3.21, 0x236257, 3);
+        put(hoop, cx, -1.05, cz, 4.19, 1.17, 3.31, 0xc9904f, 3);
+        put(rod, cx, -1.04, cz, 3.82, 0.07, 2.92, 0x362617, 1);
+      }
+      // 竹节随主竿逐段转向，枝叶从节上生出。
+      for (let j = 0; j < (quick ? 4 : 8); j++) {
+        let x = (game ? -6.8 : narrow ? -4.4 : -9.4) + (j - 3.5) * 0.33,
+          y = -1.7,
+          Z = z + 1.8 + C(j * 4) * 0.65;
         for (let i = 0; i < 5 + (j % 4); i++) {
-          let x = base - a * i,
-            y = i - 0.75;
-          put(rod, x, y, Z, 0.094, 1.09, 0.094, 0x314333, 6.6, 0, 0, a);
-          put(rod, x - a * 0.48, y + 0.48, Z, 0.125, 0.057, 0.125, 0x857855);
-          let s = S(j * 14 + i * 7) > 0 ? 1 : -1;
-          box(
-            x + s * 0.36,
-            y + 0.27,
+          const a = (j - 3.5) * 0.071 + 0.12 * S(i * 0.57 + j * 4),
+            len = 1.36 - 0.055 * i,
+            r = (0.205 - 0.013 * i) * (0.92 + 0.17 * C(j));
+          put(
+            rod,
+            x + (S(a) * len) / 2,
+            y + (C(a) * len) / 2,
             Z,
-            0.96,
-            0.035,
-            0.032,
-            0x364b31,
+            r,
+            len + 0.04,
+            r,
+            0x516f39,
+            6.6,
             0,
             0,
-            0,
-            s * 0.48,
+            -a,
           );
-          for (let k = 0; k < 4; k++)
+          x += S(a) * len;
+          y += C(a) * len;
+          if (!quick) {
+            put(rod, x, y, Z, r * 1.16, 0.085, r * 1.16, 0x324c26, 0, 0, 0, -a);
             put(
-              leaf,
-              x + s * (0.61 + k * 0.17),
-              y + 0.43 + S(k * 7 + i) * 0.24,
-              Z + k * 0.09,
-              0.141,
-              1.03,
-              0.054,
-              [0x36563d, 0x53704b, 0x233e34][i % 3],
+              rod,
+              x,
+              y + 0.025,
+              Z,
+              r * 1.19,
+              0.034,
+              r * 1.19,
+              0xc5b87a,
               0,
-              k * 0.35,
-              k * 0.28,
-              s * (0.5 + k * 0.28),
+              0,
+              0,
+              -a,
             );
+          }
+          if (i < 1 || (quick && i % 2)) continue;
+          const s = S(j * 14 + i * 7) > 0 ? 1 : -1,
+            rise = 0.32 + 0.25 * C(i * 32 + j);
+          put(
+            rod,
+            x + s * 0.54 * C(rise),
+            y + 0.54 * S(rise),
+            Z,
+            0.053,
+            1.1,
+            0.053,
+            0x587435,
+            0,
+            0,
+            0,
+            s * (rise - PI / 2),
+          );
+          for (let k = 0; k < (quick ? 2 : 8); k++) {
+            let f = 0.3 + 0.1 * k,
+              l = 0.78 + 0.33 * C(j * 38 + i * 13 + k * 5) + 0.2 * f;
+            put(
+              frond,
+              x + s * f * C(rise),
+              y + f * S(rise),
+              Z,
+              l,
+              l,
+              l,
+              [0x387543, 0x749645, 0x1c5438, 0x346430][(i + k + j) % 4],
+              6.7,
+              (s < 0 ? PI : 0) + S(k * 13 + i * 9 + j) * 1.21,
+              0.67 * C(i * j + k * 5) + 0.42,
+              rise + 0.56 * S(k * 4 + j),
+            );
+          }
         }
       }
       const [lx, ly, lz, u] = lamps(game, narrow);
       for (let s of [-1, 1]) {
         let x = s * lx,
           y = ly + S(t * 1.3 + s) * 0.05;
-        put(rod, x, (y + top) * 0.5, lz, 0.056, top - y, 0.056, ink);
-        put(orb, x, y, lz, 1.67 * u, 2.21 * u, 1.67 * u, 0xffac56, 4);
-        for (let i = -5; i <= 5; i += quick ? 5 : 1) {
-          let w = 1.71 * u * Math.sqrt(1 - (i / 5.8) ** 2);
-          put(hoop, x, y + 0.19 * u * i, lz, w, 0.49 * u, w, 0xa95923, 3);
+        put(
+          rod,
+          x,
+          (y + top) * 0.5,
+          lz,
+          0.083 * u,
+          top - y,
+          0.083 * u,
+          0x572111,
+        );
+        if (!quick) {
+          // 纵向篾骨顺着灯罩的截面弯折。
+          for (let k = 0; k < 12; k++) {
+            put(splint, x, y, lz, u, 1.09 * u, u, 0xc46e2d, 3, (k * PI) / 6);
+          }
+          for (let d of [-1, 1])
+            put(
+              rod,
+              x + d * 0.23 * u,
+              y + 1.53 * u,
+              lz,
+              0.04 * u,
+              0.84 * u,
+              0.04 * u,
+              0x9e4022,
+              0,
+              0,
+              0,
+              d * 0.58,
+            );
         }
+        put(
+          quick ? orb : paper,
+          x,
+          y,
+          lz,
+          quick ? 1.94 * u : u,
+          quick ? 2.23 * u : 1.09 * u,
+          quick ? 1.94 * u : u,
+          0xff7328,
+          4,
+        );
         for (let d of [-1, 1]) {
           put(
             rod,
             x,
-            y + d * 1.04 * u,
+            y + d * 1.105 * u,
             lz,
-            0.88 * u,
-            0.24 * u,
-            0.88 * u,
+            1.14 * u,
+            0.21 * u,
+            1.14 * u,
             ink,
             1,
           );
+          for (let h of [1.04, 1.18])
+            put(
+              quick ? rod : hoop,
+              x,
+              y + d * h * u,
+              lz,
+              1.19 * u,
+              (quick ? 0.039 : 0.54) * u,
+              1.19 * u,
+              gold,
+              3,
+            );
           put(
-            rod,
+            orb,
             x,
-            y + d * 1.06 * u,
+            y + d * 1.25 * u,
             lz,
-            0.904 * u,
-            0.052 * u,
-            0.904 * u,
+            0.39 * u,
+            0.18 * u,
+            0.39 * u,
+            red,
+            3,
+          );
+          put(
+            orb,
+            x,
+            y + d * 1.39 * u,
+            lz,
+            0.24 * u,
+            0.26 * u,
+            0.24 * u,
             gold,
             3,
           );
         }
-        put(orb, x, y - 1.32 * u, lz, 0.23 * u, 0.33 * u, 0.23 * u, gold, 3);
-        for (let j = -3; j <= 3; j++)
+        for (let j = 0; j < (quick ? 4 : 23); j++) {
+          const a = j * 2.4,
+            len = 0.86 + 0.13 * S(j * 8 + t * 0.5);
           put(
             rod,
-            x + j * 0.035,
-            y - 1.93 * u,
-            lz,
-            0.046,
-            0.96 * u,
-            0.046,
-            red,
+            x + 0.12 * u * C(a),
+            y - (1.46 + len * 0.5) * u,
+            lz + 0.12 * u * S(a),
+            0.055 * u,
+            len * u,
+            0.055 * u,
+            [0xeb5125, 0xab1911, 0xf58032, 0xad2815][j % 4],
             0,
             0,
-            0,
-            j * 0.017,
+            -0.15 * S(a),
+            0.15 * C(a) + 0.06 * S(t),
           );
+        }
         put(
           plane,
           x,
@@ -1187,20 +1435,82 @@ void ENTRY(){
           );
       }
       for (let s of [-1, 1]) {
-        // 两侧茶几
-        let x = s * 14,
-          z = -3;
-        box(x, -0.68, z, 3.92, 0.38, 7.36, oak, 1);
+        // 桌后两角的高足茶几
+        const x = s * (narrow ? 10.35 : 14.62),
+          z = narrow ? -13.6 : -5.35,
+          glaze = 0xc1e4d8;
+        box(x, 0.18, z, 6.6, 0.49, 4.42, oak, 1);
+        box(x, -0.15, z, 6.13, 0.22, 4.1, ink, 1);
         for (let j of [-1, 1])
+          for (let k of [-1, 1]) {
+            box(x + j * 2.84, -9.47, z + k * 1.77, 0.46, 18.62, 0.46, oak, 1);
+            if (!quick)
+              box(x + j * 2.84, -0.74, z + k * 1.77, 0.54, 0.12, 0.54, gold, 3);
+          }
+        if (quick) {
+          put(orb, x - s * 1.19, 1.29, z - 0.34, 2.24, 1.72, 2.24, glaze, 3);
+          put(orb, x + s * 1.49, 1.39, z - 0.59, 1.92, 1.79, 1.92, glaze, 3);
           for (let k of [-1, 1])
-            box(x + j * 1.58, -9.77, z + k * 3.14, 0.48, 18.0, 0.34, ink, 1);
-        for (let j = 0; j < 2; j++) {
-          let Z = z + j * 2 - 1.1;
-          shade(x, Z, 2.85, 2.65, -0.47, 0.69);
-          put(orb, x, -0.33, Z, 2.34, 0.23, 2.34, 0x7f9b81, 3);
-          put(cup, x, 0.22, Z, 1.84, 1.1, 1.84, 0x98aea1, 3);
-          put(rod, x, 0.51, Z, 1.86, 0.042, 1.86, gold, 3);
-          put(lid, x, 0.62, Z, 1.72, 0.44, 1.72, 0x93b5a3, 3);
+            put(rod, x + k * 0.82, 0.92, z + 1.12, 1.17, 0.87, 1.17, glaze, 3);
+          continue;
+        }
+        box(x, 0.5, z, 6.17, 0.16, 3.97, ink, 1);
+        for (let d of [-1, 1]) {
+          box(x, 0.62, z + d * 1.91, 6.18, 0.18, 0.14, oak, 1);
+          box(x + d * 3, 0.62, z, 0.15, 0.18, 3.78, oak, 1);
+        }
+        for (let k = -8; k <= 8; k++)
+          box(x + k * 0.34, 0.59, z, 0.315, 0.04, 3.65, 0x996138, 1);
+        const X = x - s * 1.19,
+          Z = z - 0.34;
+        shade(X, Z, 3.3, 3, 0.616, 0.93);
+        put(kettle, X, 0.62, Z, 1.18, 1.18, 1.18, glaze, 3);
+        put(lid, X, 2.17, Z, 1.31, 0.63, 1.31, glaze, 3);
+        put(hoop, X, 2.07, Z, 1.31, 0.68, 1.31, gold, 3);
+        put(hoop, X + s * 1.08, 1.51, Z, 1.23, 4.5, 1.24, glaze, 3, 0, PI / 2);
+        put(
+          spout,
+          X - s * 0.82,
+          1.23,
+          Z,
+          1.33,
+          1.47,
+          1.33,
+          glaze,
+          3,
+          0,
+          0,
+          s * 0.81,
+        );
+        put(
+          rod,
+          X - s * 1.72,
+          2.09,
+          Z,
+          0.23,
+          0.022,
+          0.23,
+          ink,
+          0,
+          0,
+          0,
+          s * 0.81,
+        );
+        let bx = x + s * 1.49,
+          bz = z - 0.59;
+        shade(bx, bz, 2.7, 2.5, 0.62, 0.95);
+        put(orb, bx, 0.73, bz, 2.15, 0.21, 2.15, glaze, 3);
+        put(cup, bx, 1.47, bz, 1.92, 1.49, 1.92, glaze, 3);
+        put(hoop, bx, 1.86, bz, 2, 0.57, 2, gold, 3);
+        put(lid, bx, 2, bz, 1.77, 0.78, 1.77, glaze, 3);
+        for (let k of [-1, 1]) {
+          let cx = x + k * 0.82,
+            cz = z + 1.12;
+          shade(cx, cz, 1.57, 1.37, 0.62, 0.88);
+          put(bowl, cx, 0.62, cz, 1.21, 1.04, 1.21, 0xe0f3e9, 3);
+          put(hoop, cx, 1.26, cz, 1.24, 0.36, 1.24, gold, 3);
+          put(hoop, cx, 1.166, cz, 1.096, 0.32, 1.096, 0xe69e38, 3);
+          put(rod, cx, 1.155, cz, 1.056, 0.012, 1.056, 0xb55c12, 3);
         }
       }
     }
@@ -1236,8 +1546,23 @@ void ENTRY(){
         rim(9.77, 0.003, 19.54, 0.012, 0.059, 0xcca867, 3);
         rim(9.66, 0.003, 19.33, 0.011, 0.036, 0xcca867, 3);
       }
+      if (!moving) {
+        rim(10.81, -0.24, 21.62, 0.15, 0.14, ink, 1);
+        rim(10.72, -1.1, 21.46, 0.16, 0.24, oak, 1);
+        rim(10.36, -1.49, 19.7, 0.64, 0.4, oak, 1);
+        rim(10.57, -1.71, 19.55, 0.049, 0.05, 0xb47a43, 3);
+      }
       rim(10.87, -0.58, 21.74, 0.15, 0.035, 0xad7242, 3);
-      box(S(a + 0.785) * 13.75, -9.65, C(a + 0.785) * 13.75, 1.28, 18.2, 1.28, oak, 1);
+      box(
+        S(a + 0.785) * 13.75,
+        -9.65,
+        C(a + 0.785) * 13.75,
+        1.28,
+        18.2,
+        1.28,
+        oak,
+        1,
+      );
       for (let k = 0; k < (moving ? 1 : 3); k++)
         put(
           hoop,
@@ -1263,21 +1588,28 @@ void ENTRY(){
       const k = clip((sec - start) / len);
       return k * k * (3 - 2 * k);
     }
-    const macro = 1 - ease(.32, 1.48);
-    const pull = .065 * ease(1.7, 1.1) + (narrow ? .385 : .29) * ease(2.84, narrow ? 1.49 : 1.67) +
-      (narrow ? .55 : .645) * ease(4.93, 2.48);
+    const macro = 1 - ease(0.32, 1.48);
+    const pull =
+      0.065 * ease(1.7, 1.1) +
+      (narrow ? 0.385 : 0.29) * ease(2.84, narrow ? 1.49 : 1.67) +
+      (narrow ? 0.55 : 0.645) * ease(4.93, 2.48);
     const join = (a, b) => a + (b - a) * pull;
-    const margin = narrow ? ease(2.82, .91) * (1 - ease(5.38, 1.5)) : 0;
-    const w = .46 * margin + join(u * Math.max(1.41, 1.59 * ratio) * (1 - .42 * macro), span);
+    const margin = narrow ? ease(2.82, 0.91) * (1 - ease(5.38, 1.5)) : 0;
+    const w =
+      0.46 * margin +
+      join(u * Math.max(1.41, 1.59 * ratio) * (1 - 0.42 * macro), span);
     camera(
-      -.11 * margin + join(x + u * .24 * macro, narrow ? 0 : 1.35),
+      -0.11 * margin + join(x + u * 0.24 * macro, narrow ? 0 : 1.35),
       join(
-        (.715 + .31 * macro) * u,
+        (0.715 + 0.31 * macro) * u,
         narrow ? -1.1 - Math.max(0, (790 - innerHeight) * 0.011) : 1.72,
       ),
       0,
-      join(-.57 + .76 * ease(0, 2.83) - .38 * ease(3.05, 2.48), orbitState.y + S(t * 0.28) * 0.027),
-      join(.055 + .3 * macro + .14 * ease(3, 1.7), tilt + orbitState.x),
+      join(
+        -0.57 + 0.76 * ease(0, 2.83) - 0.38 * ease(3.05, 2.48),
+        orbitState.y + S(t * 0.28) * 0.027,
+      ),
+      join(0.055 + 0.3 * macro + 0.14 * ease(3, 1.7), tilt + orbitState.x),
       w,
       w / ratio,
       join(u * (3.2 - 1.42 * macro), 13 / orbitState.zoom),
@@ -1290,7 +1622,7 @@ void ENTRY(){
     for (let i = -1; i <= 1; i++) {
       const drop = sec - (i < 0 ? 3.76 : 4.37);
       if (i && drop < -0.88) continue;
-      const descent = clip(1 + drop / .88);
+      const descent = clip(1 + drop / 0.88);
       const lift = i ? 1 - descent * descent : 0;
       const bounce =
         i && drop >= 0
@@ -1302,9 +1634,9 @@ void ENTRY(){
         (0.663 + lift * 2.6 + bounce) * u,
         Math.abs(i) * -0.68,
         u,
-        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(.86, 1.96))),
+        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(0.86, 1.96))),
         -0.085,
-        i * (.028 + lift * .32 + bounce * .6),
+        i * (0.028 + lift * 0.32 + bounce * 0.6),
         0.01,
       );
     }
@@ -1543,11 +1875,11 @@ void ENTRY(){
               piece(
                 -1,
                 x * b + C(a) * offset * (1 - b),
-                0.552 + S(PI * b),
+                0.56 + S(PI * b),
                 z * b - S(a) * offset * (1 - b),
                 0.812,
                 a,
-                (1 - b) * 1.7,
+                0.045 + (1 - b) * 1.7,
               );
             }
           });
@@ -1638,26 +1970,37 @@ void ENTRY(){
     last = 0,
     lastDraw = 0,
     frames = 0;
-  function rack(now, w, h, result) {
+  function rack(now, w, h, result, extra = 0) {
     let tiles = result ? result.faces : M.h[0],
       n = tiles.length;
     const big = !result && orbitState.large && w < 700 && innerHeight > w;
     let pitch = result
       ? 0.21 + result.pitch
-      : clip(0.32 + orbitState.x * 0.45, 0.1, 0.47);
+      : clip(0.54 + orbitState.x * 0.12, 0.47, 0.59);
     let yaw = result ? result.yaw : Math.sin(orbitState.y) * 0.184;
     if (big) {
-      pitch = 0.29;
+      pitch = 0.55 + 0.075 * orbitState.x;
       yaw *= 0.49;
     }
     let span = result
       ? Math.max(5, n * 1.12)
       : big
-        ? Math.max(8.19, (w / h) * 3.92)
-        : Math.max(15.42, (w / h) * 2.33);
+        ? Math.max(8.52, (w / h) * 3.92)
+        : Math.max(16.1, (w / h) * 2.33);
     let zoom = result ? result.zoom : clip(orbitState.zoom, 0.91, 1.021);
-    let dist = 39 / zoom;
-    camera(0, big ? 1.46 : 0.71, 0, yaw, pitch, span, (span * h) / w, dist);
+    let dist = (result ? 39 : big ? 12 : 21) / zoom;
+    camera(
+      0,
+      big ? 1.47 : 0.69,
+      0,
+      yaw,
+      pitch,
+      span,
+      (span * (h + extra)) / w,
+      dist,
+      0,
+      -extra / (h + extra),
+    );
     if (!result) {
       box(0, -0.25, 0, 60, 0.49, 5.2, oak, 1);
       box(0, -0.01, 0, 60, 0.034, 2.86, 0x15453b, 2);
@@ -1677,7 +2020,7 @@ void ENTRY(){
     tiles.forEach((t, k) => {
       let x =
           (k - (n - 1) / 2) * 1.037 +
-          (!result && M.drawn && k === n - 1 ? 0.221 : 0),
+          (!result && M.drawn && k === n - 1 ? 0.175 : 0),
         y = 0.69,
         z = 0;
       let base = 0;
@@ -1689,10 +2032,19 @@ void ENTRY(){
           z = -1.42;
         }
       }
+      const lift = !result && held?.k === k;
       let sel = !result && M.sel === k;
+      const turn = result
+        ? 0
+        : -x * (big ? 0.028 : 0.013) + 0.014 * S(k * 22.3);
+      if (!result) {
+        z += x * x * (big ? 0.018 : 0.009) + 0.022 * C(k * 4);
+        y += 0.016;
+        if (big && M.drawn && k === n - 1) x += 0.16;
+      }
       if (sel) {
-        y += 0.28;
-        z += 0.31;
+        y += 0.365;
+        z += 0.185;
         box(x, base + 0.035, z + 0.36, 0.88, 0.043, 0.089, gold, 3);
         put(hoop, x, base + 0.038, z + 0.36, 0.28, 0.52, 0.28, gold, 3);
       }
@@ -1707,23 +2059,34 @@ void ENTRY(){
       if (!b) return;
       if (!result && held?.k === k) {
         x += (held.dx * span) / w;
-        y += clip((-held.dy * span) / w, 0, 0.55);
-        z += 0.37;
+        y += clip((-held.dy * span) / w, 0, 0.86);
+        z += 0.31;
       }
+      const angle = turn + (lift ? 0.26 : sel ? 0.13 : 0),
+        tilt =
+          (result
+            ? -0.115
+            : lift
+              ? 0.23
+              : sel
+                ? -0.056
+                : 0.081 + 0.018 * C(17 * k)) +
+          (1 - b) * PI,
+        roll = 0.08 * S(PI * b) + (lift ? -0.09 : 0);
       piece(
         t,
         x + (1 - b) * (deal ? 0 : 0.124),
         y + S(b * PI) * 0.187,
         z - (1 - b) * 0.85,
         1 - 0.16 * (1 - b),
-        0,
-        -0.115 + (1 - b) * PI,
-        0.08 * S(PI * b),
+        angle,
+        tilt,
+        roll,
         result ? null : base,
       );
-      if (!result) hits.push({ x, y, z, k });
+      if (!result) hits.push({ x, y, z, k, basis: axes(angle, tilt, roll) });
     });
-    if (!result) handView = { ...view, w, h };
+    if (!result) handView = { ...view, w, h, height: (span * h) / w };
     if (result && cues.some((f) => f.word === "结算")) {
       const f = cues.find((f) => f.word === "结算"),
         b = clip(f.ms / 602);
@@ -1760,13 +2123,22 @@ void ENTRY(){
     for (let o of hits) {
       let lo = 0,
         hi = Infinity;
-      [o.x, o.y, o.z].forEach((v, i) => {
-        let r = [0.5, 0.703, 0.38][i],
-          a = (v - r - eye[i]) / d[i],
-          c = (v + r - eye[i]) / d[i];
+      const delta = [o.x - eye[0], o.y - eye[1], o.z - eye[2]];
+      for (let i = 0; i < 3; i++) {
+        const project = (q) =>
+          q.reduce((sum, c, j) => sum + c * o.basis[3 * i + j], 0);
+        const r = [0.516, 0.699, 0.328][i],
+          v = project(delta),
+          dir = project(d);
+        if (Math.abs(dir) < 1e-8) {
+          if (Math.abs(v) > r) hi = -1;
+          continue;
+        }
+        const a = (v - r) / dir,
+          c = (v + r) / dir;
         lo = Math.max(lo, Math.min(a, c));
         hi = Math.min(hi, Math.max(a, c));
-      });
+      }
       if (lo <= hi && lo < best) {
         best = lo;
         index = o.k;
@@ -1856,11 +2228,28 @@ void ENTRY(){
     }
     const px = page
       ? moving
-        ? Math.min(devicePixelRatio + .2, Math.sqrt((verySlow ? 148000 : 445000) / w / h))
-        : Math.min(Math.max(1.3, devicePixelRatio), economy ? 2.5 : 3,
-            Math.sqrt((economy ? 1900000 : 3700000) / w / h))
-      : Math.min(Math.max(1.19, devicePixelRatio * 1.18), economy ? 1.32 : 1.85,
-          Math.sqrt((window.reel != null && economy ? (verySlow ? 255000 : 440000) : 2100000) / w / h));
+        ? Math.min(
+            devicePixelRatio + 0.2,
+            Math.sqrt((verySlow ? 137000 : 445000) / w / h),
+          )
+        : Math.min(
+            Math.max(1.3, devicePixelRatio),
+            economy ? 2.5 : 3,
+            Math.sqrt((economy ? 1900000 : 3700000) / w / h),
+          )
+      : Math.min(
+          Math.max(1.19, devicePixelRatio * 1.18),
+          economy ? 1.32 : 1.85,
+          Math.sqrt(
+            (window.reel != null && economy
+              ? verySlow
+                ? 255000
+                : 440000
+              : 2100000) /
+              w /
+              h,
+          ),
+        );
     let W = Math.round(w * px),
       H = Math.round(h * px);
     if (canvas.width !== W || canvas.height !== H) {
@@ -1873,8 +2262,11 @@ void ENTRY(){
       loc("sweep"),
       window.reel == null
         ? 99
-        : (ratio < 1 ? 0 : -3.18) + (ratio < 1 ? 1.13 : 2.09) *
-          (window.reel < 2 ? -.98 + 1.38 * window.reel : -3 + 6 * clip((window.reel - 4.52) / 1.64)),
+        : (ratio < 1 ? 0 : -3.18) +
+            (ratio < 1 ? 1.13 : 2.09) *
+              (window.reel < 2
+                ? -0.98 + 1.38 * window.reel
+                : -3 + 6 * clip((window.reel - 4.52) / 1.64)),
     );
     gl.uniform1i(loc("studioTex"), 9);
     gl.uniform1i(loc("boneTex"), 6);
@@ -1931,13 +2323,15 @@ void ENTRY(){
     if (page) {
       const h2 =
         orbitState.large && w < 700 && innerHeight > w
-          ? Math.min(0.475 * w, h * 0.28)
-          : Math.min(w * 0.18, h * 0.238);
+          ? Math.min(0.526 * w, h * 0.31)
+          : Math.min(w * 0.18, h * 0.264);
       $(".felt").style.setProperty("--rackH", h2 + "px");
-      gl.viewport(0, 0, W, Math.round(h2 * px));
+      // 抬牌留出额外视口，不移动牌架和触摸坐标。
+      const extra = M.sel >= 0 || held ? h2 * 0.46 : 0;
+      gl.viewport(0, 0, W, Math.round((h2 + extra) * px));
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(loc("size"), W, h2 * px);
-      rack(now, w, h2);
+      rack(now, w, h2, null, extra);
       flush();
     }
     frames++;
