@@ -1,41 +1,36 @@
 // 短冲激、摩擦谱与材料共振分开编排。时间单位为毫秒。
 let bus,
-  noise,
   gate,
   sources = new Set();
-const levelNode = (c) => c.createGa\u0069n(),
-  vol = (n) => n.ga\u0069n;
+const levelNode = (c) => c.createGain(),
+  vol = (n) => n.gain;
 function unlock(e) {
   if (!e.isTrusted || !window.AudioContext || localStorage.mahjongQuiet === "1")
     return;
   try {
     if (!ctx) {
       ctx = new AudioContext();
-      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      let a = noise.getChannelData(0);
-      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
     }
     if (!bus) {
       bus = levelNode(ctx);
       gate = levelNode(ctx);
       const limit = ctx.createDynamicsCompressor();
-      limit.threshold.value = -15;
+      limit.threshold.value = -10;
       limit.ratio.value = 10;
       limit.attack.value = 0.002;
       limit.release.value = 0.18;
       bus.connect(limit).connect(gate).connect(ctx.destination);
       for (let [ms, p] of [
-        [31, -0.57],
-        [48, 0.62],
+        [8, -0.57],
+        [14, 0.62],
       ]) {
         let d = ctx.createDelay(),
           r = levelNode(ctx),
           pan = ctx.createStereoPanner();
         pan.pan.value = p;
         d.delayTime.value = ms / 1000;
-        vol(r).value = 0.14;
+        vol(r).value = 0.065;
         bus.connect(d).connect(r).connect(pan).connect(limit);
-        r.connect(d);
       }
     }
     if (ctx.state === "suspended" || ctx.state === "interrupted")
@@ -47,7 +42,7 @@ for (let event of ["pointerdown", "keydown", "click"])
   document.addEventListener(
     event,
     (e) => {
-      if (event === "click" && e["det" + "a" + "il"] !== 0) return;
+      if (event === "click" && e.detail !== 0) return;
       unlock(e);
     },
     true,
@@ -73,246 +68,205 @@ function mute() {
     playCue("按键");
   }
 }
+// 牌边、牌腹、竹背。激励停止后由各个共振峰自行衰减。
 function playCue(word, pos = 0, n = 14, offset = 0) {
   if (!bus || localStorage.mahjongQuiet === "1" || ctx.state !== "running")
     return;
-  const t = ctx.currentTime + 0.009 + offset,
-    rand = () => Math.random() - 0.5;
-  function voice(
-    ms,
-    hz,
-    len,
-    v,
-    p = pos,
-    filter = "",
-    q = 1,
-    rise = 2,
-    end = 1,
-  ) {
-    const start = t + ms / 1000,
-      d = len / 1000,
-      f = hz * (1 + 0.033 * rand());
-    const g = levelNode(ctx),
-      pan = ctx.createStereoPanner();
-    pan.pan.value = Math.max(-1, Math.min(1, p + 0.06 * rand()));
-    let s;
-    if (filter) {
-      s = ctx.createBufferSource();
-      s.buffer = noise;
-      const b = ctx.createBiquadFilter();
-      b.type = filter;
-      b.Q.value = q;
-      b.frequency.setValueAtTime(f, start);
-      b.frequency.exponentialRampToValueAtTime(f * end, start + d);
-      s.connect(b).connect(g);
-    } else {
-      s = ctx.createOscillator();
-      s.frequency.setValueAtTime(f, start);
-      s.frequency.exponentialRampToValueAtTime(f * end, start + d);
-      s.connect(g);
+  const start = ctx.currentTime + 0.009 + offset,
+    sr = ctx.sampleRate,
+    R = Math.random;
+  function chip(ms, f, v, p = pos, d = 72, slide = false) {
+    const b = ctx.createBuffer(1, Math.ceil((sr * d) / 1000), sr),
+      y = b.getChannelData(0);
+    const modes = slide
+      ? [
+          [1, 1, 0.32],
+          [1.85, 0.4, 0.19],
+        ]
+      : [
+          [1, 1, d / 6],
+          [1.58, 0.72, d / 10],
+          [2.24, 0.44, 1.4],
+          [0.56, 0.51, d / 7],
+        ];
+    f *= 0.965 + 0.07 * R();
+    for (const [k, a, tau] of modes) {
+      const w = 2 * Math.PI * Math.min(0.445, (k * f) / sr),
+        r = Math.exp(-1000 / (sr * tau)),
+        c = 2 * r * Math.cos(w);
+      let h = 0,
+        l = 0;
+      for (let i = 0; i < y.length; i++) {
+        const t = (i * 1000) / sr;
+        const force = slide
+          ? Math.sin((Math.PI * t) / d) ** 0.8 *
+            (0.76 + 0.24 * Math.sin(0.32 * t))
+          : Math.max(0, 1 - t / 2.4);
+        const z = c * h - r * r * l + (R() * 2 - 1) * force;
+        l = h;
+        h = z;
+        y[i] += a * z * Math.sin(w);
+      }
     }
-    const env = vol(g);
-    env.setValueAtTime(0, start);
-    env.linearRampToValueAtTime(v * (1 + 0.16 * rand()), start + rise / 1000);
-    env.exponentialRampToValueAtTime(0.00001, start + d);
-    g.connect(pan).connect(bus);
+    let peak = 0.001;
+    for (let i = 0; i < y.length; i++) peak = Math.max(peak, Math.abs(y[i]));
+    for (let i = 0; i < y.length; i++)
+      y[i] *= (v / peak) * Math.min(1, (y.length - i) / 90);
+    const s = ctx.createBufferSource(),
+      pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, p));
+    s.buffer = b;
+    s.connect(pan).connect(bus);
     sources.add(s);
     s.onended = () => sources.delete(s);
-    if (filter) s.start(start, 0.4 + rand() * 0.7);
-    else s.start(start);
-    s.stop(start + d + 0.003);
+    s.start(start + ms / 1000);
   }
-  const rub = (m, f, d, v, p = pos, r = 6, to = 0.65, q = 0.84) =>
-    voice(m, f, d, v, p, "bandpass", q, r, to);
-  const thud = (m, v, p = pos, f = 126) => {
-    voice(m, f, 315, v, p, "", 1, 2, 0.43);
-    voice(m, 440, 120, v * 1.4, p, "lowpass", 1, 1);
-    voice(m, 224, 155, v * 0.36, p);
-  };
-  const ring = (m, f, d, v, p = pos, to = 1, ratios = [1, 2.71, 4.15]) =>
-    ratios.forEach((k, i) =>
-      voice(
-        m + i * 0.7,
-        f * k,
-        d / (1 + i * 0.38),
-        v / (1 + i * 1.5),
-        p,
-        "",
-        1,
-        2,
-        to,
+  const swipe = (t, d, f, v, p = pos) => chip(t, f, v, p, d, true);
+  function row(times, f, v, step = 0, width = 0.75, d = 72) {
+    times.forEach((t, i) =>
+      chip(
+        t,
+        f + i * step,
+        v * (0.86 + 0.14 * R()),
+        pos + width * (i / (times.length - 1) - 0.5),
+        d,
       ),
     );
-  const knock = (m, v, p = pos, f = 930) => {
-    rub(m, 3900, 39, v * 1.6, p, 1, 0.56);
-    ring(m, f, 82, v, p, 1, [1, 1.84, 3.21]);
-    voice(m + 3, 525, 68, v * 0.7, p);
-  };
+  }
   switch (word) {
     case "翻竹":
-      rub(0, 860, 680, .047, pos, 165, 1.7);
-      rub(480, 2110, 485, .027, -pos, 115, .6);
+      swipe(0, 385, 1620, 0.067, -0.36);
+      swipe(315, 390, 2720, 0.05, 0.37);
+      row([128, 262, 468, 620], 1870, 0.1, 202);
       break;
     case "落子":
-      rub(0, 1350, 214, .043, pos, 82);
-      thud(221, .078, pos, pos < 0 ? 165 : 191);
-      knock(221, .065, pos, pos < 0 ? 805 : 982);
-      knock(386, .018, pos, 1090);
+      swipe(0, 195, 1740, 0.047);
+      chip(221, pos < 0 ? 2150 : 2830, 0.34, pos, 98);
+      chip(252, 3600, 0.12);
       break;
     case "余韵":
-      ring(0, 587.33, 1890, .034, -.13);
-      ring(365, 880, 1570, .018, .19);
-      break;
-    case "吃":
-      rub(0, 1680, 390, 0.09, -0.4, 120, 2);
-      [0, 1, 2].forEach((i) => {
-        let p = i * 0.4 - 0.4;
-        rub(281 + i * 90, 2600, 55, 0.11, p, 2);
-        ring(281 + i * 90, 830 + i * 178, 174, 0.082, p, 1, [1, 2.14, 3.8]);
-      });
-      break;
-    case "碰":
-      for (let p of [-0.59, 0.59]) knock(230 + p * 6, .109, p, 940+p*152);
-      rub(54,1260,176,.068,pos,70,1.6);
-      thud(231,.133,pos,142);
-      knock(342, 0.043, pos, 675);
-      break;
-    case "明杠":
-      for (let i = 0; i < 4; i++) {
-        let p = (i - 1.5) * 0.27;
-        thud(202 + 47 * i, 0.135, p, 160 - i * 18);
-        knock(202 + 47 * i, 0.096, p, 672);
-      }
-      ring(352, 126, 636, 0.094, pos, 0.86);
-      knock(641, 0.125, 0.46, 1550);
-      break;
-    case "暗杠":
-      voice(0, 830, 700, 0.22, pos, "lowpass", 1, 170, 0.28);
-      rub(174, 680, 370, 0.092, -0.3, 85, 1.8, 4);
-      thud(449, 0.131, pos, 97);
-      voice(517, 412, 365, 0.072, 0.22, "lowpass", 5, 7);
-      break;
-    case "补杠":
-      knock(117, 0.055);
-      thud(346, 0.094);
-      for (let m of [470, 498]) rub(m, 4440, 64, 0.21, 0.33, 1, 0.36, 2);
-      ring(501, 1020, 180, 0.09);
-      [623, 747, 839].forEach((m, i) =>
-        rub(m, 5200, 76, 0.052 / (1 + i), 0.48),
+      [0, 112, 296, 590].forEach((t, i) =>
+        chip(t, 3230, 0.24 / (i + 1), 0.3 - i * 0.17, 132),
       );
       break;
+    case "吃":
+      swipe(0, 304, 2150, 0.069, -0.4);
+      row([281, 371, 461], 2070, 0.31, 395);
+      break;
+    case "碰":
+      swipe(54, 161, 1570, 0.064);
+      row([223, 230, 244], 2320, 0.37, 320, 0.98, 90);
+      chip(342, 3360, 0.16);
+      break;
+    case "明杠":
+      row([202, 249, 296, 343], 2900, 0.31, -235);
+      row([626, 639], 3340, 0.3, 300, 0.15);
+      break;
+    case "暗杠":
+      swipe(0, 365, 1280, 0.076);
+      row([395, 410, 526, 537], 1550, 0.31, 68, 0.55, 48);
+      break;
+    case "补杠":
+      chip(117, 2130, 0.21);
+      swipe(182, 224, 1940, 0.05);
+      row([455, 478, 495], 3330, 0.28, 162, 0.16);
+      break;
     case "听牌":
-      [0, 164, 397].forEach((m, i) => {
-        rub(m, 890, 92, 0.09);
-        ring(m, [523, 784, 1175][i], 580 + i * 112, 0.065, i * 0.4 - 0.4, 1.08);
-        voice(m, 480, 135, 0.044, pos, "", 1, 4, 2.35);
-      });
+      row([0, 78, 369], 2810, 0.21, 550, 0.3, 116);
       break;
-    case "胡":
-      rub(0, 900, 606, 0.29, -0.44, 98, 4);
-      rub(92, 4200, 478, 0.15, 0.5, 119, 0.27);
-      for (let i = 0; i < n; i++)
-        knock(390 + 32 * i, 0.078, (i / n - 0.5) * 1.5, 800 + 18 * i);
-      ring(986, 523, 990, .071);
-      ring(1120, 784, 850, .048);
-      thud(1250, 0.27, 0, 145);
-      ring(1250, 392, 1270, 0.13, 0, 1, [1, 1.004, 2.56, 4.32, 5.9]);
-      ring(1380, 588, 919, 0.081, 0.32);
+    case "胡": {
+      swipe(0, 450, 1830, 0.116, -0.48);
+      swipe(141, 474, 2480, 0.088, 0.45);
+      const count = Math.max(1, Math.min(18, n));
+      for (let i = 0; i < count; i++) {
+        let p = 1.56 * ((i + 0.5) / count - 0.5),
+          t = 390 + i * 32;
+        chip(t, 1840 + R() * 1200, 0.31, p, 93);
+        chip(t + 9 + R() * 15, 3300, 0.15, p);
+      }
+      row([980, 991, 1013, 1044], 2480, 0.28, 251, 1.34);
+      row([1240, 1251, 1266], 1910, 0.37, 405, 0.42, 104);
       break;
+    }
     case "自摸":
-      knock(317, 0.148, 0, 1168);
-      [261, 392, 523, 659, 784].forEach((f, i) => {
-        voice(326 + i * 91, f, 1040, 0.07, i * 0.14 - 0.28, "", 1, 97);
-        voice(330 + i * 91, 2.008 * f, 861, 0.026, 0.24, "", 1, 94);
-      });
+      swipe(0, 269, 2450, 0.069);
+      chip(317, 3040, 0.44, pos, 108);
+      row([512, 563, 612, 647, 672], 2030, 0.22, 210, 1.2);
       break;
     case "点炮":
-      voice(7, 6250, 223, 0.135, -0.4, "highpass", 1, 40, 0.2);
-      rub(109, 3150, 183, 0.21, 0.48, 1, 0.13, 4);
-      ring(114, 1110, 201, 0.09, 0, 0.29);
-      thud(246, 0.16);
+      chip(7, 4060, 0.33, -0.6);
+      swipe(42, 177, 3060, 0.078);
+      chip(246, 1810, 0.41, 0.6);
+      chip(265, 2470, 0.2, 0.6);
       break;
     case "流局":
-      voice(0, 1290, 1300, 0.235, 0.2, "lowpass", 1, 190, 0.13);
-      [493, 392, 330, 246].forEach((f, i) => {
-        rub(209 + i * 155, 516, 172, 0.144 / (1 + i));
-        ring(209 + i * 155, f, 532, 0.057 / (1 + i), 0.5 - i * 0.3);
-      });
+      swipe(0, 731, 1440, 0.07);
+      [93, 250, 470, 777].forEach((t, i) =>
+        chip(t, 2420 - i * 275, 0.22 - i * 0.044, 0.55 - i * 0.36, 51),
+      );
       break;
     case "洗牌":
-      for(let i=0;i<4;i++) knock(621+39*i,.049,.22*i-.33,680+i*46);
-      voice(0, 221, 982, 0.42, 0, "lowpass", 1, 206);
-      for (let i = 0; i < 31; i++) {
-        let p = rand() * 1.6,
-          m = Math.random() * 608;
-        rub(m, 1760 + rand() * 1470, 153, 0.095, p, 18);
-        if (i % 3 === 0) knock(m, 0.045, p, 654 + rand() * 380);
-      }
+      for (let i = 0; i < 3; i++)
+        swipe(i * 190, 349, 1450 + i * 370, 0.066, (i - 1) * 0.51);
+      for (let i = 0; i < 48; i++)
+        chip(
+          i * 14 + 13 * R(),
+          1560 + R() * 2280,
+          0.09 + 0.13 * R(),
+          R() * 1.8 - 0.9,
+          44 + R() * 34,
+        );
+      row([684, 712, 748, 777], 2120, 0.19, 115);
       break;
     case "骰子":
       for (let p of [-0.37, 0.37])
-        [141, 302, 409, 476, 517].forEach((m, i) => {
-          knock(
-            m + (p > 0 ? 45 : 0),
-            0.127 / (1 + i * 0.49),
+        [141, 302, 409, 476, 517, 546].forEach((t, i) =>
+          chip(
+            t + (p > 0 ? 45 : 0),
+            3950 + R() * 680,
+            0.31 / (1 + i * 0.46),
             p,
-            1620 + rand() * 440,
-          );
-          if (i === 4) thud(m + (p > 0 ? 45 : 0), 0.043, p);
-        });
+            47,
+          ),
+        );
       break;
     case "发牌":
-      for (let i = 0; i < 4; i++)
-        for (let j = 0; j < 4; j++) {
-          let m = i * 194 + j * 29,
-            p = [0, 0.78, 0.1, -0.78][j];
-          rub(m, 1180, 207, 0.066, p, 53, 2);
-          knock(m + 242,.042,p,745+j*41);
-        }
+      for (let i = 0; i < 4; i++) {
+        let p = [0, 0.78, 0.1, -0.78][i];
+        swipe(i * 194, 193, 1770, 0.056, p);
+        for (let j = 0; j < 4; j++)
+          chip(i * 194 + 242 + j * 29, 2070 + j * 215, 0.19, p);
+      }
       break;
     case "摸牌":
-      if (window.reel != null) {
-        rub(0,2430,219,.051,pos,36);
-        knock(248,.035,pos,762);
-        rub(296,1420,63,.042);
-        break;
-      }
-      rub(0, 1830, 190, .054, pos, 26, .52);
-      knock(248,.043,pos,816);
-      rub(296, 1420, 63, 0.042);
+      swipe(0, 219, window.reel != null ? 2540 : 1650, 0.066);
+      chip(248, 2610, 0.2);
+      swipe(296, 63, 2120, 0.036);
       break;
     case "打牌":
-      rub(0,1340,122,.046,pos,22,.57);
-      rub(224,760,103,.071,pos,54,.38);
-      thud(282,.148,pos,136);
-      knock(282,.096,pos,782+rand()*54);
-      voice(286,312,158,.041,pos,"",1,3,.85);
-      knock(354,.035,pos,895);
-      rub(358,920,83,.035,pos,5,.41);
-      thud(388,.017,pos,166);
+      swipe(0, 122, 1730, 0.044);
+      swipe(204, 78, 1440, 0.048);
+      chip(282, 2110, 0.41, pos, 101);
+      chip(289, 3360, 0.19);
+      chip(354, 2760, 0.13);
       break;
     case "结算":
-      rub(0, 3480, 266, 0.112, -0.26, 56, 0.38);
       for (let i = 0; i < 13; i++)
-        voice(88 + 34 * i, 2460, 29, 0.084, 0.25, "bandpass", 5, 1);
-      thud(602, 0.173, 0, 117);
-      rub(606, 1122, 141, 0.169);
+        chip(88 + i * 34, 3520, 0.125, i * 0.08 - 0.48, 32);
+      row([602, 616], 1750, 0.31, 380, 0.28);
       break;
     case "晋级":
-      thud(0, 0.132);
-      [330, 494, 660, 990].forEach((f, i) => ring(i * 155, f, 962, 0.081));
+      for (let i = 0; i < 3; i++)
+        row([i * 185, i * 185 + 21, i * 185 + 45], 1810 + i * 580, 0.24, 161);
       break;
     case "签到":
-      rub(0, 1000, 190, 0.08);
-      ring(124, 1160, 352, 0.065);
+      swipe(0, 115, 2760, 0.05);
+      chip(124, 1910, 0.26, pos, 55);
       break;
     case "任务完成":
-      knock(0, 0.041);
-      ring(81, 783, 316, 0.064);
-      ring(234, 1175, 590, 0.053);
+      row([0, 156, 175, 324], 2460, 0.18, 371, 0.56, 82);
       break;
     default:
-      rub(0, 2410, 55, 0.065);
-      ring(0, 646, 105, 0.038);
+      chip(0, 3190, 0.12, pos, 34);
   }
 }
