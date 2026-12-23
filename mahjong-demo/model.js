@@ -209,6 +209,7 @@ void ENTRY(){
  bool floorBoard=P.y< -18.6 && n.y>.7;
  vec2 u=abs(n.y)>.6?P.xz:abs(n.x)>.6?P.zy:P.xy;
  if(floorBoard || (abs(n.y)>.6 && extent.z>extent.x) || (abs(n.y)<.6 && extent.y>max(extent.x,extent.z)))u=u.yx;
+ if(abs(P.x)>33.9 && !floorBoard)u+=vec2(P.x*.36+extent.y*.32,extent.z*.7+sign(P.x));
  float plank=floor(u.y*.44);
  if(floorBoard)u.x+=plank*3.82;
  u*=vec2(.081,.31);
@@ -229,6 +230,12 @@ void ENTRY(){
  oc*=.68+.32*smoothstep(0.,3.,min(abs(P.z+23.),abs(abs(P.x)-36.)));
  }else{
  oc=.48+.52*smoothstep(-.9,.45,P.y);
+ if(abs(P.x)>33.9){
+ float recess=smoothstep(34.6,35.7,abs(P.x));
+ oc=(.86-.48*recess)*(.64+.36*smoothstep(-18.,-4.,P.y));
+ col*=.95+.21*smoothstep(1.,22.,-P.z);
+ col+=vec3(.13,.091,.056)*(1.-recess)*max(0.,-n.z);
+ }
  oc*=1.-.35*smoothstep(.34,.5,abs(local.y))*(1.-abs(n.y));
  }
  }
@@ -273,6 +280,16 @@ void ENTRY(){
  if(abs(local.y)>.84)col=mix(col,vec3(.51,.075,.022),.58);
  if(abs(abs(local.y)-.855)<.016)col=vec3(1.,.68,.21);
  }else{
+ if(abs(P.x)>35.5 && abs(P.x)<36.){
+ vec2 uv=P.zy;
+ float pulpNoise=texture(fiber,uv*.19).g-.5;
+ float shade=texture(fiber,uv*.029+sign(P.x)*.3).r;
+ float edge=min((.5-abs(local.z))*6.1,(.5-abs(local.y))*18.);
+ float bars=abs(fract((P.z+19.5625-.14)/.92+.5)-.5);
+ float veil=(.62+.38*smoothstep(.15,.86,edge))*(.72+.28*smoothstep(.0,.27,bars));
+ col*=veil*(.57+.35*smoothstep(-6.,9.,P.y)+.35*shade+.36*pulpNoise+.13*cos(P.z*.57+P.x+P.y*.29));
+ frag=vec4(col*vign,1.);return;
+ }
  float grid=abs(fract(P.y/1.06+.03)-.5);
  col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.79*tissue)+amber*heat*.5;
  }
@@ -1554,6 +1571,41 @@ void ENTRY(){
     for (let side of [-1, 1]) {
       if (mask & (side > 0 ? 1 : 2)) continue;
       let x = side * (game ? 36 : 19);
+      if (game) {
+        // 隔扇沿侧墙进深排列，格心退入边梃，压线与门槛向室内凸出。
+        const beam = (d,y,z,w,h,l,c=oak,m=1) =>
+          box(x-side*d,y,z,w,h,l,c,m);
+        beam(.56,-18.14,4.5,2.24,1.23,55);
+        beam(.88,-17.53,4.5,1.7,.16,55,0xad7042);
+        beam(.48,15.5,4.5,1.48,7,55);
+        for(let j=0;j<8;j++){
+          const z=-23+(j+.5)*6.875, wood=(j+(side+1)/2)%3===0?0x814527:0x69361e;
+          beam(0,0,z,.36,38,6.87,ink);
+          beam(.26,3,z,.11,18,6.1,side<0?0xdec89f:0xb8b39f,4);
+          beam(.38,-12,z,.42,11.2,6.13,wood);
+          for(const sign of [-1,1]){
+            beam(.75,-2.7,z+sign*3.14,1.05,29.6,.55,wood);
+            beam(.85,-2.7,z+sign*2.81,.68,29,.13,0xa5693c);
+            beam(.72,-12,z+sign*2.47,.46,8.77,.24,wood);
+          }
+          for(const y of [-16.95,-7.12,-5.79,11.5]){
+            beam(.74,y,z,.94,1,5.76,wood);
+            if(!quick)beam(1.24,y+.36,z,.11,.085,5.67,0x97613f);
+          }
+          for(let k=-2;k<=2;k++)
+            beam(.56,2.85,z+k*.92,.21,16.42,.15,wood);
+          for(const y of [-4.6,-3.81,.47,1.28,5.56,6.37,10.4])
+            beam(.56,y,z,.25,.14,5.62,wood);
+          if(!(j%2)){
+            beam(1,-2.7,z-3.43,1.54,30,.34);
+            if(!quick)for(const sign of [-1,1]){
+              beam(1.32,-6.46,z+3.44+sign*.62,.15,1.13,.62,0x96703b,3);
+              put(orb,x-side*1.53,-6.45,z+3.44+sign*.62,.46,.42,.42,gold,3);
+            }
+          }
+        }
+        continue;
+      }
       box(x, 0, 4, 0.45, 38, 56, 0x704028, 1);
       for (let j = game ? -22 : -12; j < (game ? 33 : 20); j += 5) {
         box(x - side * 0.45, 0, j, 0.74, 38, 0.84, oak, 1);
@@ -1694,7 +1746,7 @@ void ENTRY(){
       }
       for (let i = 0; i <= 10; i++) box(0, i, 31.37, 36, 0.1, 0.23, ink, 1);
     }
-    box(0, -19.05, 4.5, 72, 0.6, 55, 0x46271d, 1);
+    box(0, -19.05, 4.5, game && (mask & 3) ? 146 : 72, 0.6, 55, 0x46271d, 1);
     box(0, -7.03, -45.5, 195, 0.08, 45, 0xffffff, 6);
     box(0, 0, -68, 240, 124, 0.1, 0xffffff, 5);
   }
@@ -1839,7 +1891,7 @@ void ENTRY(){
   }
   function riverSpot(i, k, n) {
     let cols = n <= 18 ? 6 : n <= 21 ? 7 : n <= 24 ? 6 : Math.ceil(Math.sqrt(n * 1.36)),
-      u = Math.min(1.22, 7.5 / cols, (M.open[i].length ? 4.63 : 5.52) / (1.4 * Math.ceil(n / cols)));
+      u = Math.min(1.12, 6.08 / cols, 3.42 / (1.4 * Math.ceil(n / cols)));
     let [x, z, a] = place(
       i,
       ((k % cols) + 0.5) * u * 1.034 - 1.42,
@@ -1931,17 +1983,17 @@ void ENTRY(){
     const usable = h - handHeight(w,h);
     // 拉远桌面镜头并缩小投影宽度，放大远端牌，同时保留两侧桌角。
     const orbitScale = (1+.31*Math.abs(S(2*y)))/zoom;
-    const width = Math.max(25.3, 16.6*w/usable)*orbitScale;
-    const center = usable*(narrow ? .605 : .685);
-    const pitch = clip((narrow ? .36 : .38)+x,.17,1.54);
+    const width = Math.max(25.3, (narrow ? 16.6 : 18.6)*w/usable)*orbitScale;
+    const center = usable*(narrow ? .605 : .666);
+    const pitch = clip((narrow ? .36 : .305)+x,.17,1.54);
     // 低视角下首张弃牌会与桌心的余牌数重叠。
     const occupied = M.river.some(row => row.length);
     $(".left").style.left = occupied && !narrow ? "14%" : "50%";
     $(".left").style.top = (occupied && narrow ? usable*.81 : center)+"px";
     let flying;
     const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,78,0,1-2*(center+dy)/h);
-    const roomWidth = Math.max(28, 24*w/usable)*orbitScale;
-    camera(0,0,0,y,clip(.33+x,.17,1.54),roomWidth,roomWidth/ratio,44,0,1-2*(center-(narrow ? 3 : 3.2)*w/roomWidth)/h);
+    const roomWidth = Math.max(28, (narrow ? 24 : 27.4)*w/usable)*orbitScale;
+    camera(0,0,0,y,clip((narrow ? .33 : .321)+x,.17,1.54),roomWidth,roomWidth/ratio,44,0,1-2*(center-(narrow ? 3 : 3.2)*w/roomWidth)/h);
     gl.uniform4f(loc("framing"),1/99,-1/53,.56,.64-7/53);
     backdrop(
       t,
@@ -1998,29 +2050,33 @@ void ENTRY(){
         const left = Math.floor(
           ((M.mode === "deal" && !deal ? 136 : M.w.length) + 3 - i) / 4,
         );
-        const scale = M.open[i].length ? 0.82 : Math.min(1, 14 / Math.ceil(left / 2));
+        // 在各家局部坐标中旋转整圈，右端向桌心偏移。
+        const angle = .267, stacks = Math.ceil(left / 2);
+        const scale = Math.min(.93, 11.77 / stacks - .022);
         for (let k = 0; k < left; k++) {
-          let [x, z, a] = place(
-            i,
-            (Math.floor(k / 2) - (Math.ceil(left / 2) - 1) / 2) *
-              (scale + 0.022),
-            M.open[i].length ? 8.04 : 7.97,
-          );
+          const along = (Math.floor(k / 2) - (stacks - 1) / 2) * (scale + .022);
+          const [x, z, a] = place(i, along*C(angle)+6.66*S(angle), 6.66*C(angle)-along*S(angle));
           piece(
             -1,
             x,
             scale * (0.318 + (k % 2) * 0.633),
             z,
             scale,
-            a,
+            a + angle,
             PI / 2,
             0,
             k % 2 ? null : 0,
           );
         }
+        // 两侧副露靠近镜头，右家从本人左端排。为下一张摸牌预留空位，避免每次摸打改变副露大小。
+        const sets = M.open[i];
+        const step = 1.064, edge = 8.02;
         if (i && (!M.mode.startsWith("deal") || deal)) {
           hand.forEach((_, k) => {
-            let [x, z, a] = place(i, (k - 6) * 1.064, 9.29);
+            const pos = !sets.length ? (k - 6) * step
+              : i === 1 ? edge - (hand.length - k - .5) * step
+              : (k + .5) * step - edge;
+            let [x, z, a] = place(i, pos, 9.46);
             let b = quietView.matches
               ? 1
               : deal
@@ -2069,22 +2125,20 @@ void ENTRY(){
           } else piece(t, x, 0.315 * u, z, u, a, -PI / 2);
           if (recent && (!cast || cast.ms >= 282)) box(x, 0.014, z, 1.12 * u, 0.022, 1.47 * u, gold, 3, a);
         });
-        const sets = M.open[i],
-          sum = sets.flat().length,
-          u = Math.min(0.733, 12.8 / (sum + sets.length * 0.32));
-        let k = 0;
-        sets.forEach((set, j) => {
-          for (let t of set) {
-            let [x, z, a] = place(
-              i,
-              (k++ + j * 0.32 - sum / 2 + 0.5) * u * 1.045,
-              6.785,
-            );
+        if (!sets.length) continue;
+        const sum = sets.flat().length;
+        const reserved = i ? (14 - 3 * sets.length) * step + .18 : 0;
+        const span = sum * 1.045 + (sets.length - 1) * .32;
+        const u = Math.min(1, (2 * edge - reserved) / span);
+        let cursor = i === 1 ? -edge : edge - span * u;
+        sets.forEach((set) => {
+          for (const [idx,t] of set.entries()) {
+            const [x, z, a] = place(i, cursor + .5225 * u, 9.32);
+            cursor += 1.045 * u;
             let cue = cues.find((f) => f.group === set);
             if (cue && cue.u < 0.73) continue;
             const f = cue && !quietView.matches ? clip((1 - cue.u) / 0.27) : 0;
-            const idx = k - 1 - sets.slice(0, j).flat().length,
-              mid = (idx - (set.length - 1) / 2) * 1.65;
+            const mid = (idx - (set.length - 1) / 2) * 1.65;
             piece(
               set.closed ? -1 : t,
               x * (1 - f) + mid * f,
@@ -2095,6 +2149,7 @@ void ENTRY(){
               (set.closed ? PI / 2 : -PI / 2) * (1 - f) - 0.52 * f,
             );
           }
+          cursor += .32 * u;
         });
       }
     return () => {
