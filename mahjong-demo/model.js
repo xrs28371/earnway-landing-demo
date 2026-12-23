@@ -84,6 +84,7 @@ precision highp float;
 in vec3 local,N,P,lit;
 flat in vec3 extent,across,upward;
 flat in vec4 ink;
+uniform vec4 framing;
 uniform sampler2D signs,wood,wool,shore,fiber,reed,boneTex,stone,boards,studioTex;
 uniform sampler2D woodN,woolN,fiberN,reedN,boneTexN;
 uniform float sweep;
@@ -131,7 +132,7 @@ void ENTRY(){
  frag=vec4(col,.33*(1.-smoothstep(.15,.5,abs(local.z))));return;
  }
  if(m==5.||m==6.){
- vec2 t=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
+ vec2 t=P.xy*framing.xy+framing.zw;
  if(m==6.){
  vec2 q=P.xz;
  vec3 flow=textureLod(fiber,q*.034+vec2(time*.003,0.),2.).rgb-.5;
@@ -370,6 +371,7 @@ precision highp float;
 in vec3 P,lit,local;
 flat in vec4 ink;
 uniform sampler2D shore,wood,wool;
+uniform vec4 framing;
 #ifdef SHOW
 uniform sampler2D signs,reed,boneTex,studioTex;
 uniform float sweep;
@@ -415,7 +417,7 @@ void ENTRY(){
  if(m==9.){frag=vec4(col,.14);return;}
 #endif
  if(m==5.||m==6.){
- vec2 uv=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
+ vec2 uv=P.xy*framing.xy+framing.zw;
  col=texture(shore,clamp(1.-abs(mod(uv,2.)-1.),.002,.998),-.48).rgb;
  frag=vec4(m==6.?mix(col,vec3(.16,.31,.31),.55):col,1.);return;
  }
@@ -1248,10 +1250,10 @@ void ENTRY(){
     const short = clip((790 - innerHeight) / 125);
     const pos = game
       ? [
-          narrow ? 10.3 : 11.15,
-          narrow ? 7.62 : 3.25,
+          narrow ? 9.75 : 10,
+          narrow ? 6.45 : 8,
           narrow ? -15 : -13.25,
-          narrow ? 1.54 : 1.22,
+          narrow ? 1.14 : 1.5,
         ]
       : narrow
         ? [2.94, 4.03 - 1.92 * short, -4, 0.62 - 0.17 * short]
@@ -1269,7 +1271,7 @@ void ENTRY(){
     const quick = moving || program === glide;
     if (mask & 8) lamps(game, narrow);
     const z = game ? -23 : -7,
-      span = game ? 17 : narrow ? 5.7 : 12,
+      span = game ? (narrow ? 32 : 37) : narrow ? 5.7 : 12,
       top = game ? 19 : 8.6;
 
     if (!(mask & 8)) {
@@ -1318,7 +1320,7 @@ void ENTRY(){
         box(x, top - 1.28, z, span, 0.18, 0.24, oak, 1);
       }
       if (game) {
-        const cx = -6.8,
+        const cx = narrow ? -11 : -13,
           cz = z + 1.83;
         box(cx, -10.8, cz, 3.25, 15.92, 2.67, ink, 1);
         box(cx, -2.83, cz, 4.34, 0.24, 3.53, oak, 1);
@@ -1328,7 +1330,7 @@ void ENTRY(){
       }
       // 竹节随主竿逐段转向，枝叶从节上生出。
       for (let j = 0; j < (quick ? 4 : 8); j++) {
-        let x = (game ? -6.8 : narrow ? -4.4 : -9.4) + (j - 3.5) * 0.33,
+        let x = (game ? (narrow ? -11 : -13) : narrow ? -4.4 : -9.4) + (j - 3.5) * 0.33,
           y = -1.7,
           Z = z + 1.8 + C(j * 4) * 0.65;
         for (let i = 0; i < 5 + (j % 4); i++) {
@@ -1604,8 +1606,8 @@ void ENTRY(){
       }
       for (let s of [-1, 1]) {
         // 桌后两角的高足茶几
-        const x = s * (narrow ? 10.35 : 14.62),
-          z = narrow ? -13.6 : -5.35,
+        const x = s * (narrow ? 9.5 : 8.1),
+          z = narrow ? -18.5 : -10,
           glaze = 0xc1e4d8;
         box(x, 0.18, z, 6.6, 0.49, 4.42, oak, 1);
         box(x, -0.15, z, 6.13, 0.22, 4.1, ink, 1);
@@ -1861,7 +1863,6 @@ void ENTRY(){
         sceneCache.narrow !== narrow ||
         sceneCache.mask !== wallMask()
       ) {
-        board();
         roomModel(0, true, narrow);
         sceneCache = {
           narrow,
@@ -1879,8 +1880,8 @@ void ENTRY(){
       return;
     }
     if (!economy) {
-      board();
       roomModel(t, true, narrow);
+      flush();
       return;
     }
     let w = canvas.width,
@@ -1905,7 +1906,6 @@ void ENTRY(){
       }
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       let before = tris;
-      board();
       roomModel(t, true, narrow);
       flush();
       sceneryTris = tris - before;
@@ -1928,26 +1928,44 @@ void ENTRY(){
     const turn = Math.abs(S(2*y));
     const width = Math.max(21.75, (narrow ? 20.3 : wide ? 16.3 : 18.4) * w / space) * (1 + turn * 0.31) / zoom,
       height = width / ratio;
-    const center = inset + space / 2 + (narrow ? 8 : -3);
+    const center = inset + space / 2 + (narrow ? 28 : wide ? 24 : 6);
+    const shift = wide ? .28 * (1 - clip(Math.hypot(x,y) * 1.65)) : 0;
+    $(".left").style.left = (50+50*shift)+"%";
+    const edge = center - 9.85 * w / width;
+    $(".felt").style.setProperty("--edge", edge + "px");
     $(".left").style.top = center + "px";
     const setTableCamera = () => camera(
       0, 0, 0, y,
       Math.min(1.54, (narrow ? 1.29 : wide ? 0.91 : 1.02) + x),
-      width, height, wide ? 56 : 44, 0, 1 - 2 * center / h,
+      width, height, wide ? 56 : 44, shift, 1 - 2 * center / h,
     );
-    setTableCamera();
+    // 窗前低机位与俯视牌桌分层。转动时逐渐合回同一机位。
+    const blend = clip(Math.hypot(x,y) / .85);
+    const mixView = (a,b) => a + (b-a)*blend;
+    const roomWidth = mixView(narrow ? 27 : 74, width);
+    const sill = narrow ? edge - 38 : h * .43;
+    camera(0,0,mixView(-23,0),y,
+      mixView(narrow ? .257 : .29, Math.min(1.54,(narrow ? 1.29 : wide ? .91 : 1.02)+x)),
+      roomWidth,roomWidth/ratio,mixView(55,wide ? 56 : 44),
+      mixView(wide ? -.59 : 0,shift),1-2*mixView(sill,center)/h);
+    gl.uniform4f(loc("framing"), mixView(1/(narrow ? 40 : 52),1/99),
+      mixView(-1/(narrow ? 22 : 37),-1/53),mixView(.51,.56),mixView(narrow ? .205 : .36,.64-7/53));
     backdrop(
       t,
       narrow,
       [x, y, zoom, width, center, ratio, canvas.width, canvas.height].join(),
       now,
     );
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    setTableCamera();
+    board();
     if (economy && cues.length) {
       polishAt = now + 210;
       clearTimeout(polishTimer);
       polishTimer = setTimeout(() => (dirty = true), 230);
     }
     if (moving || (economy && now < polishAt)) {
+      flush();
       program = simple;
       gl.useProgram(program);
       gl.uniform1i(loc("reed"), 5);
@@ -2423,6 +2441,7 @@ void ENTRY(){
     gl.uniform1i(loc("boneTex"), 6);
     gl.uniform1i(loc("reed"), 5);
     gl.uniform1i(loc("shore"), 3);
+    gl.uniform4f(loc("framing"),1/99,-1/53,.56,.64-7/53);
     gl.uniform1i(loc("wood"), 1);
     gl.uniform1i(loc("wool"), 2);
     tris = 0;
