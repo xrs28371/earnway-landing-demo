@@ -597,3 +597,15 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
   .stage:not(.stacked) {height:calc(100dvh - 101px)}
   .stage:not(.stacked) .lens {left:12px;translate:0;bottom:12px}
 }
+
+/* 石桥下留出一段溪谷，长棋谱仍限于原有滚动区。 */
+@media (min-width: 801px) {
+  .arena:has(.stage:not(.stacked)) .side {
+    align-self: end;
+    margin-bottom: 3vh;
+  }
+}
+@media (max-width: 800px) {
+  .stage .rival { left:auto; right:10px; top:6px; padding:4px 9px }
+  .stage { min-height:calc(108vw + 205px) }
+}
