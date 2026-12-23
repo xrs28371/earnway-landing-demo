@@ -589,3 +589,10 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
   .side #status {grid-row:2; margin-left:78px; align-self:center}
 }
 .stage.stacked {height:max(644px,calc(100dvh + 4px))}
+@media(min-width:801px){
+  .stage:not(.stacked) .lens {left:var(--seat,50%)}
+  .stage:not(.stacked) .rival {display:none}
+}
+@media(max-width:800px){
+  .stage {height:min(169vw,max(115vw,calc(100dvh - 179px)))}
+}

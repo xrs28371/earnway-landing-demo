@@ -211,17 +211,21 @@ function frame(now) {
       (b.width - 8) / (2 * Math.max(...xs.map(abs))),
       (b.height - extra - (mobile ? 80 : 60)) / (high - low)
     );
-    // 盘面贴近操作条，宽屏把横向余量留给左岸。
     const margin = Math.max(0,b.width/2-scale*Math.max(...xs.map(abs))),
-      shift = above ? 0 : margin*.73,
+      shift = above ? 0 : -margin*.84,
       gap = b.height-scale*(high-low),
-      lift = above ? Math.max(10, gap-68) : gap/2-24;
-    cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2+shift,
-      top+lift-scale*low);
-    const span = above ? Math.min(w/13,Math.max(10,lift/6.45)) : clampView(margin*1.73/11.8,10,42);
-    cam.scenery = lens([0,0,-10],a*.42,clampView(55+(C.tilt-27)*.45,42,70),
-      48,48*span*z,above ? b.x+b.width/2 : b.x+margin*.93,
-      top+(above ? lift*.54 : b.height*.37));
+      lift = above ? Math.max(10, gap-64) : gap/2-24;
+    const seat=b.width/2+shift;
+    if(stage.style.getPropertyValue("--seat")!==seat+"px")
+      stage.style.setProperty("--seat",seat+"px");
+    cam = lens(center,a,tilt,d,d*scale*z,b.x+seat,top+lift-scale*low);
+    // 远岸环绕石台转动，俯仰随棋面变化。固定取景时潭水延伸至台下。
+    const span = above ? Math.min(w/13,Math.max(10,lift/7.25)) : clampView(margin/5.8,10,46);
+    const shoreX = above ? b.width/2 : b.width-margin*.96;
+    const pitch=clampView(59+(C.tilt-27)*.56,39,76);
+    cam.scenery = lens([0,0,0],a,pitch,48,48*span*z,
+      b.x+seat+(shoreX-seat)*z*cos(a*rad),
+      top+(above ? lift*.452 : b.height*.30)+span*z*10*cos(pitch*rad));
     cam.scenery.remote = true;
   } else {
     let pitch = clampView(48 + showcase.tilt, 25, 74),

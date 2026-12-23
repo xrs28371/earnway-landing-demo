@@ -202,32 +202,38 @@ void ma` +
  vec2 flow=vec2(w.x*2.4+a*2.,w.y*11.-tm*2.6+a*5.+channel*.69);
  float b=fb(flow),e=fb(flow*1.7+vec2(tm*.45,0.));
  vec2 drop=w-vec2(-3.52,-8.19);
- float rip=length(vec2(max(abs(drop.x)-.96,0.),drop.y))+a*.36+.17*e;
- float crest=cos(16.*rip-5.*tm+e*1.4)*exp(-rip*.56);
- N=normalize(vec3((b-.5)*.54,1.,(e-.5)*.63+.15*crest));
- float bank=abs(max(abs(w.x)-5.27,abs(w.y)-5.81));
+ float rip=length(vec2(max(abs(drop.x)-.84,0.),drop.y))+.19*(a-.5)+.11*(e-.5);
+ float crest=cos(12.*rip-5.6*tm+e*1.4)*exp(-rip*.56);
+ N=normalize(vec3((b-.5)*.54,1.,(e-.5)*.63+.29*crest));
+ float bank=abs(abs(w.x)-9.);
  float shallow=1.-smoothstep(.13,1.47,min(bank,8.6-channel)+a-.41);
  vec2 bed=w+N.xz*.58;
  vec3 pool=mix(vec3(.024,.135,.163),vec3(.129,.415,.391),smoothstep(.23,.86,a+.084*sin(w.y+channel)));
- pool=mix(pool,vec3(.43,.438,.274)*(.16+.82*fb(bed*4.)+.55*fb(bed*21.)),shallow);
+ if(shallow>0.)pool=mix(pool,vec3(.43,.438,.274)*(.16+.82*fb(bed*4.)+.55*fb(bed*21.)),shallow);
  vec3 env=texture(mirror,gl_FragCoord.xy/screen+N.xz*vec2(.046,.127)).rgb;
  float fres=pow(1.-max(0.,dot(V,N)),2.);
  base=mix(pool,env,.26+.69*fres)+vec3(.13,.19,.19)*(b+e-.8);
  base*=.44+.65*smoothstep(0.,.73,bank);
  base+=vec3(1.,.97,.81)*smoothstep(.806,.984,b+.21*(e-.5));
- base=mix(base,vec3(.89,.98,.94),clamp((b+e)*exp(-rip*1.37)+.21*max(0.,crest),0.,1.));
+ base=mix(base,vec3(.89,.98,.94),clamp((b+e+.36)*exp(-rip*.97)+.46*max(0.,crest),0.,1.));
  shine=.78;
  }else if(k==7.){
  float u=fract(q.x),v=q.y;
- float wind=fb(vec2(p.x*5.,v*12.-tm*4.));
- vec2 f=vec2(p.x*9.+.39*sin(v*8.+tm),v*7.-tm*2.8);
- float stream=fb(f),foam=fb(f*vec2(1.6,3.2)+tm*.6);
+ float lane=floor(q.x);
+ float travel=(n.y>.5?(p.z+9.83)*.41:v)-tm*(.94+.106*sin(lane*2.4));
+ float x=p.x+.047*sin(8.*travel+lane)*v;
+ float sheet=fb(vec2(x*4.2,travel*3.6));
+ float strand=fb(vec2(x*26.,travel*6.2+lane));
+ float froth=fb(vec2(x*13.,travel*17.));
+ float aeration=smoothstep(.16,1.,v);
+ float light=.52*sheet+.29*strand+.19*froth;
  if(n.y<.5){
- float edge=min(u,1.-u)-.19*(foam-.42)-.24*v*(wind-.45);
- alpha=smoothstep(-.07,.21,edge)*(.41+.52*stream+.22*foam);
+ float edge=min(u,1.-u)+.38*(strand-.54)+aeration*.32*(froth-.5);
+ alpha=smoothstep(-.09,.24,edge)*(.38+.61*light+.19*aeration);
+ base=mix(vec3(.28,.46,.49),vec3(1.09,1.13,1.11),smoothstep(.21,.8,light+.16*aeration));
+ }else{
+ base=mix(vec3(.07,.25,.25),vec3(.88,.99,.98),smoothstep(.18,.8,light)*(.34+.72*v*v));
  }
- base=mix(vec3(.341,.524,.542),vec3(1.16,1.2,1.19),smoothstep(.32,1.04,.62*stream+.65*foam+.18*v));
- if(n.y>.5)base=mix(vec3(.085,.28,.28),base,.22+.51*smoothstep(-12.8,-9.9,p.z));
  }else if(k==8.)base*=.6+.58*fb(st*14.)+.33*noise2(st*54.);
  else if(k==0.){
  float fleck=fb(vec2(st.x*33.,p.y*.83));
@@ -597,6 +603,7 @@ function workshop(canvas) {
   bevel(4.913,-.216,.032,.027,brass,2);
   bevel(4.945,-.243,0,.05,rimWood,2);
   bevel(4.945,-.293,-.06,.032,rimWood,2);
+  box(0,-1.08,0,10.12,1.36,11.1,rock,4);
   box(0, -0.42, 0, 10.24, 0.19, 11.26, rock, 4);
   box(0, -0.39, 0, 10.38, 0.17, 11.4, [0.53, 0.54, 0.46], 4);
   patch(1, 1, wood, 1, (u, v) => [
@@ -817,10 +824,6 @@ function workshop(canvas) {
       [0.24, 0.32, 0.29],
     );
   }
-  patch(1, 1, rock, 6, (u, v) => [
-    [(u - 0.5) * 92, -1.68, (v - 0.5) * 92],
-    [0, 1, 0],
-  ]);
   function shore(x, y, z, w, l) {
     stone(x, y, z, w, y + 2.6, l, 26);
     for (let i = 0; i < 10; i++) {
@@ -855,13 +858,13 @@ function workshop(canvas) {
     }
   }
   function falls(x, y, z, width) {
-    for (let i = 0; i < 17; i++) {
-      let dx = x + width * (i / 16 - 0.5),
-        w = width * (0.019 + 0.096 * rnd()),
+    for (let i = 0; i < 23; i++) {
+      let dx = x + width * (i / 22 - 0.5),
+        w = width * (0.026 + 0.105 * rnd() ** 2),
         drift = rnd() * 0.3 - 0.15,
-        speed = 1.18 + 0.51 * rnd(),
+        speed = 1.03 + 0.57 * rnd(),
         height = y + 0.07 * rnd();
-      patch(6, 15, [1, 1, 1], 7, (u, v) => {
+      patch(3, 12, [1, 1, 1], 7, (u, v) => {
         let t = v * v;
         return [
           [
@@ -869,12 +872,12 @@ function workshop(canvas) {
               drift * t +
               w * (u - 0.5) * (1 + t * 0.75) +
               0.033 * sin(i + v * 12) * v,
-            height - (height + 2.03) * t,
+            height - (height + 2.26) * t,
             z -
-              0.66 * Math.exp(-v * 12) +
+              0.49 * Math.exp(-v * 10) +
               v * speed +
               0.037 * sin(u * 6 + i + v * 6) +
-              0.13 * cos(i),
+              0.13 * cos(i) - .15 * v,
           ],
           [0, 0, 1],
           [u + i, v],
@@ -1032,15 +1035,6 @@ function workshop(canvas) {
     let x = -5.17 + 0.25 * i;
     stone(x, 2.26 + rnd() * 0.09, -10.89, 0.49, 4.6, 0.58);
   }
-  patch(18, 14, rock, 7, (u, v) => [
-    [
-      -3.52 + (u - 0.5) * 2.84,
-      2.43 + 0.03 * sin(21 * u + 14 * v),
-      -13.9 + 3 * v,
-    ],
-    [0, 1, 0],
-    [u, v],
-  ]);
   const waterSeed = seed;
   for (let i = 0; i < 68; i++) rnd();
   for (let [x, y, z, w, s] of [
@@ -1073,6 +1067,21 @@ function workshop(canvas) {
     pts[i + 1] = -0.7 + (pts[i + 1] + 0.7) * 0.84;
   }
   const land = mesh();
+  patch(1, 1, rock, 6, (u, v) => [
+    [(u - 0.5) * 92, -1.68, (v - 0.5) * 92],
+    [0, 1, 0],
+  ]);
+  const poolMesh=mesh();
+  patch(18, 14, rock, 7, (u, v) => [
+    [
+      -3.52 + (u - 0.5) * 2.84,
+      1.93 + 0.035 * sin(21 * u + 14 * v),
+      -12.99 + 3.16 * v,
+    ],
+    [0, 1, 0],
+    [u, v],
+  ]);
+  const surface = mesh();
   // 透明水丝最后混合，后方岩石可透过水帘看到。
   seed = waterSeed;
   falls(-3.52, 2.41, -10.42, 2.95);
@@ -1233,7 +1242,7 @@ function workshop(canvas) {
   }
   function begin(cam, w, h, t, flash = [0, 0, 0], accent = [0, 0, 0]) {
     let ratio =
-      Math.min(devicePixelRatio>=1?Math.max(devicePixelRatio,1.35):devicePixelRatio, 3, Math.sqrt(4400000 / (w * h))) * (carried||window.turning ? quality*.72 : 1);
+      Math.min(devicePixelRatio>=1?Math.max(devicePixelRatio,1.35):devicePixelRatio, 3, Math.sqrt(4400000 / (w * h))) * (carried||window.turning ? quality*.72 : quality);
     if (
       canvas.width !== Math.round(w * ratio) ||
       canvas.height !== Math.round(h * ratio)
@@ -1246,6 +1255,7 @@ function workshop(canvas) {
     g.viewport(0, 0, canvas.width, canvas.height);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
     tableView = cam;
+    waterTime=t;
     sceneView = cam.scenery;
     useView = view => setView(view,w,h);
     useView(cam);
@@ -1253,7 +1263,7 @@ function workshop(canvas) {
     g.uniform3fv(slot.accent,accent);
     g.uniform1f(slot.tm, t);
   }
-  let sceneView, useView, tableView;
+  let waterTime=0, sceneView, useView, tableView;
   function setView(cam,w,h) {
     for (let [key, val] of Object.entries({
       eye: cam.eye,
@@ -1283,13 +1293,37 @@ void ma`+`in(){
 precision highp float;
 uniform highp sampler2D base,depthMap;
 uniform vec3 eye,rt,up,vw,flash,accent;
-uniform vec4 proj;
+uniform vec4 proj,waterProj;
+uniform vec3 waterEye,waterR,waterU,waterV;
+uniform float clockSec;
 out vec4 result;
 void ma`+`in(){
  ivec2 xy=ivec2(gl_FragCoord.xy);
  float d=texelFetch(depthMap,xy,0).r;
  gl_FragDepth=d;
  vec3 lit=texelFetch(base,xy,0).rgb;
+ // 由缓存深度还原潭面坐标。只在水面扰动折射和倒影，保留岸石轮廓。
+ vec2 size=vec2(textureSize(base,0));
+ vec2 nd=gl_FragCoord.xy*2./size-1.;
+ vec2 ray=(nd-waterProj.zw)/waterProj.xy;
+ vec3 wp=waterEye+(waterR*ray.x+waterU*ray.y-waterV)*(.1/(1.001-d));
+ if(abs(wp.y+1.68)<.003 && d<1.){
+   vec2 w=wp.xz;
+   float t=clockSec;
+   vec2 delta=w-vec2(-3.52,-8.19);
+   float dist=length(vec2(max(abs(delta.x)-.84,0.),delta.y));
+   float a=sin(w.y*18.-3.2*t+sin(w.x*3.7+w.y*4.-t));
+   float b=sin(w.x*8.+w.y*31.-4.6*t+1.8*a);
+   float wave=cos(12.*dist-5.6*t+.53*b)*exp(-dist*.54);
+   vec2 drift=vec2(.87*b,1.26*a+.65*b+wave*3.3);
+   vec2 st=(gl_FragCoord.xy+drift*size.y*.0017)/size;
+   float z=texture(depthMap,st).r;
+   if(abs(z-d)<.00009)lit=mix(lit,texture(base,st).rgb,.62);
+   lit+=vec3(.7,.94,1.)*(.021*a+.014*b+.092*wave);
+   lit+=vec3(.15)*smoothstep(1.79,2.,a+b);
+   lit=mix(lit,vec3(.88,.97,.94),clamp((.34+.21*b+wave*.4)*exp(-dist*.85),0.,1.));
+ }
+ if(dot(accent,accent)==0.){result=vec4(lit,1.);return;}
  vec2 uv=(gl_FragCoord.xy*2./vec2(textureSize(base,0))-1.-proj.zw)/proj.xy;
  vec3 p=eye+(rt*uv.x+up*uv.y-vw)*(.1/(1.001-d));
  float range=length(p-flash);
@@ -1310,7 +1344,7 @@ void ma`+`in(){
   g.linkProgram(composite);
   if(!g.getProgramParameter(composite,g.LINK_STATUS)) throw Error(g.getProgramInfoLog(composite));
   const loc = {};
-  for(const k of "base depthMap eye rt up vw flash accent proj".split(" "))
+  for(const k of "base depthMap eye rt up vw flash accent proj clockSec waterProj waterEye waterR waterU waterV".split(" "))
     loc[k]=g.getUniformLocation(composite,k);
   let stored, width, height, usable;
   function backdrop(key,cam,w,h,flash=[0,0,0],accent=[0,0,0]){
@@ -1318,6 +1352,7 @@ void ma`+`in(){
       board();
       if(sceneView) useView(sceneView);
       land();
+      poolMesh();
       if(sceneView) useView(cam);
     }
     if(key && sceneView) key += JSON.stringify(sceneView);
@@ -1350,6 +1385,13 @@ void ma`+`in(){
       stored=key;
     }
     g.useProgram(composite);
+    const shore=sceneView||cam;
+    g.uniform1f(loc.clockSec,waterTime);
+    g.uniform4f(loc.waterProj,2*shore.f/w,2*shore.f/h,2*shore.x/w-1,1-2*shore.y/h);
+    g.uniform3fv(loc.waterEye,shore.eye);
+    g.uniform3fv(loc.waterR,shore.r);
+    g.uniform3fv(loc.waterU,shore.u);
+    g.uniform3fv(loc.waterV,shore.v);
     g.uniform1i(loc.base,4);
     g.uniform1i(loc.depthMap,5);
     for(const [k,v] of Object.entries({eye:cam.eye,rt:cam.r,up:cam.u,vw:cam.v,flash,accent}))
@@ -1364,8 +1406,11 @@ void ma`+`in(){
     g.enable(g.BLEND);
     g.depthMask(false);
     if(sceneView) useView(sceneView);
+    g.depthMask(true);
+    surface();
+    g.depthMask(false);
     cascade();
-    for (let j = 0; j < 20; j++) {
+    for (let j = 0; j < 20; j += sceneView ? 2 : 1) {
       let a = j * 2.4,
         r = 10 + (j % 12);
       cloud(
@@ -1376,17 +1421,17 @@ void ma`+`in(){
         0.46,
       );
     }
-    for (let i = 0; i < 14; i++)
+    for (let i = 0; i < 14; i += 2)
       cloud(
         [
-          -5.06 + i * 0.24,
-          -1.46 + 0.19 * sin(t * 2 + i),
+          -5.06 + i * 0.24 + .28*sin(t*1.6+i),
+          -1.32 + 0.27 * sin(t * 2 + i),
           -7.74 + 0.27 * cos(i),
         ],
-        1.48 + 0.6 * sin(i * 3.5 + t),
+        2.32 + 0.79 * sin(i * 3.5 + t),
         0,
         0,
-        0.62,
+        0.81,
       );
     for (let i of [-1, 1])
       for (let j of [-1, 1])
