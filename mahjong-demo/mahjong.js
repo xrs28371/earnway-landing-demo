@@ -311,20 +311,23 @@ function endM(j, self) {
       btn("再来一局", "mah()", "primary") +
       btn("返回大厅", "home()"),
   );
-  roll(v, j < 0 ? 1260 : 3500);
+  const promoted = before !== level(0).split(" ")[0];
   victory(
     j,
     self,
     j < 0
       ? ""
       : seats[j] + (self ? " · 自摸" : " · " + seats[m.last[0]] + " 点炮"),
+    () => {
+      roll(v, 60);
+      let delay = j < 0 ? 800 : 830;
+      if (promoted) {
+        effect("晋级", null, delay);
+        delay += 1500;
+      }
+      if (completed) effect("任务完成", null, delay);
+    },
   );
-  let delay = j < 0 ? 2000 : 4270;
-  if (before !== level(0).split(" ")[0]) {
-    effect("晋级", null, delay);
-    delay += 1500;
-  }
-  if (completed) effect("任务完成", null, delay);
 }
 function recommend() {
   let h = M.h[0],

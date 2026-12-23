@@ -123,18 +123,23 @@ function renderTable(cmd, listen) {
   }
   delete M.fetch;
 }
-function victory(j, self, caption) {
+function victory(j, self, caption, onSettle) {
   let faces = j < 0 ? [27, 28, 29, 30] : M.h[j].concat(M.open[j].flat());
   resultView(faces);
-  const holdMs = j < 0 ? 1200 : 3440;
   modal.classList.add("reveal");
   modal.onclose = () => {
     modal.classList.remove("reveal");
   };
-  if (j < 0) effect("流局", { faces });
-  else {
-    effect("胡", { faces, caption });
-    effect(self ? "自摸" : "点炮", { faces: [self ? M.newTile : M.h[j].at(-1)] }, 2010);
+  if (j < 0) {
+    effect("流局", { faces });
+    effect("结算", null, scores.流局, onSettle);
+    return;
   }
-  effect("结算", null, holdMs);
+  const tile = self ? M.newTile : M.h[j].at(-1);
+  effect("胡", { faces, caption, tile, seat: j });
+  // 从第二段真正开始时计时，慢帧也给自摸留足完整时长。
+  effect(self ? "自摸" : "点炮", {
+    faces: [tile],
+    seat: self ? j : M.last[0],
+  }, scores.胡, () => effect("结算", null, scores.自摸 + 10, onSettle));
 }

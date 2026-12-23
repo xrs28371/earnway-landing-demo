@@ -23,18 +23,31 @@ let cues = [],
   epoch = 0;
 function clearEffects() {
   epoch++;
+  resetLight();
   hush();
   for (const f of cues) f.tag?.remove();
   cues = [];
 }
-function effect(word, data, delay = 0) {
+function effect(word, data, delay = 0, onStart) {
   if (delay) {
     const id = epoch,
       owner = modal.open ? modal.firstChild : null;
-    return setTimeout(() => {
-      if (id === epoch && (!owner || (owner.isConnected && modal.open)))
+    // 胡牌最后一帧可直接交给下一段，避免慢机在两段之间重画空桌。
+    const lead = (word === "自摸" || word === "点炮")
+      ? cues.find(f => f.word === "胡") : null;
+    const start = () => {
+      if (lead) lead.follow = null;
+      if (id === epoch && (!owner || (owner.isConnected && modal.open))) {
         effect(word, data);
-    }, delay);
+        onStart?.();
+      }
+    };
+    const handle = setTimeout(start, delay);
+    if (lead) lead.follow = () => {
+      clearTimeout(handle);
+      start();
+    };
+    return handle;
   }
   const f = { word, ms: 0, u: 0, start: performance.now(), ...data };
   if (word === "结算") {
@@ -53,6 +66,14 @@ function effect(word, data, delay = 0) {
     let tag = (f.tag = document.createElement("b"));
     tag.className = "caption";
     tag.textContent = word;
+    if (studio.ok && accents[word] && !quietView.matches) {
+      tag.classList.add("brush");
+      tag.replaceChildren(...Array.from(word, ch => {
+        const glyph = document.createElement("i");
+        glyph.textContent = ch;
+        return glyph;
+      }));
+    }
     if (f.caption) {
       let sub = document.createElement("small");
       sub.textContent = f.caption;
@@ -63,16 +84,19 @@ function effect(word, data, delay = 0) {
   }
   playCue(word, [0, 0.61, 0.07, -0.61][f.seat] || 0, f.faces?.length);
   if (studio.ok) {
+    if (cues.length >= 8) cues.shift().tag?.remove();
     cues.push(f);
     studio.invalidate();
   }
   return f;
 }
 function tickCues(now) {
+  let follow;
   cues = cues.filter((f) => {
     f.ms = Math.max(0, now - f.start);
     f.u = clip(f.ms / scores[f.word]);
     if (f.u === 1) {
+      if (f.follow) follow = f.follow;
       f.tag?.remove();
       return false;
     }
@@ -82,6 +106,7 @@ function tickCues(now) {
     }
     return true;
   });
+  follow?.();
 }
 function worldCue(f, g) {
   let {
@@ -185,20 +210,24 @@ function worldCue(f, g) {
           y += fall(beat)+.23*S(PI*clip((m-beat)/78));
           tilt -= .63*lift(beat);
         } else if (word === "暗杠") {
-          const fold = lift(449,410);
+          const fold = lift(i<2?400:530,390);
           z -= 4*fold;
           x *= 1+.7*fold;
           yaw = side*fold*.64;
           tilt += fold*1.92;
         } else {
-          const latch = lift(498,245);
+          const latch = lift(478,245);
           if (i===3) {
             x -= 3.3*latch;
             y += 2.4*latch;
             tilt -= latch;
           } else x += .82*latch;
         }
-        hero(t,x,y,z,1.55,yaw,tilt,roll);
+        const surge = S(PI*clip((m-accents[word][0]+120)/320))*settle;
+        const size = 1.55+.42*surge;
+        x *= size/1.55;
+        if(u<.73) shade(x,z,2*size,2.5*size,.28,.65/(1+Math.abs(y-1.96)));
+        hero(t,x,y+.21*surge,z,size,yaw,tilt,roll);
       });
       if (word==="明杠" && m>370)
         hero(f.extra,4.9,2+fall(641),1,1.25*settle,lift(641)*PI);
@@ -206,13 +235,17 @@ function worldCue(f, g) {
     }
     case "听牌":
       faces.forEach((t,i) => {
-        const d = i-(faces.length-1)*.5, open = 1-lift(397,397)**2;
+        const d = i-(faces.length-1)*.5, open = 1-lift(369,369)**2;
         hero(t,d*Math.min(1.8,12/faces.length)*open,
           1.25+wave*1.2,.6-.09*d*d,Math.min(1.6,11/faces.length),-.08*d,-.64,.07*d*open);
       });
       break;
     case "胡": {
+      const rise = clip((m-986)/264);
       const spread = (1-lift(390,390)**3)*fade;
+      if (rise) {
+        hero(f.tile ?? faces.at(-1),0,3.15+rise*1.2,3,3.34*rise+.55*S(PI*clip((m-1250)/170)),PI*(1-rise),-.36,-.09);
+      }
       // 胡牌时先展漆木托板，再按手牌顺序翻开两列。
       box(0,.96,0,13.3*spread,.42,6.5,oak,1);
       for (const side of sides) {
@@ -238,7 +271,7 @@ function worldCue(f, g) {
         0,
         2.4 + wave,
         1.23,
-        2.64,
+        3.6 + .4*wave,
         PI * lift(317, 317),
         -0.51,
         0.14,
@@ -246,7 +279,7 @@ function worldCue(f, g) {
       break;
     case "点炮":
       shade(0,1.73,3,3.6,.27,.71);
-      hero(faces[0], 0, 2.55 + fall(246) - u * u * 2, 1.73, 1.67, 0, -0.43, -u);
+      hero(faces[0], 0, 2.55 + fall(246) - u * u * 2, 1.73, 2.35, 0, -0.43, -u);
       break;
     case "流局":
       for (let i = 0; i < 5; i++)
@@ -293,5 +326,236 @@ function worldCue(f, g) {
         );
       put(bone, 1.46, 1.73 + fall(602), 0.42, 1.71, 1.27, 1.71, red, 1);
       break;
+  }
+}
+
+// 第一记重音、反射色、镜头推进量
+const accents = {
+  碰:[230,"#ff641c",.047], 吃:[281,"#35ffcb",.019],
+  明杠:[352,"#ffaf18",.064], 暗杠:[410,"#a27bff",.038],
+  补杠:[478,"#ff8645",.043], 听牌:[369,"#73dcff",.009],
+  胡:[1250,"#ffa017",.12], 自摸:[317,"#ffab2e",.086],
+  点炮:[246,"#ff3028",.05]
+};
+let lampSwing=0, lightLayer, lanterns=[], litSeat;
+function resetLight(){
+  lampSwing=0;
+  if(!lightLayer) return;
+  lightLayer.remove();
+  $("#world").style.transform="";
+  if(litSeat) litSeat.style.boxShadow=litSeat.style.filter=litSeat.style.scale="";
+  litSeat=null;
+}
+function paintLight(world,rackH,software){
+  let f;
+  for (const cue of cues) {
+    if (!accents[cue.word]) continue;
+    if (f && cue.word === "听牌") continue;
+    f = cue;
+  }
+  for (const cue of cues)
+    if (cue.tag && accents[cue.word]) cue.tag.style.visibility = cue === f ? "" : "hidden";
+  if(!page || !f || quietView.matches){
+    if(lightLayer?.isConnected) resetLight();
+    return;
+  }
+  if(!lightLayer) {
+    lightLayer=document.createElement("canvas");
+    lightLayer.id="light";
+  }
+  if(!lightLayer.isConnected) world.after(lightLayer);
+  const {word,ms:m,u,tag}=f, [beat,color,zoom]=accents[word];
+  const W=world.clientWidth,H=world.clientHeight, usable=H-rackH;
+  const narrow=W<H, unit=Math.min(W/25.3,usable/(narrow?16.6:18.6));
+  const cy=usable*(narrow?.605:.666), dt=m-beat;
+  const tail=clip((1-u)*4), fade=tail*tail*(3-2*tail), build=clip(m/beat), power=build*fade;
+  const blast=dt<0?0:Math.exp(-dt/210)*fade;
+  const win=word==="胡", sun=word==="自摸", dark=word==="暗杠";
+  const hit=blast*S(dt*.088)*Math.exp(-Math.max(dt,0)/114);
+  const slide=word==="吃"?S(u*2*PI)*.26:word==="碰"?hit*.38:0;
+  const bump=word==="点炮"?hit*.55:win?hit*.42:word==="明杠"?-.36*blast:word==="补杠"?.23*hit:0;
+  const scale=1+zoom*(dark?S(PI*u):win?power:sun?S(PI*u)**.6:power*.53+blast*.47);
+  world.style.transformOrigin="50% "+cy+"px";
+  world.style.transform="translate("+slide*unit+"px,"+bump*unit+"px) scale("+scale+")";
+  const seat=$(".seat.s"+(f.seat||0));
+  if(litSeat && seat!==litSeat) litSeat.style.boxShadow=litSeat.style.filter=litSeat.style.scale="";
+  litSeat=seat;
+  if(seat){
+    if(software) seat.style.boxShadow="0 0 "+(14*power)+"px "+color;
+    else seat.style.filter="brightness("+(1+.52*blast)+") drop-shadow(0 0 "+(12*power)+"px "+color+")";
+    seat.style.scale=1+.09*blast;
+  }
+  if(tag){
+    tag.style.setProperty("--lit",color);
+    if(software) tag.style.filter="drop-shadow(0 3px 1px #311309)";
+    if (win && f.caption) {
+      const sub = tag.querySelector("small");
+      sub.style.top = "50%";
+      sub.style.transform = "rotate(8deg) translateY("+unit*9.22+"px) scale(.8)";
+    }
+    tag.style.opacity=fade;
+    const small=word==="听牌"?.52:word==="吃"?.8:win?1.34:1;
+    tag.style.transform="rotate("+(sun?0:word==="点炮"?13:-8)+"deg) scale("+small+")";
+    tag.style.top=(world.offsetTop+cy-unit*(win?9:sun?8.7:7.3))+"px";
+    tag.querySelectorAll("i").forEach((g,i)=>{
+      const v=clip((dt+145-i*94)/145);
+      g.style.opacity=v;
+      g.style.transform=word==="吃"?"translateX("+(-120*(1-v))+"%)":
+        "scale("+(1+(1-v)**2*1.4+.14*blast)+")";
+    });
+  }
+  const c=lightLayer.getContext("2d",{willReadFrequently:true}), res=Math.min(1,(software?760:980)/W);
+  if(lightLayer.width!==Math.round(W*res)||lightLayer.height!==Math.round(H*res)){
+    lightLayer.width=Math.round(W*res);
+    lightLayer.height=Math.round(H*res);
+  }
+  lightLayer.style.height=H+"px";
+  lightLayer.style.top=world.offsetTop+"px";
+  c.setTransform(res,0,0,res,0,0);
+  c.clearRect(0,0,W,H);
+  c.globalCompositeOperation="source-over";
+  function glow(x,y,r,h,t,a){
+    c.save();c.translate(x,y);c.scale(r,h);
+    const g=c.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,t);g.addColorStop(.36,t+"80");g.addColorStop(1,t+"00");
+    c.fillStyle=g;c.globalAlpha=clip(a);c.fillRect(-1,-1,2,2);c.restore();
+  }
+  function stroke(path,t,w,a){
+    c.strokeStyle=t;c.lineWidth=w;c.globalAlpha=clip(a);c.stroke(path);
+  }
+  function halo(x,y,r,h,a,t=color){
+    let p=new Path2D();
+    p.ellipse(x,y,r,h,0,0,2*PI);
+    stroke(p,t,.24,a*.28);stroke(p,t,.064,a);stroke(p,"#fffddd",.025,a);
+  }
+  const dim=(win?.72:dark?.64:word==="点炮"?.46:sun?.09:.24)*clip(m/220)*fade;
+  c.fillStyle=dark?"#0e042a":"#100a13";c.globalAlpha=dim;c.fillRect(0,0,W,H);
+  c.setTransform(res*unit,0,0,res*unit,res*W/2,res*cy);
+  c.globalCompositeOperation="lighter";
+  const intensity=sun?1:win?.6:.24;
+  glow(0,-10,13,8,color,power*intensity*.68);
+  lampSwing=S(dt*.017)*blast*.61;
+  for(const [x,y,k] of lanterns){
+    const X=(x-W/2)/unit*scale+slide,Y=(y-cy)/unit*scale+bump;
+    const swing=lampSwing*k/unit;
+    glow(X+swing,Y,4,4,color,intensity*power);
+    glow(X+swing,Y,k/unit*1.3,k/unit*1.65,"#ffde74",power*intensity);
+  }
+  glow(0,.3,8,1.55,color,.31*power);
+  glow(0,-1.8,6,.28,"#fff0aa",.65*blast);
+  // 长短不等的尖锋，中心给牌面留白。
+  function fan(n,r,start,end,y,t,a){
+    for(let i=0;i<n;i++){
+      const angle=start+(end-start)*(i+.18*S(i*37))/n;
+      const d=r*(.66+.32*C(i*81+.4)), b=.026+.12*(.5+.5*S(i*11));
+      c.save();c.translate(0,y);c.rotate(angle);
+      c.fillStyle=i%4?t:"#fffbd4";c.globalAlpha=clip(a*(.58+.36*C(i*25)));
+      c.beginPath();c.moveTo(2,0);c.lineTo(4,-b);c.lineTo(d,0);c.lineTo(4,b);c.fill();c.restore();
+    }
+  }
+  const e=clip(dt/450);
+  switch(word){
+    case "碰":
+      for(const s of [-1,1]){
+        const x=s*(1.1+5*(1-build)**2);
+        glow(x,-1.6,1,3,"#fff6ae",blast+.32*power);
+        glow(x,-1.6,10,.11,color,power);
+      }
+      fan(47,12+e*9,0,2*PI,-1.6,color,blast);
+      halo(0,.1,3+13*e,.7+3*e,blast);
+      break;
+    case "吃":
+      for(let i=0;i<15;i++){
+        const p=new Path2D(), y=i*.057, x=-14+31*clip((m-i*5)/560);
+        for(let j=-16;j<x;j+=.23)
+          p.lineTo(j,y-.55+1.32*S(j*.39-m*.007+i*.12)-.016*j*j);
+        stroke(p,i%4?color:"#dcfffa",i%4?.055:.032,power*(i%4?.34:.83));
+      }
+      for(let i=0;i<3;i++){
+        const v=clip((dt-i*90)/400);
+        halo((i-1)*1.8,0,2.8*v,.55*v,S(v*PI)*fade);
+      }
+      break;
+    case "明杠":
+      for(let i=0;i<4;i++){
+        const x=(i-1.5)*2, v=clip((m-202-i*47)/150);
+        glow(x,-5*v,1.4,8*v+.01,color,v*fade*.53);
+        glow(x,-5*v,.15,11*v+.01,"#fff8ab",v*fade);
+      }
+      fan(29,21,-2.48,-.65,0,color,blast);
+      halo(0,0,5+8*e,1+2*e,blast);
+      break;
+    case "暗杠":
+      for(let i=0;i<5;i++){
+        const r=4.7+9*(1-build)+i*.37+e*4;
+        c.save();c.rotate(.55*S(u*5+i*.26));
+        halo(0,-1,r,r*.59,power*(1-i*.15));c.restore();
+      }
+      glow(0,-5,.52,11,"#ffcc55",blast);
+      fan(19,12,-1.95,-1.2,-2,"#ffc64d",blast);
+      break;
+    case "补杠":
+      for(let i=0;i<6;i++){
+        const p=new Path2D();
+        p.moveTo(-5,.2+i*.11);p.lineTo(3,.2+i*.11);p.lineTo(3+i*.14,-13);
+        stroke(p,i%2?color:"#fff3a4",.055,power);
+      }
+      glow(3,-2,1.4,9,"#ffb626",blast);
+      for(let i=0;i<3;i++) halo(3,-6*e+i,2,.45,blast);
+      break;
+    case "听牌":
+      for(const b of [0,78,369]){
+        const v=clip((m-b)/500);
+        halo(0,-1,7-5*v,3.5-2.5*v,.6*S(v*PI)*fade);
+        glow(0,-2,3,2,color,.24*S(2*PI*v)**2*fade);
+      }
+      break;
+    case "点炮":
+      for(const s of [-1,1]){
+        const p=new Path2D();
+        p.moveTo(s*12,-12);p.lineTo(s*2.4,-5);p.lineTo(s*3,-5);p.lineTo(-s*6,3);
+        stroke(p,color,.65,blast);stroke(p,"#fff4da",.072,power);
+      }
+      fan(24,14,0,PI,-2,color,blast);
+      break;
+    case "胡":
+      c.globalCompositeOperation="source-over";
+      for(const s of [-1,1]){
+        for(let j=0;j<26;j++){
+          const p=new Path2D(), reach=(7+9*power+2*S(j*89))*clip(m/940);
+          p.moveTo(s*2,1+j*.04);
+          p.bezierCurveTo(s*8,-5+j*.23,s*9,3-j*.21,s*reach,-6+3*S(u*6+j*.12)+.6*C(j*43));
+          stroke(p,j%4?"#170e18":"#ffc353",j%4?.48:.045,power*.87);
+        }
+      }
+      c.globalCompositeOperation="lighter";
+      fan(64,19,-PI,0,-2,color,.38*power+blast);
+      for(let i=0;i<3;i++) halo(0,.4,6+e*9+i*.55,1+e*3+i*.22,blast);
+      glow(0,-3,10,.17,"#fffed2",blast);
+      break;
+    case "自摸":
+      fan(76,23+4*S(PI*u),0,2*PI,-3,"#ffcc58",power*.93);
+      for(let i=0;i<5;i++){
+        const v=clip((m-326-i*91)/770);
+        halo(0,0,3+13*v,1+4*v,S(v*PI)*fade,i%2?"#fffacd":color);
+      }
+      for(let i=0;i<12;i++){
+        const p=new Path2D();
+        p.ellipse(0,0,1.25,3.5,i*PI/6,0,PI*2);
+        c.save();c.translate(0,-3);c.rotate(u*.6+i*PI/6);
+        c.translate(0,5*power);c.rotate(-i*PI/6);
+        stroke(p,"#ffe38a",.06,power*.74);c.restore();
+      }
+      glow(0,-12,10,10,"#fff8c4",power*.61);
+      break;
+  }
+
+  // 在暗场和墨浪里给立起的牌面留一道透光口。
+  c.globalCompositeOperation="destination-out";
+  if(win){
+    glow(0,-1.6,9,3.4,"#ffffff",.76*fade);
+    glow(0,-3.65,4.5,6.4,"#ffffff",clip((m-990)/240)*fade);
+  }else if(dark || sun || word==="点炮"){
+    glow(0,-2,dark?7:3.6,4.1,"#ffffff",.87*power);
   }
 }

@@ -1426,7 +1426,7 @@ void ENTRY(){
       }
       const [lx, ly, lz, u] = lamps(game, narrow);
       for (let s of [-1, 1]) {
-        let x = s * lx,
+        let x = s * lx + (game && !economy ? lampSwing : 0),
           y = ly + S(t * 1.3 + s) * 0.05;
         put(
           rod,
@@ -1995,6 +1995,14 @@ void ENTRY(){
     const roomWidth = Math.max(28, (narrow ? 24 : 27.4)*w/usable)*orbitScale;
     camera(0,0,0,y,clip((narrow ? .33 : .321)+x,.17,1.54),roomWidth,roomWidth/ratio,44,0,1-2*(center-(narrow ? 3 : 3.2)*w/roomWidth)/h);
     gl.uniform4f(loc("framing"),1/99,-1/53,.56,.64-7/53);
+    if (lightLayer && lightLayer.isConnected) {
+      function project(X,Y,Z) {
+        const { b, dist, dy } = view;
+        const k = w / roomWidth * dist / (dist-b[6]*X-b[7]*Y-b[8]*Z);
+        return [w/2+k*(b[0]*X+b[1]*Y+b[2]*Z), h*(1-dy)/2-k*(b[3]*X+b[4]*Y+b[5]*Z),k];
+      }
+      lanterns = [-1,1].map(s => narrow ? project(s*10.15,8.8,-15) : project(s*12,9,-13.25));
+    }
     backdrop(
       t,
       narrow,
@@ -2116,6 +2124,18 @@ void ENTRY(){
             const drift = .028*Math.exp(-dt/29);
             const rx = x+(X-x)*(r+b*drift), rz = z+(Z-z)*(r+b*drift);
             const spin = S(b*PI);
+            if (dt && dt < 128) {
+              const pulse = dt < 72 ? dt/72 : (dt-72)/56;
+              put(hoop,x,.06,z,(1.3+2*pulse)*u,.6*(1-pulse),(1.3+2*pulse)*u,gold,3);
+              for(let j of [-1,1]) {
+                const [sx,sz] = place(i,j*.46*u,.74*u);
+                box(x+sx,.044,z+sz,.036*(1-pulse),.032,(1-pulse)*1.25,gold,3,a);
+              }
+            }
+            if (spin>.1) for(let j of [-1,1]){
+              const [sx,sz] = place(i,j*.48*u,.45);
+              box(rx+sx,.32+height,rz+sz,.034*spin,.04,1.62*spin,0xffe9ac,3,a);
+            }
             shade(rx,rz,1.52*u+.33*height,1.9*u+.39*height,.031,.72/(1+height*4),a);
             piece(t,rx,.315*u+height,rz,u+r*.18,a+.18*spin,
               -PI/2*(1-r*r)+hop*.41,spin*.19-hop*.23);
@@ -2267,7 +2287,7 @@ void ENTRY(){
           : deal
             ? clip((deal.ms - Math.floor(k / 4) * 194) / 242)
             : draw && k === M.drawIndex && M.drawn
-              ? 1 - (1-clip(draw.ms / 248))**2
+              ? clip(draw.ms / 248)
               : 1;
       if (!b) return;
       if (!result && held?.k === k) {
@@ -2284,8 +2304,15 @@ void ENTRY(){
               : sel
                 ? -0.056
                 : 0.081 + 0.018 * C(17 * k)) +
-          (1 - b) * (deal ? PI : .52),
+          (1 - b) * (deal ? PI : 1.28),
         roll = 0.08 * S(PI * b) + (lift ? -0.09 : 0);
+      if (!result && draw && k===M.drawIndex && M.drawn && !quietView.matches) {
+        const bounce = clip((draw.ms-248)/48);
+        y += .09*4*bounce*(1-bounce);
+        const trail = S(PI*b)+.75*(1-bounce)*b;
+        if(trail>.01) for(const s of [-1,1])
+          box(x+s*.49+.36*(1-b),y-.35,z+.33,.038*trail,1.45*trail,.035,0xffe4a3,3);
+      }
       piece(
         t,
         x + (1 - b) * (deal ? 0 : .36),
@@ -2456,9 +2483,10 @@ void ENTRY(){
             Math.sqrt((verySlow ? 137000 : 445000) / w / h),
           )
         : Math.min(
-            Math.max(1.3, devicePixelRatio),
+            // 软光栅保持原生像素密度，避免持续超采样和动作切换时重建静景。
+            software ? 1 : Math.max(1.3, devicePixelRatio),
             economy ? 2.5 : 3,
-            Math.sqrt((economy ? 1900000 : 3700000) / w / h),
+            Math.sqrt((software ? 1450000 : economy ? 1900000 : 3700000) / w / h),
           )
       : Math.min(
           Math.max(1.19, devicePixelRatio * 1.18),
@@ -2500,6 +2528,7 @@ void ENTRY(){
     gl.uniform1i(loc("wool"), 2);
     tris = 0;
     tickCues(now);
+    paintLight(canvas, handHeight(w,h), software);
     let t = quietView.matches ? 0 : now / 1000;
     gl.uniform1f(loc("time"), t);
     gl.uniform2f(loc("size"), W, H);
@@ -2631,7 +2660,7 @@ void ENTRY(){
     lastDraw = now;
     dirty = false;
     render(now);
-    if (software && page && cues.some(f => f.word === "摸牌" || f.word === "发牌" || f.word === "洗牌")) {
+    if (software && page && cues.some(f => accents[f.word] || f.word === "摸牌" || f.word === "发牌" || f.word === "洗牌")) {
       pendingFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       gl.flush();
     }
