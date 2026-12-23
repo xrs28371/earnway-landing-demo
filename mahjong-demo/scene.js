@@ -116,7 +116,7 @@ function renderTable(cmd, listen) {
       seat,
       group,
       faces: group.closed ? group.map(() => -1) : group,
-      extra: seat ? -1 : h[0].at(-1),
+      extra: seat ? -1 : M.newTile,
     });
     delete M.move;
     delete M.take;
@@ -134,7 +134,7 @@ function victory(j, self, caption) {
   if (j < 0) effect("流局", { faces });
   else {
     effect("胡", { faces, caption });
-    effect(self ? "自摸" : "点炮", { faces: [M.h[j].at(-1)] }, 2010);
+    effect(self ? "自摸" : "点炮", { faces: [self ? M.newTile : M.h[j].at(-1)] }, 2010);
   }
   effect("结算", null, holdMs);
 }

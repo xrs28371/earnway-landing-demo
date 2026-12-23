@@ -74,7 +74,22 @@ function mount() {
       root.classList.toggle("wide", state.large);
       studio.invalidate();
     };
-    fixed.parentNode.append(large);
+    const sort = document.createElement("button");
+    const label = () => {
+      sort.ariaPressed = String(autoSort);
+      sort.textContent = "自动排序" + (autoSort ? "开" : "关");
+    };
+    label();
+    sort.onclick = () => {
+      if (M.mode === "end") return;
+      autoSort = !autoSort;
+      try { localStorage.setItem("mj.sort",autoSort ? "on" : "off"); } catch {}
+      label();
+      arrange();
+      if (M.mode === "deal") studio.invalidate();
+      else showM();
+    };
+    fixed.parentNode.append(large,sort);
   }
   function release() {
     if (!page)

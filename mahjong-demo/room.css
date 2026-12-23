@@ -596,29 +596,28 @@ body:not(.flat) .commands,body:not(.flat) .felt .s0 {bottom:calc(var(--rackH) + 
   .felt .s2 {left:2%;translate:0;top:16%}
 }
 @media(max-aspect-ratio:1/1){
-  body:not(.flat):has(.felt) {--head:36px}
-  .felt .strip,.felt .tools {top:0;padding:0 3px;border-radius:8px}
-  body:not(.flat) .felt .seat {top:calc(var(--edge) - 27px);padding:2px 5px;font-size:11px;gap:3px}
-  .felt .seat .avatar {width:18px;height:18px;font-size:13px}
-  .felt .seat small {display:inline;margin-left:3px;font-size:9px}
-  .felt .seat span {max-width:none}
-  body:not(.flat) .commands {padding:2px 7px}
+ body:not(.flat) .felt .seat {top:var(--seats)}
+ .felt .lens button,.felt .lens .enlarge {min-width:0;padding:0 2.7vw;font-size:min(3.35vw,14px)}
 }
-@media(min-aspect-ratio: 17/10) and (min-width:1100px) {
-  body:not(.flat) .felt .seat {left:auto;right:1%;translate:0;bottom:auto}
-  .felt .s2 {top:14%}
-  .felt .s3 {top:29%}
-  .felt .s1 {top:44%}
-  body:not(.flat) .felt .s0 {top:59%}
-  .felt .tools {right:1%}
-  .felt .strip {left:1%;top:calc(var(--rackH) + 26%)}
+@media(min-aspect-ratio: 1/1){
+ body:not(.flat) .felt .seat {left:auto;right:2%;translate:0;bottom:auto}
+ .felt .s2 {top:14%}
+ .felt .s3 {top:27%}
+ .felt .s1 {top:40%}
+ body:not(.flat) .felt .s0 {top:53%}
+ .felt .strip {left:1%;top:12%}
+ .felt .commands {left:2%;translate:0;max-width:26%}
 }
-@media(max-aspect-ratio:1/1) and (max-width:699px) {
-  body:not(.flat):has(.felt) header {pointer-events:none}
-  body:not(.flat):has(.felt) .bar > :not(.sound) {display:none}
-  body:not(.flat):has(.felt) .bar .sound {pointer-events:auto;position:absolute;right:1%;font-size:12px;padding:4px}
-  body:not(.flat):has(.felt) #app {position:relative;z-index:3}
-  .felt .strip,.felt .tools {position:fixed;top:2px;border:0;background:none;box-shadow:none}
-  .felt .tools {right:15%}
-  .felt .tools button,.felt .strip button {padding:7px 1.15vw}
+/* 横排题签落在两张茶几之间。 */
+.felt ~ .caption {
+  top: 27%;
+  font-size: clamp(26px, 4.3vmin, 38px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.felt ~ .caption small {font-size: 13px}
+@media (orientation: landscape) {
+  .felt ~ .caption {top: 43%;left: 19%}
 }

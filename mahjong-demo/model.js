@@ -1250,10 +1250,10 @@ void ENTRY(){
     const short = clip((790 - innerHeight) / 125);
     const pos = game
       ? [
-          narrow ? 9.75 : 10,
-          narrow ? 6.45 : 8,
+          narrow ? 10.15 : 12,
+          narrow ? 8.8 : 9,
           narrow ? -15 : -13.25,
-          narrow ? 1.14 : 1.5,
+          narrow ? 1.65 : 1.7,
         ]
       : narrow
         ? [2.94, 4.03 - 1.92 * short, -4, 0.62 - 0.17 * short]
@@ -1271,7 +1271,7 @@ void ENTRY(){
     const quick = moving || program === glide;
     if (mask & 8) lamps(game, narrow);
     const z = game ? -23 : -7,
-      span = game ? (narrow ? 32 : 37) : narrow ? 5.7 : 12,
+      span = game ? 16 : narrow ? 5.7 : 12,
       top = game ? 19 : 8.6;
 
     if (!(mask & 8)) {
@@ -1320,7 +1320,7 @@ void ENTRY(){
         box(x, top - 1.28, z, span, 0.18, 0.24, oak, 1);
       }
       if (game) {
-        const cx = narrow ? -11 : -13,
+        const cx = narrow ? -6 : -7,
           cz = z + 1.83;
         box(cx, -10.8, cz, 3.25, 15.92, 2.67, ink, 1);
         box(cx, -2.83, cz, 4.34, 0.24, 3.53, oak, 1);
@@ -1330,7 +1330,7 @@ void ENTRY(){
       }
       // 竹节随主竿逐段转向，枝叶从节上生出。
       for (let j = 0; j < (quick ? 4 : 8); j++) {
-        let x = (game ? (narrow ? -11 : -13) : narrow ? -4.4 : -9.4) + (j - 3.5) * 0.33,
+        let x = (game ? (narrow ? -6 : -7) : narrow ? -4.4 : -9.4) + (j - 3.5) * 0.33,
           y = -1.7,
           Z = z + 1.8 + C(j * 4) * 0.65;
         for (let i = 0; i < 5 + (j % 4); i++) {
@@ -1567,7 +1567,7 @@ void ENTRY(){
       // 窗外石拱桥，沿弧长铺栏杆，桥身下留船孔。
       for (let j = -18; j <= 18; j++) {
         let x = j * 0.86,
-          y = -2.52 - 0.018 * x * x,
+          y = (narrow ? -2.52 : -.94) - 0.018 * x * x,
           a = -0.036 * x;
         box(x, y, -37, 0.91, 0.63, 3.5, 0x70796e, 6.5, 0, 0, a);
         for (let side of [-1, 1]) {
@@ -1606,8 +1606,8 @@ void ENTRY(){
       }
       for (let s of [-1, 1]) {
         // 桌后两角的高足茶几
-        const x = s * (narrow ? 9.5 : 8.1),
-          z = narrow ? -18.5 : -10,
+        const x = s * (narrow ? 9.4 : 12),
+          z = -14.8,
           glaze = 0xc1e4d8;
         box(x, 0.18, z, 6.6, 0.49, 4.42, oak, 1);
         box(x, -0.15, z, 6.13, 0.22, 4.1, ink, 1);
@@ -1855,7 +1855,7 @@ void ENTRY(){
     until = 0,
     dimensions = "",
     sceneryTris = 0;
-  function backdrop(t, narrow, key, now) {
+  function backdrop(t, narrow, key, now, setTableCamera) {
     if (moving) {
       // 只缓存世界坐标实例，每个角度仍重新投影并做深度测试。
       if (
@@ -1886,7 +1886,7 @@ void ENTRY(){
     }
     let w = canvas.width,
       h = canvas.height;
-    if (saved !== key || now > until) {
+    if (saved !== key || (now > until && !cues.length)) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, still);
       if (dimensions !== w + "," + h) {
         dimensions = w + "," + h;
@@ -1909,6 +1909,11 @@ void ENTRY(){
       roomModel(t, true, narrow);
       flush();
       sceneryTris = tris - before;
+      // 固定机位下桌框和绒面不随摸打改变，一并存入静景。
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      setTableCamera(0);
+      board();
+      flush();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       saved = key;
       until = now + (quietView.matches ? Infinity : verySlow ? 8500 : 3600);
@@ -1917,52 +1922,37 @@ void ENTRY(){
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
   }
-  function table(t, ratio, now) {
+  function table(t, ratio, now, recoil) {
     let { y, x, zoom } = orbitState;
     const narrow = ratio < 1;
     const h = canvas.clientHeight, w = h * ratio;
-    const wide = ratio > 1.85;
-    const inset = narrow ? 104 : wide ? 10 : 60;
-    const rackHeight = handHeight(w, h);
-    const space = Math.max(h * 0.42, h - rackHeight - inset - (narrow ? 47 : 0));
-    const turn = Math.abs(S(2*y));
-    const width = Math.max(21.75, (narrow ? 20.3 : wide ? 16.3 : 18.4) * w / space) * (1 + turn * 0.31) / zoom,
-      height = width / ratio;
-    const center = inset + space / 2 + (narrow ? 28 : wide ? 24 : 6);
-    const shift = wide ? .28 * (1 - clip(Math.hypot(x,y) * 1.65)) : 0;
-    $(".left").style.left = (50+50*shift)+"%";
-    const edge = center - 9.85 * w / width;
-    $(".felt").style.setProperty("--edge", edge + "px");
-    $(".left").style.top = center + "px";
-    const setTableCamera = () => camera(
-      0, 0, 0, y,
-      Math.min(1.54, (narrow ? 1.29 : wide ? 0.91 : 1.02) + x),
-      width, height, wide ? 56 : 44, shift, 1 - 2 * center / h,
-    );
-    // 窗前低机位与俯视牌桌分层。转动时逐渐合回同一机位。
-    const blend = clip(Math.hypot(x,y) / .85);
-    const mixView = (a,b) => a + (b-a)*blend;
-    const roomWidth = mixView(narrow ? 27 : 74, width);
-    const sill = narrow ? edge - 38 : h * .43;
-    camera(0,0,mixView(-23,0),y,
-      mixView(narrow ? .257 : .29, Math.min(1.54,(narrow ? 1.29 : wide ? .91 : 1.02)+x)),
-      roomWidth,roomWidth/ratio,mixView(55,wide ? 56 : 44),
-      mixView(wide ? -.59 : 0,shift),1-2*mixView(sill,center)/h);
-    gl.uniform4f(loc("framing"), mixView(1/(narrow ? 40 : 52),1/99),
-      mixView(-1/(narrow ? 22 : 37),-1/53),mixView(.51,.56),mixView(narrow ? .205 : .36,.64-7/53));
+    const usable = h - handHeight(w,h);
+    const width = Math.max(29.2, 24.5*w/usable)*(1+.31*Math.abs(S(2*y)))/zoom;
+    const center = usable*(narrow ? .60 : .64);
+    const pitch = clip((narrow ? .82 : .72)+x,.17,1.54);
+    $(".left").style.left = "50%";
+    $(".left").style.top = center+"px";
+    $(".felt").style.setProperty("--seats", (center-16.7*w/width)+"px");
+    let flying;
+    const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,44,0,1-2*(center+dy)/h);
+    camera(0,0,0,y,narrow?pitch:clip(.49+x,.17,1.54),width,width/ratio,44,0,1-2*(center-(narrow?2.1:.8)*w/width)/h);
+    gl.uniform4f(loc("framing"),1/99,-1/53,.56,.64-7/53);
     backdrop(
       t,
       narrow,
       [x, y, zoom, width, center, ratio, canvas.width, canvas.height].join(),
       now,
+      setTableCamera,
     );
     gl.clear(gl.DEPTH_BUFFER_BIT);
     setTableCamera();
-    board();
+    if (!economy || moving) board();
     if (economy && cues.length) {
-      polishAt = now + 210;
+      // 软件绘制时等连续摸打结束再恢复精细材质，避免在下一次落牌时重绘。
+      const delay = software ? 810 : 210;
+      polishAt = now + delay;
       clearTimeout(polishTimer);
-      polishTimer = setTimeout(() => (dirty = true), 230);
+      polishTimer = setTimeout(() => (dirty = true), delay + 20);
     }
     if (moving || (economy && now < polishAt)) {
       flush();
@@ -2030,7 +2020,7 @@ void ENTRY(){
               : deal
                 ? clip((deal.ms - 194 * Math.floor(k / 4) - 29 * i) / 242)
                 : fetch && fetch.seat === i && k === hand.length - 1
-                  ? clip(fetch.ms / 248)
+                  ? 1 - (1-clip(fetch.ms / 248))**2
                   : 1;
             if (b > 0) {
               let offset = deal ? ((k % 4) - 1.5) * 0.99 : 0;
@@ -2050,32 +2040,28 @@ void ENTRY(){
           let { x, z, a, u } = riverSpot(i, k, river.length);
           let recent = M.latest && M.last?.[0] === i && k === river.length - 1;
           if (recent && cast && cast.seat === i && !quietView.matches) {
-            let b = clip(cast.ms / 271),
-              r = 1 - b,
-              [X, Z] = place(
-                i,
-                ((M.origin?.k ?? 6) - 6) * 0.94 +
-                  ((M.origin?.dx || 0) * 15) / innerWidth,
-                9.25 + clip(((M.origin?.dy || 0) * 13) / innerHeight, -3, 0),
-              );
-            let bounce =
-              cast.ms < 271
-                ? 0
-                : Math.abs(S(((cast.ms - 271) * PI) / 60)) *
-                  0.28 *
-                  Math.exp(-(cast.ms - 271) / 54);
-            piece(
-              t,
-              x * b + X * r,
-              u * 0.315 + 4 * S(b * PI) + r + bounce,
-              z * b + Z * r,
-              u + r * 0.21,
-              a,
-              (-b * PI) / 2,
-              S(b * PI) * 0.26,
-            );
+            flying = () => {
+            const b = clip(cast.ms / 282), r = 1-b;
+            const slot = M.origin?.k ?? 6;
+            const lane = !i && orbitState.large && w < 700 ? slot % 7 - 3 : slot - 6;
+            const [X,Z] = place(i, lane * .94 + (M.origin?.dx || 0)*15/w,
+              9.25 + clip((M.origin?.dy || 0)*13/h,-3,0));
+            // 匀速前抛，落点后短滑，两次回弹的高度与滞空时间均递减。
+            const dt = Math.max(0,cast.ms-282);
+            const q = dt < 72 ? dt/72 : clip((dt-72)/34);
+            const hop = 4*q*(1-q)*(dt<72 ? .19 : .041);
+            const height = r*(1.28+10.2*b)+hop;
+            const drift = .028*Math.exp(-dt/29);
+            const rx = x+(X-x)*(r+b*drift), rz = z+(Z-z)*(r+b*drift);
+            const spin = S(b*PI);
+            shade(rx,rz,1.52*u+.33*height,1.9*u+.39*height,.031,.72/(1+height*4),a);
+            piece(t,rx,.315*u+height,rz,u+r*.18,a+.18*spin,
+              -PI/2*(1-r*r)+hop*.41,spin*.19-hop*.23);
+              if (cast.ms >= 282) box(x,.014,z,1.12*u,.022,1.47*u,gold,3,a);
+            };
+            return;
           } else piece(t, x, 0.315 * u, z, u, a, -PI / 2);
-          if (recent) box(x, 0.014, z, 1.12 * u, 0.022, 1.47 * u, gold, 3, a);
+          if (recent && (!cast || cast.ms >= 282)) box(x, 0.014, z, 1.12 * u, 0.022, 1.47 * u, gold, 3, a);
         });
         const sets = M.open[i],
           sum = sets.flat().length,
@@ -2096,7 +2082,7 @@ void ENTRY(){
             piece(
               set.closed ? -1 : t,
               x * (1 - f) + mid * f,
-              0.316 * u + 1.73 * f + 0.58 * S(f * PI),
+              0.316 * u + (1.96 - .316*u) * f + 0.58 * S(f * PI),
               z * (1 - f) + f,
               u + (1.55 - u) * f,
               a * (1 - f),
@@ -2105,7 +2091,10 @@ void ENTRY(){
           }
         });
       }
-    for (const f of cues)
+    return () => {
+      setTableCamera();
+      flying?.();
+      for (const f of cues)
       if (f.u < 1)
         worldCue(f, {
           piece,
@@ -2123,6 +2112,7 @@ void ENTRY(){
           oak,
           jade,
         });
+    };
   }
 
   let hits = [],
@@ -2182,7 +2172,7 @@ void ENTRY(){
     tiles.forEach((t, k) => {
       let x =
           (k - (n - 1) / 2) * 1.037 +
-          (!result && M.drawn && k === n - 1 ? 0.175 : 0),
+          (!result && !autoSort && M.drawn && k === n - 1 ? 0.175 : 0),
         y = 0.69,
         z = 0;
       let base = 0;
@@ -2202,7 +2192,7 @@ void ENTRY(){
       if (!result) {
         z += x * x * (big ? 0.018 : 0.009) + 0.022 * C(k * 4);
         y += 0.016;
-        if (big && M.drawn && k === n - 1) x += 0.16;
+        if (big && !autoSort && M.drawn && k === n - 1) x += 0.16;
       }
       if (sel) {
         y += 0.365;
@@ -2215,8 +2205,8 @@ void ENTRY(){
           ? 1
           : deal
             ? clip((deal.ms - Math.floor(k / 4) * 194) / 242)
-            : draw && k === n - 1 && M.drawn
-              ? clip(draw.ms / 248)
+            : draw && k === M.drawIndex && M.drawn
+              ? 1 - (1-clip(draw.ms / 248))**2
               : 1;
       if (!b) return;
       if (!result && held?.k === k) {
@@ -2233,13 +2223,13 @@ void ENTRY(){
               : sel
                 ? -0.056
                 : 0.081 + 0.018 * C(17 * k)) +
-          (1 - b) * PI,
+          (1 - b) * (deal ? PI : .52),
         roll = 0.08 * S(PI * b) + (lift ? -0.09 : 0);
       piece(
         t,
-        x + (1 - b) * (deal ? 0 : 0.124),
-        y + S(b * PI) * 0.187,
-        z - (1 - b) * 0.85,
+        x + (1 - b) * (deal ? 0 : .36),
+        y + S(b * PI) * (deal ? .26 : .47),
+        z - (1 - b) * (deal ? 2.2 : 1.1),
         1 - 0.16 * (1 - b),
         angle,
         tilt,
@@ -2383,6 +2373,9 @@ void ENTRY(){
       ? Math.min(0.526 * w, h * 0.31)
       : Math.min(w * 0.18, h * 0.264);
   }
+  // 同一动作内只重画活动牌。底图含牌架，切换视角、选牌或改变牌序后立即失效。
+  const frozen = gl.createFramebuffer(), plate = gl.createRenderbuffer();
+  let overlay, stamp, previousCue, extent;
   function render(now) {
     let w = innerWidth,
       h = canvas.clientHeight,
@@ -2452,7 +2445,7 @@ void ENTRY(){
     if (!page && (window.reel ?? 8) > 6 && $("#plaque"))
       plaque($("#plaque"), t, W, H);
     let res = $("#showTiles");
-    if (res && modal.open) {
+    if (res && modal.open && !modal.matches(".reveal")) {
       let a = res.clientWidth,
         b = res.clientHeight,
         r = Math.min(W / a, H / b, 2);
@@ -2484,11 +2477,39 @@ void ENTRY(){
     }
     gl.viewport(0, 0, W, H);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (page) table(t, ratio, now);
+    const active = cues[0];
+    const reuse = page && economy && !moving && !held && !quietView.matches &&
+      cues.length===1 && ["打牌","碰","吃","明杠","补杠","暗杠","胡","自摸","点炮","听牌"].includes(active.word)
+      && !(active.group && active.u >= .73);
+    const key = reuse && [W,H,pose,orbitState.large,M.sel,M.h[0].join(),M.mode,M.w.length].join("|");
+    const hit = cues.find(f => f.word === "打牌");
+    const elapsed = hit ? hit.ms - 282 : -1;
+    const recoil = hit && !quietView.matches && elapsed >= 0
+      ? 1.65*S(elapsed*.105)*Math.exp(-elapsed/44) : 0;
+    if (reuse && previousCue === active && stamp === key) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,frozen);
+      gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+      const offset = Math.round(recoil*px);
+      if (offset) {
+        const bottom = Math.floor(handHeight(w,h)*px), top = Math.floor(H*.74);
+        gl.blitFramebuffer(0,bottom,W,top,0,bottom-offset,W,top-offset,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+      gl.useProgram(program = simple);
+      gl.uniform1i(loc("reed"),5);
+      lamps(true,ratio<1);
+      overlay();
+      flush();
+      frames++;
+      return;
+    }
+    previousCue = null;
+    if (page) overlay = table(t, ratio, now, reuse ? 0 : recoil);
     else {
       saved = "";
       cover(t, ratio);
     }
+    if (page && !reuse) overlay();
     flush();
     if (page) {
       const h2 = handHeight(w, h);
@@ -2501,12 +2522,31 @@ void ENTRY(){
       rack(now, w, h2, null, extra);
       flush();
     }
+    if (reuse) {
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,frozen);
+      if (extent !== W+","+H) {
+        extent = W+","+H;
+        gl.bindRenderbuffer(gl.RENDERBUFFER,plate);
+        gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,W,H);
+        gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,plate);
+      }
+      gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+      gl.viewport(0,0,W,H);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.uniform2f(loc("size"),W,H);
+      stamp = key;
+      previousCue = active;
+      overlay();
+      flush();
+    }
     frames++;
   }
+  let pendingFrame;
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || window.loadingSet) return;
-    if (software && !page && !dirty && window.reel == null) return;
+    if (software && !dirty && window.reel == null && (!page || (!cues.length && now-lastDraw < 8500))) return;
     if (software && !frames) economy = true;
     let dt = now - last;
     last = now;
@@ -2522,9 +2562,18 @@ void ENTRY(){
         now - lastDraw < (economy ? (page ? 900 : 340) : page ? 40 : 29))
     )
       return;
+    if (pendingFrame) {
+      if (gl["clientWa" + "itSync"](pendingFrame,0,0) === gl.TIMEOUT_EXPIRED) return;
+      gl.deleteSync(pendingFrame);
+      pendingFrame = null;
+    }
     lastDraw = now;
     dirty = false;
     render(now);
+    if (software && page && cues.some(f => f.word === "摸牌" || f.word === "发牌" || f.word === "洗牌")) {
+      pendingFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      gl.flush();
+    }
   }
   function begin() {
     new MutationObserver(() => (dirty = true)).observe(document.body, {

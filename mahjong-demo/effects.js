@@ -114,15 +114,16 @@ function worldCue(f, g) {
   switch (word) {
     case "洗牌":
       for (let i = 0; i < 36; i++) {
+        const pack = clip((u-.54)/.33)**2;
         let r = 2.1 + (i % 6) * 0.79,
           a = i * 2.4 + u * (i % 2 ? 1 : -1) * 3.2;
         piece(
           -1,
-          S(a) * r,
+          S(a)*r*(1-pack)+((i%9)-4)*1.1*pack,
           0.49 + 0.14 * S(i + u * 12),
-          C(a) * r,
-          1,
-          a + u * 4,
+          C(a)*r*(1-pack)+(Math.floor(i/9)-1.5)*1.46*pack,
+          clip((.87-u)*14),
+          (a + u * 4)*(1-pack),
           PI / 2,
         );
       }
@@ -157,245 +158,81 @@ function worldCue(f, g) {
       }
       break;
     case "吃":
-      box(
-        -1 + 3 * u,
-        1.66,
-        -1,
-        9 * fade,
-        0.145,
-        0.135,
-        0x829549,
-        1,
-        0,
-        0,
-        0.29,
-      );
-      for (let i = 0; i < 6; i++)
-        put(
-          bone,
-          i - 3 + u * 2,
-          1.8 + 0.33 * i,
-          -1,
-          0.32,
-          1.34,
-          0.11,
-          jade,
-          0,
-          0.19,
-          0,
-          i % 2 ? 0.82 : -0.93,
-        );
-      ring(-4.5 + u * 8, 2.5, 0.1, 1.79, jade, 1.19, 2.2);
-      faces.forEach((t, i) => {
-        let r = lift(281 + i * 90);
-        hero(
-          t,
-          (i - 1) * 1.9 - 8 * r,
-          1.95 + i * 0.43 + wave * 0.33,
-          0.96,
-          1.68,
-          -r,
-          -0.64,
-          r - 0.12,
-        );
-      });
-      break;
     case "碰":
-      for (let s of sides) {
-        let x =
-          3.93 + lift(230) * 8 + Math.max(0, 1 - Math.abs(m - 286) / 56) * 0.57;
-        put(bone, s * x, 2, 0, 2.88 * fade, 0.99, 0.76, red, 1, 0, 0, s * 0.25);
-        box(s * x, 2.46, 0.4, 2.68 * fade, 0.11, 0.17, gold, 3, 0, 0, s * 0.25);
-        hero(
-          faces[s + 1],
-          s * (x - 2.12),
-          2.34,
-          1,
-          1.68,
-          s * 0.15,
-          -0.47,
-          s * lift(230) * 1.7,
-        );
-      }
-      hero(faces[1], 0, 2.31 + lift(230) * 4, 1);
-      break;
     case "明杠":
-      faces.forEach((t, i) => {
-        let y = fall(202 + 47 * i),
-          x = (i - 1.5) * 1.71;
-        put(rod, x, 2 + y, -1, 0.86 * fade, 3.85 * fade, 0.86 * fade, gold, 3);
-        ring(x, 3.66 + y, -1, 1.21 * fade, ink);
-        hero(t, x, 1.9 + y, 0.84, 1.6);
-      });
-      box(0, 4.23 + fall(352), -1, 8.8 * fade, 0.59, 1.3, oak, 1);
-      if (m > 370)
-        hero(f.extra, 4.45, 2.9 + fall(641), 1.3, 1.49, lift(641) * PI);
-      break;
     case "暗杠":
-      for (let i = -6; i <= 6; i++) {
-        let a = i * 0.19 * lift(472, 531);
-        put(
-          bone,
-          -S(a) * 2,
-          1 + C(a) * 2,
-          -0.83,
-          0.68,
-          5 * fade,
-          0.16,
-          i % 2 ? ink : jade,
-          1,
-          0,
-          0,
-          a,
-        );
-      }
-      faces.forEach((t, i) =>
-        hero(
-          -1,
-          (i - 1.5) * 1.61,
-          2 + 0.43 * S(u * PI),
-          1,
-          1.52,
-          PI + lift(449) * 1.46,
-          -0.62,
-        ),
-      );
-      ring(0, 2.35, -1, 5.7 * fade, 0x94a6a5, 1.1);
+    case "补杠": {
+      // 从动作各自的落点过渡到副露接手时的同一组坐标。
+      const settle = clip((.73-u)/.19);
+      faces.forEach((t,i) => {
+        const side = i-(faces.length-1)/2;
+        let x = side*1.65, y = 1.96, z = 1, yaw = 0, tilt = -.52, roll = 0;
+        if (word === "碰") {
+          const slide = lift(230)**2;
+          const kick = Math.max(0,S(PI*clip((m-230)/112)));
+          x += side*(5.1*slide+.32*kick);
+          y += side ? .21*kick : 3.6*slide;
+          yaw = side*(.52*slide+.12*kick);
+          roll = side*.11*kick;
+        } else if (word === "吃") {
+          const sweep = lift(281+i*90,280);
+          x -= 6*sweep;
+          z -= 3*sweep;
+          roll = -.38*sweep;
+          y += S(PI*sweep);
+        } else if (word === "明杠") {
+          const beat = 202+47*i;
+          y += fall(beat)+.23*S(PI*clip((m-beat)/78));
+          tilt -= .63*lift(beat);
+        } else if (word === "暗杠") {
+          const fold = lift(449,410);
+          z -= 4*fold;
+          x *= 1+.7*fold;
+          yaw = side*fold*.64;
+          tilt += fold*1.92;
+        } else {
+          const latch = lift(498,245);
+          if (i===3) {
+            x -= 3.3*latch;
+            y += 2.4*latch;
+            tilt -= latch;
+          } else x += .82*latch;
+        }
+        hero(t,x,y,z,1.55,yaw,tilt,roll);
+      });
+      if (word==="明杠" && m>370)
+        hero(f.extra,4.9,2+fall(641),1,1.25*settle,lift(641)*PI);
       break;
-    case "补杠":
-      for (let s of sides) {
-        let x = s * (3.67 + lift(482) * 2.8);
-        box(x, 2, 0, 0.27, 3 * fade, 0.5, gold, 3);
-        for (let j of sides)
-          box(x - s * 0.6, 2 + j * 1.4, 0, 1.46 * fade, 0.25, 0.5, gold, 3);
-      }
-      faces.forEach((t, i) =>
-        hero(
-          t,
-          (i - 1.5) * 1.67,
-          2 + (i === 3 ? fall(346) : lift(117) * 0.73),
-          0.78,
-          1.55,
-          0,
-          -0.6,
-          i === 3 ? lift(346) * 0.59 : 0,
-        ),
-      );
-      if (m > 440)
-        put(
-          bone,
-          3.56,
-          1.31,
-          1.24,
-          0.69,
-          2 * fade,
-          0.21,
-          red,
-          1,
-          0,
-          -0.36,
-          S((m - 440) * 0.028) * 0.56 * lift(940, 530),
-        );
-      break;
+    }
     case "听牌":
-      [0, 164, 397].forEach((a, i) => {
-        if (m > a)
-          ring(
-            0,
-            0.4 + i * 0.16,
-            0,
-            0.15 + (m - a) * 0.012,
-            0x8fd0bd,
-            0.04,
-            0.48,
-          );
-      });
-      faces.forEach((t, i) =>
-        hero(
-          t,
-          (i - (faces.length - 1) / 2) * Math.min(1.85, 12 / faces.length),
-          1.5 + wave * 1.5,
-          0.1,
-          Math.min(1.71, 11 / faces.length),
-          0,
-          -0.56,
-          (i - (faces.length - 1) / 2) * 0.076,
-        ),
-      );
-      break;
-    case "胡":
-      for (let i = -12; i <= 12; i++) {
-        let a = i * 0.102 * clip(m / 390) * fade;
-        put(
-          bone,
-          -S(a) * 3.32,
-          0.5 + C(a) * 3.32,
-          -1.44,
-          0.84,
-          5.67,
-          0.24,
-          i % 2 ? 0xac4126 : 0xd48b4c,
-          1,
-          0,
-          0,
-          a,
-        );
-        box(
-          -S(a) * 2.99,
-          0.5 + C(a) * 2.99,
-          -1.19,
-          0.068,
-          6,
-          0.085,
-          gold,
-          3,
-          0,
-          0,
-          a,
-        );
-      }
-      for (let s of sides) {
-        let x = s * (7.3 - 3.7 * wave),
-          y = 4.65 + S(u * PI * 3);
-        put(orb, x, y, 0, 1.48, 0.72, 0.73, 0xc5a67b);
-        put(orb, x - s * 0.66, y + 0.26, 0, 0.64, 0.62, 0.61, ink);
-        for (let j of sides)
-          put(
-            bone,
-            x + s * 0.13,
-            y + 0.4,
-            j * 0.42,
-            0.81,
-            1.98,
-            0.12,
-            oak,
-            1,
-            0,
-            j * S(u * 33),
-            -s * 0.62,
-          );
-      }
-      if (m > 986) box(0, 0.74, 2.14, 14 * fade, 0.088, 0.14, gold, 3);
-      faces.forEach((t, i) => {
-        let mid = i - (faces.length - 1) * 0.5,
-          r = lift(390 + 32 * i, 265),
-          size = Math.min(1.07, 14 / faces.length);
-        hero(
-          t,
-          mid * size * 1.05,
-          1.63 + 0.018 * mid * mid + S(r * PI),
-          2.46,
-          size,
-          0,
-          -0.58 - PI * r,
-          mid * 0.029,
-        );
+      faces.forEach((t,i) => {
+        const d = i-(faces.length-1)*.5, open = 1-lift(397,397)**2;
+        hero(t,d*Math.min(1.8,12/faces.length)*open,
+          1.25+wave*1.2,.6-.09*d*d,Math.min(1.6,11/faces.length),-.08*d,-.64,.07*d*open);
       });
       break;
+    case "胡": {
+      const spread = (1-lift(390,390)**3)*fade;
+      // 胡牌时先展漆木托板，再按手牌顺序翻开两列。
+      box(0,.96,0,13.3*spread,.42,6.5,oak,1);
+      for (const side of sides) {
+        box(0,1.19,side*3.03,12.96*spread,.042,.055,gold,3);
+        box(side*6.36*spread,1.19,0,.055,.042,6.1*spread,gold,3);
+      }
+      const cols = Math.ceil(faces.length/2);
+      faces.forEach((t,i)=>{
+        const r = lift(390+32*i,295), col = i%cols;
+        const x = (col-(cols-1)/2)*Math.min(1.62,12/cols);
+        const z = i<cols ? -1.34 : 1.39;
+        const size = Math.min(1.48,11.5/cols);
+        if (m<95+32*i) return;
+        shade(x,z,2.25,2.7,1.21,.67*(1-r));
+        hero(t,x,1.98+3.4*r*r+.19*wave,z+2*r,size*(1-r),0,-1.04+PI*r);
+      });
+      break;
+    }
     case "自摸":
-      for (let i = 0; i < 3; i++)
-        ring(0, 1.7 + u * 3, -1, (4.23 + i * 0.51) * fade, gold, 1.07);
-      put(orb, 0, 1.7 + u * 3, -1, 4 * fade, 4 * fade, 0.84, 0xe2a35a, 3);
+      shade(0,1.2,5,6,.27,.64);
       hero(
         faces[0],
         0,
@@ -408,36 +245,7 @@ function worldCue(f, g) {
       );
       break;
     case "点炮":
-      for (let s of sides) {
-        let x = s * (1.18 + lift(114, 114) * 6 + u * u * 2);
-        put(
-          bone,
-          x,
-          2.33 + s * u * 1.45,
-          0.14,
-          2.1,
-          2.9,
-          0.5,
-          red,
-          1,
-          0,
-          -0.31,
-          s * u,
-        );
-        box(
-          x,
-          2.46 + s * u * 1.45,
-          0.65,
-          4 * fade,
-          0.18,
-          0.19,
-          gold,
-          3,
-          0,
-          0,
-          0.56,
-        );
-      }
+      shade(0,1.73,3,3.6,.27,.71);
       hero(faces[0], 0, 2.55 + fall(246) - u * u * 2, 1.73, 1.67, 0, -0.43, -u);
       break;
     case "流局":

@@ -55,6 +55,24 @@ function runs(hand, t) {
 const seats = ["东 · 我", "南 · 清风", "西 · 明月", "北 · 竹影"],
   sortHand = (a) => a.sort((x, y) => x - y),
   tiles = (a) => a.map((t) => tile(t)).join("");
+let autoSort = localStorage.getItem("mj.sort") !== "off";
+function handOrder(t) {
+  return t < 9 || t >= 27 ? t : t < 18 ? t + 9 : t - 9;
+}
+function arrange() {
+  const hand = M.h[0];
+  const order = hand.map((t,i) => ({t, id:M.ids[i]}));
+  const selected = M.ids[M.sel];
+  order.sort((a,b) => (autoSort && handOrder(a.t)-handOrder(b.t)) || a.id-b.id);
+  M.ids = order.map(v=>v.id);
+  M.h[0] = order.map(v=>v.t);
+  M.sel = M.ids.indexOf(selected);
+  M.drawIndex = M.ids.indexOf(M.serial);
+}
+function removeAt(i,k) {
+  if (!i) M.ids.splice(k,1);
+  return M.h[i].splice(k,1)[0];
+}
 function mah() {
   if (!allowed(room[0])) return;
   enter("m");
@@ -63,12 +81,14 @@ function mah() {
     chi: chiMode,
     r: room[0],
     w,
-    h: seq(4).map(() => sortHand(w.splice(0, 13))),
+    h: seq(4).map(i => i ? sortHand(w.splice(0,13)) : w.splice(0,13)),
+    ids: seq(13), serial: 12,
     open: seq(4).map(() => []),
     river: seq(4).map(() => []),
     sel: -1,
     turn: 0,
   };
+  arrange();
   M.mode = "deal";
   startTable();
 }
@@ -136,6 +156,11 @@ function draw(i, back = false) {
     a = m.h[i];
   if (!m.w.length) return endM(-1);
   a.push(back ? m.w.shift() : m.w.pop());
+  m.newTile = a.at(-1);
+  if (!i) {
+    m.ids.push(++m.serial);
+    arrange();
+  }
   m.drawn = i === 0;
   m.turn = i;
   m.mode = i ? "bot" : "play";
@@ -156,7 +181,7 @@ function extendKong(t) {
     ),
     k = M.h[0].indexOf(t);
   if (M.mode !== "play" || !M.w.length || !group || k < 0) return;
-  group.push(...M.h[0].splice(k, 1));
+  group.push(removeAt(0,k));
   M.sel = -1;
   M.take = 0;
   M.move = ["补杠", t];
@@ -167,6 +192,7 @@ function kong(i, t) {
   M.sel = -1;
   M.take = i;
   let a = M.h[i];
+  if (!i) M.ids = M.ids.filter((_,k) => a[k] !== t);
   M.h[i] = a.filter((v) => v !== t);
   const set = Array(4).fill(t);
   set.closed = true;
@@ -185,9 +211,9 @@ function pick(i) {
 function drop(i, k, origin) {
   let m = M,
     a = m.h[i],
-    t = a.splice(k, 1)[0];
+    t = removeAt(i,k);
   m.origin = origin || { k };
-  sortHand(a);
+  if (i) sortHand(a);
   m.river[i].push(t);
   m.last = [i, t];
   m.sel = -1;
@@ -247,7 +273,7 @@ function respond(action, j = 0) {
   const group = run === null ? Array(n).fill(t) : [run, run + 1, run + 2];
   const needed = group.slice();
   needed.splice(needed.indexOf(t), 1);
-  for (const v of needed) a.splice(a.indexOf(v), 1);
+  for (const v of needed) removeAt(j,a.indexOf(v));
   m.open[j].push(group);
   m.turn = j;
   m.info = seats[j] + " " + action + " " + tn(t);
