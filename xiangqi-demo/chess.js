@@ -107,7 +107,7 @@ function choose(j) {
 }
 function play(i, j, dragged = false) {
   tick();
-  if (C.end) return;
+  if (C.end || C.busy) return;
   let c = C,
     { b, s, hist } = c,
     p = b[i],
@@ -297,9 +297,9 @@ function settle() {
   modal.style.setProperty("--lag","0ms");
   if(delay){
     sheet.classList.add("pending");
-    setTimeout(()=>sheet.classList.remove("pending"),delay);
+    later(()=>sheet.classList.remove("pending"),delay);
   }
-  setTimeout(() => {
+  later(() => {
     if (sheet.isConnected && modal.open) roll(v);
   }, delay + 480);
   effect("结算", null, delay);

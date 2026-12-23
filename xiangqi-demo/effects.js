@@ -18,7 +18,25 @@ const lives = {
   签到: 910,
   任务完成: 840,
 };
+const deferred = new Set();
+function later(fn, ms) {
+  const id = setTimeout(() => {
+    deferred.delete(id);
+    fn();
+  }, ms);
+  deferred.add(id);
+  return id;
+}
+function pruneEffects(now) {
+  fx = fx.filter(a => {
+    a.u = Math.max(0, (now - a.time) / a.life);
+    if (a.u >= 1) a.el?.remove();
+    return a.u < 1;
+  });
+}
 function clearEffects() {
+  for (const id of deferred) clearTimeout(id);
+  deferred.clear();
   epoch++;
   fx = [];
   prize = null;
@@ -32,7 +50,7 @@ function effect(word, j, delay = 0, caption = "") {
     j = C.b.indexOf(C.s === 1 ? "K" : "k");
   const ply=C?.hist.length;
   if (delay)
-    return setTimeout(() => {
+    return later(() => {
       if (epoch === version && (word!=="将军"&&word!=="应将"||C.hist.length===ply) && (!owner || (owner.isConnected && modal.open)))
         effect(word, j, 0, caption);
     }, delay);
@@ -46,10 +64,13 @@ function effect(word, j, delay = 0, caption = "") {
   const fromCell=word==="吃子"?C.hist.at(-1).move[0]:null,
     cannon=word==="吃子"&&C.b[j].toLowerCase()==="c",
     event={word,j,caption,life,time:performance.now(),outcome,cannon,fromCell};
+  pruneEffects(event.time);
+  if (fx.length >= 12) fx.shift().el?.remove();
   fx.push(event);
   sound(word === "结算" ? outcome : word, j, cannon?"炮":outcome);
   if (["选中", "落地", "非法", "结算"].includes(word)) return;
   const el = document.createElement("div");
+  event.el = el;
   el.className = "spectacle";
   el.dataset.action = word;
   el.popover = "manual";
@@ -75,7 +96,7 @@ function effect(word, j, delay = 0, caption = "") {
       tag.textContent=word==="吃子"?(cannon?"炮击":"破阵")+" · "+glyph(caption):caption;
       el.append(tag);
     }
-    event.el=el;
+
     el.style.opacity=0;
     return;
   }
@@ -112,7 +133,7 @@ function award(ok, delay) {
 // 与棋盘共用动画时钟，慢帧也在相同进度显示题字。
 function lettering(a,stage){
   const {el,word:k,u,life}=a;
-  if(!el)return;
+  if(!el || !el.matches(".brush"))return;
   if(u>=1){el.remove();return;}
   const t=u*life,slow=quietView.matches;
   const spot=a.j!=null?cam.project(xyz(a.j,.35)):null;
@@ -120,12 +141,17 @@ function lettering(a,stage){
   const left=k==="吃子"&&spot[0]>stage.x+stage.width*.5;
   el.style.left=stage.x+stage.width*(k==="吃子"?(left?.31:.69):.5)+"px";
   el.style.top=stage.y+stage.height*(k==="悔棋"?.23:high?.29:.696)+"px";
+  if (["将军","应将","吃子"].includes(k)) {
+    el.style.left=stage.x+stage.width*.65+"px";
+    el.style.top=stage.y+(stage.width<600?18:24)+"px";
+  }
   el.style.opacity=ease(t/68)*(1-ease((u-.69)/.31));
   [...el.children].forEach((node,i)=>{
     const tag=node.tagName==="SMALL", gap=tag?135:k==="将军"?i*195:k==="困毙"?i*100:i*73;
+    const compact=["将军","应将","吃子"].includes(k);
     const v=1-ease((t-gap)/(k==="困毙"?683:k==="将死"?480:160));
     node.style.opacity=1-v;
-    node.style.transform=slow?"none":tag?"translateY("+v*80+"%)":
+    node.style.transform=slow||compact?"none":tag?"translateY("+v*80+"%)":
       k==="吃子"?"rotate("+(-9-29*v)+"deg) scale("+(1+v*1.7)+")":
       k==="应将"?"translateX("+((i?1:-1)*v*95)+"%)":
       k==="悔棋"?"translateX("+v*135+"%)":

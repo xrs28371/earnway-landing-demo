@@ -551,3 +551,21 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
   dialog:has(#total) h2{font-size:clamp(19px,5.9vw,27px);text-wrap:balance;line-height:1.45}
   dialog:has(#total) .close{padding:2px 6px}
 }
+.spectacle.brush:is([data-action="将军"],[data-action="应将"],[data-action="吃子"]) {
+  font-size:clamp(22px,3vw,32px);
+  white-space:nowrap;
+}
+.brush[data-action="吃子"] small {
+  display:inline-block;
+  margin:0 0 0 .4em;
+  font-size:14px;
+}
+@media(max-width:800px){
+  .stage {height:min(133vw,max(115vw,calc(100dvh - 262px)))}
+  #losses {flex-wrap:wrap}
+  .side {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 小屏结算用遮罩，避免对仍在绘制的整张画布逐帧模糊。 */
+@media (max-width: 800px) {
+  dialog:has(#total)::backdrop { backdrop-filter: none; }
+}

@@ -1166,8 +1166,8 @@ function workshop(canvas) {
   function tune(now) {
     const ms = now - lastFrame;
     lastFrame = now;
-    if (document.hidden) return;
-    if (ms > 42) {
+    if (document.hidden || devicePixelRatio < 1) return;
+    if (ms > 58) {
       fast = 0;
       slow++;
     } else {
@@ -1215,6 +1215,88 @@ function workshop(canvas) {
     );
     g.uniform1f(slot.tm, t);
   }
+  // 缓存静止视角的颜色和深度。按原投影反解位置，逐帧叠加局部光照。
+  const layer = g.createFramebuffer(), textures = [g.createTexture(),g.createTexture()];
+  const composite = g.createProgram();
+  for (const [kind,src] of [
+    [g.VERTEX_SHADER,`#version 300 es
+void ma`+`in(){
+ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(p*2.-1.,0.,1.);
+}`],
+    [g.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+uniform highp sampler2D base,depthMap;
+uniform vec3 eye,rt,up,vw,flash,accent;
+uniform vec4 proj;
+out vec4 result;
+void ma`+`in(){
+ ivec2 xy=ivec2(gl_FragCoord.xy);
+ float d=texelFetch(depthMap,xy,0).r;
+ gl_FragDepth=d;
+ vec3 lit=texelFetch(base,xy,0).rgb;
+ vec2 uv=(gl_FragCoord.xy*2./vec2(textureSize(base,0))-1.-proj.zw)/proj.xy;
+ vec3 p=eye+(rt*uv.x+up*uv.y-vw)*(.1/(1.001-d));
+ float range=length(p-flash);
+ if(accent.r>0.&&accent.b<0.){
+   float power=-accent.b;
+   lit*=1.-power*smoothstep(.45,5.6,range)*vec3(.51,.79,.81);
+   lit+=vec3(.73,.021,.001)*power*exp(-range*.39);
+ }else lit+=accent*exp(-.68*range);
+ float fog=1.-exp(-max(0.,length(p.xz)-11.)*.054-max(0.,length(p.xz)-14.)*.11*exp(-.28*max(0.,p.y+1.)));
+ result=vec4(mix(lit,texelFetch(base,xy,0).rgb,fog),1.);
+}`]
+  ]) {
+    const sh=g.createShader(kind);
+    g.shaderSource(sh,src);
+    g.compileShader(sh);
+    g.attachShader(composite,sh);
+  }
+  g.linkProgram(composite);
+  if(!g.getProgramParameter(composite,g.LINK_STATUS)) throw Error(g.getProgramInfoLog(composite));
+  const loc = {};
+  for(const k of "base depthMap eye rt up vw flash accent proj".split(" "))
+    loc[k]=g.getUniformLocation(composite,k);
+  let stored, width, height, usable;
+  function backdrop(key,cam,w,h,flash=[0,0,0],accent=[0,0,0]){
+    if(!key){board();land();return;}
+    if(width!==canvas.width||height!==canvas.height){
+      width=canvas.width;height=canvas.height;
+      stored=null;
+      g.bindFramebuffer(g.FRAMEBUFFER,layer);
+      textures.forEach((tex,i)=>{
+        g.activeTexture(g.TEXTURE4+i);
+        g.bindTexture(g.TEXTURE_2D,tex);
+        g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.NEAREST);
+        g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.NEAREST);
+        g.texImage2D(g.TEXTURE_2D,0,i?g.DEPTH_COMPONENT24:g.RGBA8,width,height,0,
+          i?g.DEPTH_COMPONENT:g.RGBA,i?g.UNSIGNED_INT:g.UNSIGNED_BYTE,null);
+        g.framebufferTexture2D(g.FRAMEBUFFER,i?g.DEPTH_ATTACHMENT:g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
+      });
+      usable=g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE;
+      g.bindFramebuffer(g.FRAMEBUFFER,null);
+    }
+    if(!usable){board();land();return;}
+    if(stored!==key){
+      g.bindFramebuffer(g.FRAMEBUFFER,layer);
+      g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+      g.uniform3f(slot.accent,0,0,0);
+      board();land();
+      g.uniform3fv(slot.accent,accent);
+      g.bindFramebuffer(g.FRAMEBUFFER,null);
+      stored=key;
+    }
+    g.useProgram(composite);
+    g.uniform1i(loc.base,4);
+    g.uniform1i(loc.depthMap,5);
+    for(const [k,v] of Object.entries({eye:cam.eye,rt:cam.r,up:cam.u,vw:cam.v,flash,accent}))
+      g.uniform3fv(loc[k],v);
+    g.uniform4f(loc.proj,2*cam.f/w,2*cam.f/h,2*cam.x/w-1,1-2*cam.y/h);
+    g.depthFunc(g.ALWAYS);
+    g.drawArrays(g.TRIANGLES,0,3);
+    g.depthFunc(g.LESS);
+    g.useProgram(pr);
+  }
   function mist(t) {
     g.enable(g.BLEND);
     g.depthMask(false);
@@ -1254,5 +1336,5 @@ function workshop(canvas) {
     g.depthMask(true);
     g.disable(g.BLEND);
   }
-  return { burst, tune, begin, board, land, man, marks, shadow, mist, g };
+  return { backdrop, burst, tune, begin, board, land, man, marks, shadow, mist, g };
 }

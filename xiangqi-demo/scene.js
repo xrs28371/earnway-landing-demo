@@ -154,6 +154,7 @@ function opening() {
     root.querySelector("small").textContent = "山 高 水 长";
   };
 }
+let fence;
 function frame(now) {
   if (!showcase) return requestAnimationFrame(frame);
   const game = !!page,
@@ -172,12 +173,7 @@ function frame(now) {
     ms = film ? now - film.time : 5000,
     flash,
     accent;
-  fx = fx.filter(a=>{
-    a.u=Math.max(0,(now-a.time)/a.life);
-    if(a.u>=1)a.el?.remove();
-    return a.u<1;
-  });
-  world.tune(now);
+  pruneEffects(now);
   if (film) {
     film.root.querySelector("strong").style.letterSpacing =
       0.025 + 0.15 * (1 - ease(ms / 1300)) + "em";
@@ -189,8 +185,7 @@ function frame(now) {
   if (game) {
     let a = C.rot,
       d = 20,
-      tilt = C.tilt,
-      r = abs(sin(2 * a * rad)),
+      tilt = mobile ? Math.max(6,C.tilt-20) : C.tilt,
       z = C.z,
       center = [0, 0, 0];
     let shot = fx.findLast((e) =>
@@ -217,42 +212,21 @@ function frame(now) {
                   : [0.1, 0.16, 0.16]
               : [0.87, 0.09, 0.02]
       ).map((x) => x * v);
-      if (!stage.manual()) {
-        let delta = {
-          吃子: shot.cannon?.24:.17,
-          将军: 0.36,
-          应将: -0.06,
-          将死: 0.3,
-          困毙: 0.19,
-          结算: o === "胜" ? -0.09 : o === "负" ? 0.06 : 0,
-        }[k];
-        if(k==="吃子"){
-          center[0]=sin(u*47)*.135*(1-u)**5;
-          center[2]=cos(u*48)*.09*(1-u)**4;
-        }
-        if(k==="将死")a+=19*v;
-        if(k==="结算"&&o==="和")tilt-=v*5;
-        z *= 1 + delta * v;
-        center = add(center, focus, Math.max(0, delta) * 1.95 * v);
-        tilt += v * (k === "困毙" ? -12 : k === "将死" ? 13 : 0);
-      }
     }
-    let scale =
-      Math.min(
-        b.width / (mobile ? 11.96 : 11.94),
-        b.height / (10 * cos(tilt * rad) + (mobile ? 9.12 : 8.57)),
-      ) /
-      (1 + 0.34 * r);
-    cam = lens(
-      center,
-      a,
-      tilt,
-      d,
-      d * scale * z,
-      b.x + b.width * 0.5,
-      top + b.height * (mobile ? 0.578 : 0.571),
+    // 用同一投影拟合木框四角，给上下操作条留出空间。
+    const view = lens(center, a, tilt, d, d, 0, 0);
+    const corners = [-4.95,4.95].flatMap(x =>
+      [-5.45,5.45].map(y => view.project([x,0,y])));
+    const xs = corners.map(p=>p[0]), ys = corners.map(p=>p[1]);
+    const low = Math.min(...ys), high = Math.max(...ys);
+    const scale = Math.min(
+      (b.width - 10) / (2 * Math.max(...xs.map(abs))),
+      (b.height - (mobile ? 80 : 106)) / (high - low)
     );
+    cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2,
+      top+b.height/2-4-scale*(low+high)/2);
     if (C.garden) {
+      tilt = C.tilt;
       const span = mobile ? 6.8 : 13.7;
       cam = lens(
         [mobile ? 3 : 0, 1.43, -10],
@@ -288,7 +262,18 @@ function frame(now) {
       cam = lens([0, 0, 0], rot, pitch, 22, sz * 22, x, y + sin(t * 0.55) * 3);
   }
   for(let e of fx)lettering(e,b);
-  const { begin, land, board, man, marks, shadow, mist, g } = world;
+  const { begin, man, marks, shadow, mist, g } = world;
+  // 镜头和拾取已更新。所有页面只允许一帧在途，下一次提交直接取最新状态。
+  const viewKey = game && [w,h,cam.x,cam.y,cam.f,...cam.eye].join(",");
+  if (fence) {
+    if (!g.isContextLost() &&
+        g.getSyncParameter(fence, g.SYNC_STATUS) === g.UNSIGNALED) {
+      return requestAnimationFrame(frame);
+    }
+    g.deleteSync(fence);
+    fence = null;
+  }
+  world.tune(now);
   if (prize && modal.open && prize.root.isConnected && now >= prize.time) {
     const { pen, s, id } = prize,
       cv = pen.canvas;
@@ -330,8 +315,7 @@ function frame(now) {
     }
   }
   begin(cam, w, h, t, flash, accent);
-  board();
-  land();
+  world.backdrop(game && !C.garden && viewKey,cam,w,h,flash,accent);
   const pieces = [],
     bdr = game ? C.b : army;
   let flight = game && C.flight,
@@ -402,12 +386,6 @@ function frame(now) {
             ang = -1.45 * ease(u * 2.64);
             pos[1] += 0.42 * abs(sin(ang));
           }
-          if (a.word === "将军") {
-            ang = .24*sin(PI*u*14)*(1-u);
-            pos[1]+=abs(sin(ang))*.43;
-            pos[0]+=.049*sin(u*61)*(1-u);
-          }
-          if (a.word === "应将") pos[1] += 0.31 * sin(PI * u);
           if (a.word === "困毙") ang = 0.07 * sin(PI * u * 7) * (1 - u);
         }
     }
@@ -532,6 +510,8 @@ function frame(now) {
     }
     g.depthMask(true);g.disable(g.BLEND);
   }
+  fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  g.flush();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

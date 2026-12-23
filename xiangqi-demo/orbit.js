@@ -87,11 +87,6 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
       release();
     };
     controls.lastChild.onclick = node.reset;
-    if (!quietView.matches) {
-      Object.assign(state, { rot: -24, tilt: base + 12, z: 0.78 });
-      draw();
-      glide(home, 1150);
-    }
   } else if (node.closest("dialog") && !quietView.matches) {
     pending = setTimeout(() => {
       if (
@@ -145,14 +140,12 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
       y: e.clientY,
       r: state.rot,
       t: state.tilt,
-      last: e,
-      v: 0,
-      w: 0,
       hit: game?.hit(e),
     };
   };
   root.onpointermove = (e) => {
     if (!points.has(e.pointerId)) return;
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) return finish(e, true);
     points.set(e.pointerId, e);
     if (points.size >= 2) {
       state.z = clampView((startZ * distance()) / span, 0.72, game?.max || 1.2);
@@ -166,10 +159,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
     if (!d.moved && Math.hypot(x, y) < 7) return;
     d.moved = true;
     if (d.item) return d.item.move(e);
-    const dt = Math.max(12, e.timeStamp - d.last.timeStamp);
-    d.v = clampView(((e.clientX - d.last.clientX) * 5) / dt, -14, 14);
-    d.w = clampView(((d.last.clientY - e.clientY) * 4) / dt, -6, 6);
-    d.last = e;
+    if (!exhibit && d.hit != null && C.b[d.hit] !== ".") return;
     state.rot = exhibit ? clampView(d.r + x * 0.34, -44, 44) : d.r + x * 0.34;
     state.tilt = clampView(
       d.t - y * 0.26,
@@ -200,15 +190,6 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
 
     if (d.item) return d.item.drop(e);
     blocked = performance.now() + 700;
-    if (e.timeStamp - d.last.timeStamp < 90 && !exhibit && !quietView.matches)
-      glide(
-        {
-          rot: state.rot + d.v,
-          tilt: clampView(state.tilt + d.w, 10, 59),
-          z: state.z,
-        },
-        310,
-      );
     release();
   }
   root.onpointerup = (e) => finish(e, false);

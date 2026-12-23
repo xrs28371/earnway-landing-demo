@@ -327,7 +327,7 @@ function synthesis(rows) {
   return data;
 }
 function stopSound() {
-  for (let el of playing) el.stop();
+  for (let el of playing) { el.stop(); el.disconnect(); }
   playing.clear();
 }
 function unlock() {
@@ -349,11 +349,17 @@ function sound(word, j, o) {
     buf.copyToChannel(pcm, 0);
     samples.set(id, buf);
   }
+  if (playing.size >= 12) {
+    const first = playing.values().next().value;
+    first.stop();
+    first.disconnect();
+    playing.delete(first);
+  }
   const el = ctx.createBufferSource();
   el.buffer = samples.get(id);
   el.connect(ctx.destination);
   playing.add(el);
-  el.onended = () => playing.delete(el);
+  el.onended = () => { playing.delete(el); el.disconnect(); };
   el.start(0, word === "开场" ? Math.max(0, j / 1000) : 0);
 }
 function mute() {
