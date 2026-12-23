@@ -211,21 +211,22 @@ function frame(now) {
       (b.width - 8) / (2 * Math.max(...xs.map(abs))),
       (b.height - extra - (mobile ? 80 : 60)) / (high - low)
     );
+    // 盘面贴近操作条，宽屏把横向余量留给左岸。
     const margin = Math.max(0,b.width/2-scale*Math.max(...xs.map(abs))),
-      shift = above ? 0 : -margin*.84,
+      shift = above ? 0 : margin*.73,
       gap = b.height-scale*(high-low),
-      lift = above ? Math.max(10, gap-64) : gap/2-24;
-    const seat=b.width/2+shift;
-    if(stage.style.getPropertyValue("--seat")!==seat+"px")
-      stage.style.setProperty("--seat",seat+"px");
-    cam = lens(center,a,tilt,d,d*scale*z,b.x+seat,top+lift-scale*low);
-    // 远岸环绕石台转动，俯仰随棋面变化。固定取景时潭水延伸至台下。
-    const span = above ? Math.min(w/13,Math.max(10,lift/7.25)) : clampView(margin/5.8,10,46);
-    const shoreX = above ? b.width/2 : b.width-margin*.96;
-    const pitch=clampView(59+(C.tilt-27)*.56,39,76);
-    cam.scenery = lens([0,0,0],a,pitch,48,48*span*z,
-      b.x+seat+(shoreX-seat)*z*cos(a*rad),
-      top+(above ? lift*.452 : b.height*.30)+span*z*10*cos(pitch*rad));
+      lift = above ? Math.max(10, gap-68) : gap/2-24;
+    cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2+shift,
+      top+lift-scale*low);
+    const span = above ? Math.min(w/13,Math.max(10,lift/6.45)) : clampView(margin*1.73/11.8,10,42);
+    // 宽屏转动时让取景中心从左岸平滑移到台下水面，避免近岸穿到台底。
+    const turn = above ? 0 : ease(Math.hypot(2*sin(a*rad/2), (C.tilt-27)*rad, z-1)/.32);
+    const pitch = clampView(55+(C.tilt-27)*.45-6*turn,42,70);
+    const heading = above || abs(a)<=180 ? a : ((a%360+540)%360)-180;
+    cam.scenery = lens([0,0,mix(-10,0,turn)],heading*mix(.42,1,turn),pitch,
+      48,48*mix(span,scale*1.18,turn)*z,
+      above ? b.x+b.width/2 : mix(b.x+margin*.93,cam.x,turn),
+      above ? top+lift*.54 : mix(top+b.height*.37,cam.y,turn));
     cam.scenery.remote = true;
   } else {
     let pitch = clampView(48 + showcase.tilt, 25, 74),
