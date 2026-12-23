@@ -555,10 +555,6 @@ h1 span,
 header,#app{opacity:var(--veil,1)}
 body:has(#intro) #world{top:calc(var(--head)*var(--veil));height:calc(100dvh - var(--head)*var(--veil))}
 #intro{background:radial-gradient(ellipse at center,transparent 31%,#00100f8c);box-shadow:inset 0 0 12vw #1a0e0955}#intro.lit{animation:dawn 1s both}
-#intro b{position:absolute;inset:0;background:linear-gradient(114deg,transparent 31%,#ffcb7724 45%,#fff3ca36 49%,transparent 53%,#ffcf820e 57%,transparent 60%)}
-#intro i{position:absolute;width:var(--r);height:var(--r);border-radius:50%;background:#ffe6a6;box-shadow:0 0 7px #ffc060;animation:mote 5s linear infinite}
-#intro i:nth-child(3n){filter:blur(3px);scale:2}
-@keyframes mote{0%,100%{opacity:0}45%{opacity:.69}to{transform:translate(7vw,-19vh)}}
 @keyframes dawn{from{background-color:#071512}to{background-color:transparent}}
 @media (max-width: 900px) {
   .profile,.s0 span {max-width:19vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

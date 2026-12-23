@@ -73,10 +73,10 @@ function mute() {
     playCue("按键");
   }
 }
-function playCue(word, pos = 0, n = 14) {
+function playCue(word, pos = 0, n = 14, offset = 0) {
   if (!bus || localStorage.mahjongQuiet === "1" || ctx.state !== "running")
     return;
-  const t = ctx.currentTime + 0.009,
+  const t = ctx.currentTime + 0.009 + offset,
     rand = () => Math.random() - 0.5;
   function voice(
     ms,
@@ -149,6 +149,20 @@ function playCue(word, pos = 0, n = 14) {
     voice(m + 3, 525, 68, v * 0.7, p);
   };
   switch (word) {
+    case "翻竹":
+      rub(0, 860, 680, .047, pos, 165, 1.7);
+      rub(480, 2110, 485, .027, -pos, 115, .6);
+      break;
+    case "落子":
+      rub(0, 1350, 214, .043, pos, 82);
+      thud(221, .078, pos, pos < 0 ? 165 : 191);
+      knock(221, .065, pos, pos < 0 ? 805 : 982);
+      knock(386, .018, pos, 1090);
+      break;
+    case "余韵":
+      ring(0, 587.33, 1890, .034, -.13);
+      ring(365, 880, 1570, .018, .19);
+      break;
     case "吃":
       rub(0, 1680, 390, 0.09, -0.4, 120, 2);
       [0, 1, 2].forEach((i) => {

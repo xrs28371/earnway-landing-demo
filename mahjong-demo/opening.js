@@ -3,23 +3,8 @@ function opening() {
   const layer = document.createElement("div"),
     header = $("header");
   layer.id = "intro";
+  layer.addEventListener("pointerup", unlock, { once: true });
   layer.setAttribute("aria-label", "一筒开局");
-  const sun = document.createElement("b");
-  layer.append(sun);
-  for (let i = 0; i < 34; i++) {
-    const dot = document.createElement("i");
-    dot.style.cssText =
-      "left:" +
-      ((i * 37) % 101) +
-      "%;top:" +
-      ((i * 61) % 97) +
-      "%;animation-delay:-" +
-      i * 0.37 +
-      "s;--r:" +
-      ((i % 6) + 1) +
-      "px";
-    layer.append(dot);
-  }
   document.body.append(layer);
   app.inert = header.inert = true;
   const root = document.body.style;
@@ -28,12 +13,11 @@ function opening() {
   window.loadingSet = true;
   root.setProperty("--veil", 0);
   let queue = [
-    [0.48, "发牌"],
-    [2.54, "摸牌"],
-    [3.49, "打牌", -0.42],
-    [4.14, "碰", 0.42],
-    [5.16, "听牌"],
-    [6.52, "签到"],
+    [.78, "翻竹", -.22],
+    [2.56, "摸牌"],
+    [3.53, "落子", -.46],
+    [4.14, "落子", .46],
+    [5.28, "余韵"],
   ];
   function end() {
     if (!layer.isConnected) return;
@@ -50,15 +34,17 @@ function opening() {
     if (!layer.isConnected) return;
     const t = (window.reel = Math.max(0, (now - start) / 1000));
     if (t >= 7.8 || quietView.matches || !studio.ok) return end();
-    while (queue.length && queue[0][0] <= t) {
-      const [at, key, pos] = queue.shift();
-      if (t - at < 0.42) playCue(key, pos);
+    // 使用音频时钟预排节拍，避免慢帧延迟落子声。
+    if (queue.length && ctx?.state === "running" && bus) {
+      const elapsed = (performance.now() - start) / 1000;
+      for (const [at, key, pos] of queue)
+        if (at >= elapsed - .1) playCue(key, pos, 14, Math.max(0, at - elapsed));
+      queue.length = 0;
     }
-    const reveal = clip((t - 6.28) / 1.44);
+    const k = clip((t - 6.12) / 1.58);
+    const reveal = k * k * (3 - 2 * k);
     root.setProperty("--veil", reveal);
     layer.style.opacity = 1 - reveal;
-    sun.style.transform =
-      "translateX(" + (-90 + 158 * clip((t - 3.9) / 2.5)) + "%)";
     requestAnimationFrame(step);
   }
   function run() {

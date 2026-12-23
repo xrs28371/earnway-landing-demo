@@ -86,6 +86,13 @@ flat in vec4 ink;
 uniform sampler2D signs,wood,wool,shore,fiber,reed,boneTex,stone,boards,studioTex;
 uniform sampler2D woodN,woolN,fiberN,reedN,boneTexN;
 uniform float sweep;
+vec3 windowLight(vec3 point,vec3 q,float center){
+ float d=point.x-.38*point.y-center;
+ float band=exp(-5.*d*d)+.6*exp(-55.*(d-.64)*(d-.64));
+ float rim=smoothstep(.39,.5,max(abs(q.x),abs(q.y)));
+ return vec3(.24,.19,.118)*band*(.58+rim*1.55);
+}
+
 vec3 studioLight(vec3 r,float blur){
  vec2 e=vec2(.5+atan(r.z,r.x)*.159155,.5-asin(clamp(r.y,-1.,1.))*.31831);
  vec3 c=textureLod(studioTex,e,blur).rgb;
@@ -96,10 +103,8 @@ uniform vec3 eye,lamp;
 uniform vec2 size;
 out vec4 frag;
 vec3 distanceView(vec2 uv){
- // 远景越过原画边界时折返并没入远雾，避免边缘像素拉出长线。
  vec2 fold=1.-abs(mod(uv,2.)-1.);
- float haze=smoothstep(.415,.72,abs(uv.x-.5));
- return mix(textureLod(shore,clamp(fold,.002,.998),1.35+haze*2.6).rgb,vec3(.58,.686,.665),haze*.89);
+ return texture(shore,clamp(fold,.002,.998),-.58).rgb;
 }
 void ENTRY(){
  vec3 n=normalize(N),v=normalize(eye-P),col=ink.rgb;
@@ -122,7 +127,7 @@ void ENTRY(){
  frag=vec4(col,pow(max(0.,1.-f),2.)*.49);return;
  }
  if(m==9.){
- frag=vec4(col,.21*(1.-smoothstep(.15,.5,abs(local.z))));return;
+ frag=vec4(col,.33*(1.-smoothstep(.15,.5,abs(local.z))));return;
  }
  if(m==5.||m==6.){
  vec2 t=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
@@ -235,15 +240,15 @@ void ENTRY(){
  }
  else if(m==4.){
  vec2 sheet=P.xy+vec2(P.z,0.);
- float tissue=texture(fiber,sheet*.23).g-.5+.55*(texture(fiberN,sheet*.23).r-.5);
+ float tissue=texture(fiber,sheet*.091).g-.5+.55*(texture(fiberN,sheet*.091).r-.5);
  if(col.r>.95){
  float rim=abs(dot(n,v));
- float flame=.91+.07*sin(time*1.7)-.5*abs(local.y)+.34*tissue;
+ float flame=.91+.07*sin(time*1.7)-.5*abs(local.y)+.57*tissue;
  col=mix(vec3(.65,.175,.036),vec3(1.06,.86,.5),rim*flame);
  col*=.96+.04*cos(local.y*140.);
  }else{
  float grid=abs(fract(P.y/1.06+.03)-.5);
- col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.42*tissue)+amber*heat*.5;
+ col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.79*tissue)+amber*heat*.5;
  }
  frag=vec4(col*vign,1.);return;
  }
@@ -266,11 +271,11 @@ void ENTRY(){
  if(gloss>.025){
  vec3 glint=studioLight(R,clamp(4.1-8.*gloss,1.,4.));
  col+=gloss*(glint-.38)*(.83+fres);
- if(m>=10.)col+=vec3(.35,.24,.11)*exp(-32.*pow(abs(P.x-P.y*.42-sweep),2.))*gloss*3.;
+ if(m>=10.)col+=windowLight(P,local,sweep)*gloss*3.;
  }
  vec3 high=max(col-.79,0.);
  col=min(col,vec3(.79))+high/(1.+high*4.8)+.009;
- col=mix(col,vec3(.65,.75,.73),smoothstep(16.,62.,-P.z)*.83);
+ col=mix(col,vec3(.65,.75,.73),smoothstep(34.,75.,-P.z)*.16);
  frag=vec4(col*vign,a);
 }`,
   );
@@ -334,6 +339,13 @@ uniform sampler2D shore,wood,wool;
 #ifdef SHOW
 uniform sampler2D signs,reed,boneTex,studioTex;
 uniform float sweep;
+vec3 windowLight(vec3 point,vec3 q,float center){
+ float d=point.x-.38*point.y-center;
+ float band=exp(-5.*d*d)+.6*exp(-55.*(d-.64)*(d-.64));
+ float rim=smoothstep(.39,.5,max(abs(q.x),abs(q.y)));
+ return vec3(.24,.19,.118)*band*(.58+rim*1.55);
+}
+
 uniform vec3 eye;
 in vec3 N;
 #endif
@@ -364,13 +376,13 @@ void ENTRY(){
  col*=.78+.43*textureLod(boneTex,(local.xy+local.z*.42)*.29,.5).r;
  vec3 r=reflect(normalize(P-eye),normalize(N));
  vec3 c=textureLod(studioTex,vec2(.5+atan(r.z,r.x)*.159155,.5-asin(clamp(r.y,-1.,1.))*.31831),1.8).rgb;
- col+=.21*(c*c-.38)+vec3(.28,.19,.11)*exp(-32.*pow(abs(P.x-P.y*.42-sweep),2.));
+ col+=.21*(c*c-.38)+windowLight(P,local,sweep)*1.;
  }
  if(m==9.){frag=vec4(col,.14);return;}
 #endif
  if(m==5.||m==6.){
  vec2 uv=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
- col=textureLod(shore,clamp(1.-abs(mod(uv,2.)-1.),.002,.998),1.).rgb;
+ col=texture(shore,clamp(1.-abs(mod(uv,2.)-1.),.002,.998),-.48).rgb;
  frag=vec4(m==6.?mix(col,vec3(.16,.31,.31),.55):col,1.);return;
  }
  if(m==4.){frag=vec4(col*(1.-.43*abs(local.y)),1.);return;}
@@ -733,10 +745,11 @@ void ENTRY(){
       let a = new Image();
       a.onload = () => {
         update(a);
+        saved = "";
         dirty = true;
       };
       const src = getComputedStyle(document.documentElement).getPropertyValue("--img-" + name);
-      a.src = src.slice(src.indexOf("data:"), src.lastIndexOf('"'));
+      a.src = src.slice(src.indexOf('"') + 1, src.lastIndexOf('"'));
     }
     return update;
   }
@@ -1092,16 +1105,16 @@ void ENTRY(){
           x,
           y,
           lz + 0.86 * u,
-          5 * u,
+          3.6 * u,
           1,
-          5 * u,
+          3.6 * u,
           0xffad4e,
           8,
           0,
           PI / 2,
         );
       }
-      for (let i = 0; i < (quick ? 0 : economy ? 36 : 145); i++) {
+      for (let i = 0; i < (quick ? 0 : economy ? 165 : 235); i++) {
         let x = S(i * 63) * 19,
           y = 16 - ((i * 14.31 + t * 14) % 23);
         put(
@@ -1109,9 +1122,9 @@ void ENTRY(){
           x,
           y,
           z - 2 - (i % 12),
-          0.021,
+          0.034,
           1,
-          0.6,
+          0.84,
           0xe6fcfc,
           9,
           0,
@@ -1250,21 +1263,24 @@ void ENTRY(){
       const k = clip((sec - start) / len);
       return k * k * (3 - 2 * k);
     }
-    const pull = ease(1.42, 3.3) * 0.28 + 0.72 * ease(4.25, 3.15);
+    const macro = 1 - ease(.32, 1.48);
+    const pull = .065 * ease(1.7, 1.1) + (narrow ? .385 : .29) * ease(2.84, narrow ? 1.49 : 1.67) +
+      (narrow ? .55 : .645) * ease(4.93, 2.48);
     const join = (a, b) => a + (b - a) * pull;
-    const w = join(u * Math.max(1.57, 1.64 * ratio), span);
+    const margin = narrow ? ease(2.82, .91) * (1 - ease(5.38, 1.5)) : 0;
+    const w = .46 * margin + join(u * Math.max(1.41, 1.59 * ratio) * (1 - .42 * macro), span);
     camera(
-      join(x, narrow ? 0 : 1.35),
+      -.11 * margin + join(x + u * .24 * macro, narrow ? 0 : 1.35),
       join(
-        0.715 * u,
+        (.715 + .31 * macro) * u,
         narrow ? -1.1 - Math.max(0, (790 - innerHeight) * 0.011) : 1.72,
       ),
       0,
-      join(-0.34 + 0.58 * ease(0, 4.6), orbitState.y + S(t * 0.28) * 0.027),
-      join(0.105, tilt + orbitState.x),
+      join(-.57 + .76 * ease(0, 2.83) - .38 * ease(3.05, 2.48), orbitState.y + S(t * 0.28) * 0.027),
+      join(.055 + .3 * macro + .14 * ease(3, 1.7), tilt + orbitState.x),
       w,
       w / ratio,
-      join(u * 3.2, 13 / orbitState.zoom),
+      join(u * (3.2 - 1.42 * macro), 13 / orbitState.zoom),
     );
 
     box(0, -0.46, 4, 29, 0.89, 13, oak, 1);
@@ -1274,7 +1290,8 @@ void ENTRY(){
     for (let i = -1; i <= 1; i++) {
       const drop = sec - (i < 0 ? 3.76 : 4.37);
       if (i && drop < -0.88) continue;
-      const lift = i ? 1 - ease(sec - drop - 0.88, 0.88) : 0;
+      const descent = clip(1 + drop / .88);
+      const lift = i ? 1 - descent * descent : 0;
       const bounce =
         i && drop >= 0
           ? Math.abs(S(drop * 18)) * Math.exp(-drop * 10) * 0.15
@@ -1285,9 +1302,9 @@ void ENTRY(){
         (0.663 + lift * 2.6 + bounce) * u,
         Math.abs(i) * -0.68,
         u,
-        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(0.48, 2.34))),
+        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(.86, 1.96))),
         -0.085,
-        i * 0.028,
+        i * (.028 + lift * .32 + bounce * .6),
         0.01,
       );
     }
@@ -1374,7 +1391,7 @@ void ENTRY(){
         dimensions = w + "," + h;
         for (let [r, type, attachment] of [
           [colorBuf, gl.RGBA8, gl.COLOR_ATTACHMENT0],
-          [depth, gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT],
+          [depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT],
         ]) {
           gl.bindRenderbuffer(gl.RENDERBUFFER, r);
           gl.renderbufferStorage(gl.RENDERBUFFER, type, w, h);
@@ -1837,23 +1854,13 @@ void ENTRY(){
       clearTimeout(settle);
       settle = setTimeout(() => (dirty = true), 125);
     }
-    const px = Math.min(
-      window.reel != null && economy
-        ? Math.sqrt((verySlow ? 147000 : 292000) / w / h)
-        : Infinity,
-      moving ? Math.sqrt((verySlow ? 114000 : 245000) / w / h) : Infinity,
-      Math.max(1.19, devicePixelRatio * 1.18),
-      verySlow && page
-        ? ratio < 1
-          ? 1
-          : 0.59
-        : economy
-          ? ratio < 1
-            ? 1.32
-            : 0.92
-          : 1.85,
-      Math.sqrt(2100000 / w / h),
-    );
+    const px = page
+      ? moving
+        ? Math.min(devicePixelRatio + .2, Math.sqrt((verySlow ? 148000 : 445000) / w / h))
+        : Math.min(Math.max(1.3, devicePixelRatio), economy ? 2.5 : 3,
+            Math.sqrt((economy ? 1900000 : 3700000) / w / h))
+      : Math.min(Math.max(1.19, devicePixelRatio * 1.18), economy ? 1.32 : 1.85,
+          Math.sqrt((window.reel != null && economy ? (verySlow ? 255000 : 440000) : 2100000) / w / h));
     let W = Math.round(w * px),
       H = Math.round(h * px);
     if (canvas.width !== W || canvas.height !== H) {
@@ -1866,7 +1873,8 @@ void ENTRY(){
       loc("sweep"),
       window.reel == null
         ? 99
-        : -14 + 19 * clip(((window.reel ?? 8) - 4.45) / 1.65),
+        : (ratio < 1 ? 0 : -3.18) + (ratio < 1 ? 1.13 : 2.09) *
+          (window.reel < 2 ? -.98 + 1.38 * window.reel : -3 + 6 * clip((window.reel - 4.52) / 1.64)),
     );
     gl.uniform1i(loc("studioTex"), 9);
     gl.uniform1i(loc("boneTex"), 6);
