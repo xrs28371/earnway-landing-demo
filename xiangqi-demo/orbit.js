@@ -148,6 +148,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
     if (e.pointerType === "mouse" && !(e.buttons & 1)) return finish(e, true);
     points.set(e.pointerId, e);
     if (points.size >= 2) {
+      window.turning=true;
       state.z = clampView((startZ * distance()) / span, 0.72, game?.max || 1.2);
       draw();
       return;
@@ -158,6 +159,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
       y = e.clientY - d.y;
     if (!d.moved && Math.hypot(x, y) < 7) return;
     d.moved = true;
+    window.turning=true;
     if (d.item) return d.item.move(e);
     if (!exhibit && d.hit != null && C.b[d.hit] !== ".") return;
     state.rot = exhibit ? clampView(d.r + x * 0.34, -44, 44) : d.r + x * 0.34;
@@ -170,6 +172,7 @@ function orbit(root, node, state, draw, game, base, delay = 0) {
   };
   function finish(e, cancel) {
     if (!points.delete(e.pointerId) || points.size) return;
+    window.turning=false;
     const d = drag;
     drag = null;
     if (!d) {

@@ -66,7 +66,8 @@ const fragment =
   `#version 300 es
 precision highp float;
 in vec3 p,c,n,q;
-uniform sampler2D ink,dust,mirror;
+uniform sampler2D ink,dust,mirror,plank,relief,trimTex,trimMap;
+uniform vec3 offset;
 uniform highp sampler2DShadow sun;
 uniform vec2 screen;
 uniform vec3 eye,flash,accent;
@@ -124,40 +125,49 @@ void ma` +
  result=vec4(base,alpha*pose.w);return;}
  if(k>=1.&&k<=3.){
  bool top=k==1., face=k==3., token=face||(k==2.&&glyphId>0.);
- bool dark=glyphId<=7.;
+ bool dark=glyphId<=7., metal=k==2.&&c.r>.9;
+ vec3 local=(p-offset)/pose.z;
+ vec2 uv=top?p.xz/10.7+.5:token?local.xz*.22+glyphId*vec2(.371,.219):
+ (abs(p.x)>abs(p.z)-.5?p.xz:p.zx)*.143+p.y*.21;
+ float v=top||token?texture(plank,uv).r:texture(trimTex,uv).r;
+ vec3 pores=top||token?texture(relief,uv).rgb:texture(trimMap,uv).rgb;
+ if(metal){
+   vec2 m=token?local.xz:p.xz;
+   float patina=fb(m*17.);
+   v=.52+.16*(patina-.5);
+   pores=vec3(.5,.5,.56-.24*patina);
+ }
+ float rim=min(4.65-abs(p.x),5.15-abs(p.z));
+ float wear=token?smoothstep(.31,.41,length(local.xz)):top?1.-smoothstep(.0,.38,rim):smoothstep(3.6,4.8,min(abs(p.x),abs(p.z)));
+ float rough=clamp((top?.46:metal?.39:.36)+.45*(pores.b-.5)-.085*wear,.23,.68);
+ base=(top?vec3(.794,.622,.424):face?vec3(.989,.833,.585):
+ metal?vec3(.686,.464,.213):token?(dark?vec3(.174,.116,.083):vec3(.491,.147,.064)):vec3(.357,.139,.067));
+ base*=1.+(v-.52)*(face?.66:top?.93:1.39)+.11*wear;
+ if(top&&c.r<.9)base*=.62+.38*smoothstep(0.,.19,rim);
+ vec2 bump=(pores.rg-.5)*vec2(.28,-.28);
  if(top||face){
- base=texture(ink,q.xy).rgb;
- vec2 du=vec2(face?.0011:.00092,0.);
+ vec3 dye=texture(ink,q.xy).rgb;
+ float cut=clamp(1.-dye.g,0.,1.);
+ vec2 du=vec2(face?.00096:.00049,0.);
  vec2 slope=vec2(texture(ink,q.xy+du).g-texture(ink,q.xy-du).g,
  texture(ink,q.xy+du.yx).g-texture(ink,q.xy-du.yx).g);
- N=normalize(N-vec3(slope.x,0.,slope.y)*(face?.96:.69));
- base+=vec3(.26,.193,.11)*dot(slope,vec2(.64,.8));
+ bump-=slope*(face?.68:.52);
+ base=mix(base,vec3(max(0.,dye.r-dye.g),.042*cut,.012*cut)+.038,cut);
+ if(top&&c.r>.9){
+ float r=length(fract(q.xy*vec2(2048./96.)-vec2(0.,1728./96.))-.5);
+ base=mix(vec3(.184,.081,.036),vec3(1.,.814,.504),cut);
+ if(r>.44)base=vec3(.69,.48,.25);
  }
- vec2 uv=abs(N.y)>.55?p.xz:vec2(abs(N.x)>.55?p.z:p.x,p.y);
- // 面板顺纹，四根边框各顺长边取材。
- if(!top&&!token&&abs(N.y)>.55&&abs(p.x)>abs(p.z)-.5)uv=uv.yx;
- float curl=fb(uv*vec2(.31,.72))-.5;
- float bend=uv.y+.088*curl+.05*sin(uv.x*.87+uv.y);
- float band=length(vec2(.14*uv.x-.22,bend+1.52));
- float fibre=fb(vec2(uv.x*1.32,bend*39.));
- float pore=noise2(vec2(uv.x*9.,bend*96.));
- float late=pow(.5+.5*sin(band*27.+2.4*curl),6.);
- float tone=.955+.12*curl+.135*(fibre-.5)+.046*(pore-.5)-.048*late;
- if(token){
- if(!face)base*=dark?vec3(.42,.59,.68):vec3(.99,.69,.44);
- if(dark&&face)base*=vec3(.89,.98,1.11);
- tone=mix(tone,1.,dark?.71:.38);
- shine=dark?.31:.205;
- }else{
- shine=.043+.065*fibre;
- if(top){
- float rim=min(4.65-abs(p.x),5.15-abs(p.z));
- tone*=.53+.32*smoothstep(0.,.15,rim)+.15*smoothstep(0.,.79,rim);
- base*=vec3(1.,.964,.935);
- }else if(c.r>.9){shine=.32;tone*=.87+.13*fibre;}
+ rough+=.12*cut;
  }
- base*=tone;
- N=normalize(N+vec3(.019*curl,0.,.035*(fibre-.5)));
+ N=normalize(N+vec3(bump.x,0.,bump.y));
+ float nh=max(0.,dot(N,normalize(V+L))),nv=max(.0,dot(N,V));
+ float a2=pow(rough,4.);
+ float dist=a2/pow(1.+nh*nh*(a2-1.),2.);
+ float f0=metal?.49:.04;
+ shine=(f0+(1.-f0)*pow(1.-nv,5.))*(.05+.074*dist);
+ base+=min(.38,shine)*(metal?vec3(1.,.78,.44):vec3(1.,.95,.87));
+ shine=0.;
  }else if(k==4.||k==5.){
  vec3 face=abs(normalize(cross(dFdx(p),dFdy(p))));
  vec2 uv=face.y>max(face.z,face.x)?p.xz:vec2(face.x>face.z?p.z:p.x,p.y);
@@ -256,13 +266,15 @@ void ma` +
  fog+=.23*smoothstep(10.,19.,length(p.xz))*fb(st*.29+tm*.035);
  result=vec4(mix(lit,vec3(.85,.91,.87),min(1.,fog)),alpha);
 }`;
-function surfaceBook(g) {
+function surfaceBook(g, changed) {
+  const lettering=g.createTexture();
   const sheet = document.createElement("canvas");
-  sheet.width = sheet.height = 2048;
+  const res=g.getParameter(g.MAX_TEXTURE_SIZE)>=4096?2:1;
+  sheet.width = sheet.height = 2048*res;
   const pen = sheet.getContext("2d");
   function bindTex(id, size, src) {
     g.activeTexture(g.TEXTURE0 + id);
-    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    g.bindTexture(g.TEXTURE_2D, id?g.createTexture():lettering);
     if (id)
       g.texImage2D(
         g.TEXTURE_2D,
@@ -303,8 +315,8 @@ function surfaceBook(g) {
   bindTex(1, 256, noise);
   function print() {
     let t = pen;
-    t.resetTransform();
-    t.fillStyle = "#efcc93";
+    t.setTransform(res,0,0,res,0,0);
+    t.fillStyle = "#ffffff";
     t.fillRect(0, 0, 2048, 2048);
     t.scale(160, 160);
     t.translate(0.65, 0.65);
@@ -329,70 +341,39 @@ function surfaceBook(g) {
             path.lineTo(X(j) + x * 0.07, Y(j) + y * 0.06);
             path.lineTo(X(j) + x * 0.07, Y(j) + y * 0.2);
           }
-    // 河心浅刻远山，避开交点与题字。
-    t.save();
-    t.clip(new Path2D("M0 4H8V5H0Z"));
-    const wash=t.createLinearGradient(0,4,0,5);
-    wash.addColorStop(0,"#77371029");
-    wash.addColorStop(.5,"#fff3c92b");
-    wash.addColorStop(1,"#843d172e");
-    t.fillStyle=wash;
-    t.fillRect(0,4,8,1);
-    for(let j=0;j<3;j++){
-      t.beginPath();
-      for(let i=0;i<=480;i++){
-        let x=i/60, d=Math.abs(x-4);
-        let rise=Math.max(0,1-d*.78)*(.61-j*.15+.14*sin(13*x+j*4)+.048*sin(41*x)+.025*sin(i*2));
-        t.lineTo(x,5-rise);
-      }
-      t.fillStyle=["#92542139","#75401942","#68311952"][j];
-      t.fill();
-    }
-    t.restore();
     t.lineJoin="round";
-    t.lineWidth=.037;
-    t.strokeStyle="#fff1c7";
-    t.save();
-    t.translate(.009,.018);
+    t.lineWidth=.034;
+    t.strokeStyle="#230000";
     t.stroke(path);
-    t.restore();
-    t.lineWidth=.031;
-    t.strokeStyle="#462314";
-    t.stroke(path);
-    t.lineWidth=.055;
+    t.lineWidth=.054;
     t.strokeRect(-.115,-.115,8.23,9.23);
-    // 九宫中心小菱花，留出十字线。
-    for(let y of [1,8]){
-      t.beginPath();
-      t.arc(4,y,.128,0,2*PI);
-      t.lineWidth=.023;
-      t.strokeStyle="#863c21";
-      t.stroke();
-    }
+    // 河心一方山字朱文小印
+    t.strokeStyle="#810000";
+    t.lineWidth=.026;
+    t.strokeRect(3.823,4.315,.354,.37);
+    t.lineWidth=.037;
+    t.stroke(new Path2D("M3.898 4.422V4.604H4.102V4.417 M4.003 4.369V4.602"));
     t.font = '125px "Ma Shan Zheng",serif';
     t.save();
     t.scale(1 / 160, 1 / 160);
-    t.shadowColor="#ffedb6";
-    t.shadowOffsetY=3;
-    t.fillStyle="#651d10";
+    t.fillStyle="#610000";
     [..."楚河汉界"].forEach((v, i) =>
       t.fillText(v, [1.23, 2.48, 5.52, 6.77][i] * 160, 725),
     );
-    t.fillStyle="#47200d"; t.shadowOffsetY=1; t.font = "bold 39px serif";
-    for (let i = 0; i < 9; i++) {
-      t.fillText(i + 1, i * 160, -76);
-      t.fillText(han[8 - i], i * 160, 1520);
-    }
     t.restore();
-    t.resetTransform();
+    t.setTransform(res,0,0,res,0,0);
+    t.fillStyle="#000000";
+    t.font='bold 69px "Ma Shan Zheng",serif';
+    for(let i=0;i<9;i++){
+      t.fillText(i+1,i*96+48,1781,67);
+      t.fillText(han[8-i],i*96+48,1872,74);
+    }
     [...glyphs].forEach((v, i) => {
       t.save();
       t.translate(1664 + (i % 2) * 256, 128 + Math.floor(i / 2) * 256);
-      t.fillStyle = i < 7 ? "#edd8b0" : "#ffdfa0";
+      t.fillStyle = "#ffffff";
       t.fillRect(-128, -128, 256, 256);
-      t.strokeStyle = t.fillStyle = i < 7 ? "#101e22" : "#a30e06";
-      t.shadowColor = "#fff4cd";
-      t.shadowOffsetY = 3;
+      t.strokeStyle = t.fillStyle = i < 7 ? "#080000" : "#ad0000";
       for (let r of [104, 114]) {
         t.lineWidth = r === 104 ? 5 : 2;
         t.beginPath();
@@ -400,10 +381,14 @@ function surfaceBook(g) {
         t.stroke();
       }
       t.font = 'bold 168px "Ma Shan Zheng",serif';
-      t.fillText(v, 0, 9, 181);
+      if(v==="砲"){
+        t.fill(new Path2D("M-93 -39L-29 -52L-21 -37L-50 -31Q-68 12 -97 24L-75 -25L-92 -22Z M-77 5L-31 -7L-25 3L-32 47L-47 50L-45 40L-63 44L-67 53L-78 48Z M-62 15L-61 31L-46 27L-44 10Z"),"evenodd");
+        t.beginPath();t.rect(-22,-92,126,184);t.clip();
+        t.fillText("炮",-.5,9,174);
+      }else t.fillText(v, 0, 9, 181);
       t.restore();
     });
-    bindTex(0, 2048, sheet);
+    bindTex(0, 2048, sheet);changed();
   }
   print();
   document.fonts.load('70px "Ma Shan Zheng"').then(print);
@@ -428,12 +413,36 @@ function workshop(canvas) {
     throw Error(g.getProgramInfoLog(pr));
   g.useProgram(pr);
   const slot = {};
-  for (let key of "ink dust eye rt up vw offset proj pose glyphId tm flash accent sun mirror screen".split(
+  for (let key of "plank relief trimTex trimMap ink dust eye rt up vw offset proj pose glyphId tm flash accent sun mirror screen".split(
     " ",
   ))
     slot[key] = g.getUniformLocation(pr, key);
   g.uniform1i(slot.dust, 1);
-  surfaceBook(g);
+  let revision=0;
+  surfaceBook(g,()=>revision++);
+  window.woodReady=Promise.all(stock.map((url,i)=>{
+    const tex=g.createTexture(), unit=6+i;
+    g.uniform1i(slot[["plank","relief","trimTex","trimMap"][i]],unit);
+    g.activeTexture(g.TEXTURE0+unit);
+    g.bindTexture(g.TEXTURE_2D,tex);
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([132,128,128,255]));
+    const img=new Image();
+    img.src=url;
+    return img.decode().then(()=>{
+    g.activeTexture(g.TEXTURE0+unit);
+    g.bindTexture(g.TEXTURE_2D,tex);
+    let src=img;
+    const limit=g.getParameter(g.MAX_TEXTURE_SIZE);
+    if(img.width>limit){
+      src=document.createElement("canvas");
+      src.width=src.height=limit;
+      src.getContext("2d").drawImage(img,0,0,limit,limit);
+    }
+    if(i%2)g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src);
+    else g.texImage2D(g.TEXTURE_2D,0,g.R8,g.RED,g.UNSIGNED_BYTE,src);
+    g.generateMipmap(g.TEXTURE_2D);
+    revision++;});
+  }));
   g.enable(g.DEPTH_TEST);
   g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
   g.clearColor(0.82, 0.89, 0.86, 1);
@@ -526,7 +535,7 @@ function workshop(canvas) {
     const [r, y] = profile[j - 1],
       [s, h] = profile[j];
     patch(
-      48,
+      96,
       1,
       j === 4 || j === 9
         ? gold
@@ -545,7 +554,7 @@ function workshop(canvas) {
     );
   }
   for (let y of [0.003, 0.261])
-    patch(48, 1, wood, y > 0.1 ? 3 : 2, (u, v) => {
+    patch(96, 1, wood, y > 0.1 ? 3 : 2, (u, v) => {
       const x = v * cos(2 * PI * u),
         z = v * sin(2 * PI * u);
       return [
@@ -605,10 +614,16 @@ function workshop(canvas) {
         });
         for(let n of [.21,.49]){
           let x=i*(4.8-(flip?0:n)),z=j*(5.3-(flip?n:0));
-          patch(12,1,rimWood,2,(u,v)=>[[x+.035*v*cos(2*PI*u),.098-.02*v,z+.035*v*sin(2*PI*u)]]);
+          patch(12,1,brass,2,(u,v)=>[[x+.035*v*cos(2*PI*u),.098-.02*v,z+.035*v*sin(2*PI*u)]]);
         }
       }
     }
+  for(let j=0;j<2;j++)for(let i=0;i<9;i++)
+    patch(48,1,gold,1,(u,v)=>{
+      const x=v*cos(2*PI*u),z=v*sin(2*PI*u);
+      return [[i-4+.166*x,.101-.013*v,(2*j-1)*5.25+.166*z],[0,1,0],
+        [(i*96+48+47*x)/2048,(1776+j*96+47*z)/2048]];
+    });
   const board = mesh();
   const wave=plane([1,.36,.018],12), vortex=plane([1,.044,.008],13),
     jade=plane([.1,1,.87],13), crossMark=plane([1,.05,.014],14),
@@ -1216,7 +1231,7 @@ function workshop(canvas) {
   }
   function begin(cam, w, h, t, flash = [0, 0, 0], accent = [0, 0, 0]) {
     let ratio =
-      Math.min(devicePixelRatio, 2, Math.sqrt(2000000 / (w * h))) * quality;
+      Math.min(devicePixelRatio>=1?Math.max(devicePixelRatio,1.35):devicePixelRatio, 3, Math.sqrt(4400000 / (w * h))) * (carried||window.turning ? quality*.72 : 1);
     if (
       canvas.width !== Math.round(w * ratio) ||
       canvas.height !== Math.round(h * ratio)
@@ -1308,6 +1323,7 @@ void ma`+`in(){
       g.bindFramebuffer(g.FRAMEBUFFER,null);
     }
     if(!usable){board();land();return;}
+    key+=":"+revision;
     if(stored!==key){
       g.bindFramebuffer(g.FRAMEBUFFER,layer);
       g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
