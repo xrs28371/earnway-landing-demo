@@ -206,26 +206,26 @@ function frame(now) {
     const xs = corners.map(p=>p[0]), ys = corners.map(p=>p[1]);
     const low = Math.min(...ys), high = Math.max(...ys);
     const above = mobile || layout,
-      extra = layout ? 154 : 0;
+      extra = layout ? 154 : mobile ? 0 : 49;
     const scale = Math.min(
       (b.width - 8) / (2 * Math.max(...xs.map(abs))),
       (b.height - extra - (mobile ? 80 : 60)) / (high - low)
     );
     // 盘面贴近操作条，宽屏把横向余量留给左岸。
     const margin = Math.max(0,b.width/2-scale*Math.max(...xs.map(abs))),
-      shift = above ? 0 : margin*.73,
+      shift = above ? 0 : margin*.57,
       gap = b.height-scale*(high-low),
-      lift = above ? Math.max(10, gap-68) : gap/2-24;
+      lift = above ? Math.max(10, gap-79) : gap/2-9;
     cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2+shift,
       top+lift-scale*low);
-    const span = above ? Math.min(w/13,Math.max(10,lift/6.45)) : clampView(margin*1.73/11.8,10,42);
+    const span = above ? Math.min(w/13,Math.max(10,lift/6.45)) : clampView(margin*1.39/11.8,10,42);
     // 宽屏转动时让取景中心从左岸平滑移到台下水面，避免近岸穿到台底。
     const turn = above ? 0 : ease(Math.hypot(2*sin(a*rad/2), (C.tilt-27)*rad, z-1)/.32);
     const pitch = clampView(55+(C.tilt-27)*.45-6*turn,42,70);
     const heading = above || abs(a)<=180 ? a : ((a%360+540)%360)-180;
     cam.scenery = lens([0,0,mix(-10,0,turn)],heading*mix(.42,1,turn),pitch,
       48,48*mix(span,scale*1.18,turn)*z,
-      above ? b.x+b.width/2 : mix(b.x+margin*.93,cam.x,turn),
+      above ? b.x+b.width/2 : mix(b.x+margin*.78,cam.x,turn),
       above ? top+lift*.54 : mix(top+b.height*.37,cam.y,turn));
     cam.scenery.remote = true;
   } else {

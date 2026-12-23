@@ -275,7 +275,7 @@ void ma` +
 function surfaceBook(g, changed) {
   const lettering=g.createTexture();
   const sheet = document.createElement("canvas");
-  const res=g.getParameter(g.MAX_TEXTURE_SIZE)>=4096?2:1;
+  const res=navigator.hardwareConcurrency>2&&g.getParameter(g.MAX_TEXTURE_SIZE)>=4096?2:1;
   sheet.width = sheet.height = 2048*res;
   const pen = sheet.getContext("2d");
   function bindTex(id, size, src) {
@@ -438,7 +438,7 @@ function workshop(canvas) {
     g.activeTexture(g.TEXTURE0+unit);
     g.bindTexture(g.TEXTURE_2D,tex);
     let src=img;
-    const limit=g.getParameter(g.MAX_TEXTURE_SIZE);
+    const limit=Math.min(navigator.hardwareConcurrency<=2?1024:4096,g.getParameter(g.MAX_TEXTURE_SIZE));
     if(img.width>limit){
       src=document.createElement("canvas");
       src.width=src.height=limit;
@@ -660,7 +660,16 @@ function workshop(canvas) {
       }
     }
   }
-  const board = mesh();
+  // 小屏只收进石座两侧，木框和落子坐标保持原宽。
+  const narrowPts = pts.slice(), narrowIdx = idx.slice();
+  const wideBoard = mesh();
+  pts = narrowPts;
+  idx = narrowIdx;
+  for(let i=0;i<pts.length;i+=12) if(pts[i+11]===4) pts[i]*=.95;
+  const narrowBoard = mesh();
+  const currentBoard = () => innerWidth<=800 ? narrowBoard : wideBoard;
+  const board = (...args) => currentBoard()(...args);
+  board.raw = () => currentBoard().raw();
   const wave=plane([1,.36,.018],12), vortex=plane([1,.044,.008],13),
     jade=plane([.1,1,.87],13), crossMark=plane([1,.05,.014],14),
     halo=plane([1,.77,.19],9);
@@ -1296,6 +1305,9 @@ uniform vec3 eye,rt,up,vw,flash,accent;
 uniform vec4 proj,waterProj;
 uniform vec3 waterEye,waterR,waterU,waterV;
 uniform float clockSec;
+uniform sampler2D grain;
+uniform float stoneWidth;
+float swell(vec2 p){return textureLod(grain,p/32.,0.).g;}
 out vec4 result;
 void ma`+`in(){
  ivec2 xy=ivec2(gl_FragCoord.xy);
@@ -1323,8 +1335,39 @@ void ma`+`in(){
    lit+=vec3(.15)*smoothstep(1.79,2.,a+b);
    lit=mix(lit,vec3(.88,.97,.94),clamp((.34+.21*b+wave*.4)*exp(-dist*.85),0.,1.));
  }
+ // 近水与石台共用投影。射线交点决定水线，淹没下层石砖。
+ vec2 uv=(nd-proj.zw)/proj.xy;
+ vec3 dir=rt*uv.x+up*uv.y-vw;
+ float depth=(eye.y+.69)/max(.001,-dir.y);
+ float surfaceDepth=1.001-.1/depth;
+ if(d>surfaceDepth){
+   vec2 w=eye.xz+dir.xz*depth;
+   vec2 edge=abs(w)-vec2(stoneWidth,5.71);
+   float gap=length(max(edge,0.));
+   float t=clockSec;
+   float broad=swell(w*.61+vec2(.04*t,0.));
+   vec2 flow=w*vec2(2.4,11.)+vec2(broad*2.,broad*5.-1.65*t);
+   float a=swell(flow), b=swell(flow*1.87+vec2(.51*t,1.3*a));
+   float ripple=cos(gap*23.-3.4*t+2.*a+1.1*b);
+   vec3 pool=mix(vec3(.028,.21,.24),vec3(.23,.54,.52),smoothstep(.17,.82,broad));
+   pool+=vec3(.26,.31,.32)*(a+b-.87);
+   // 以沿台法线镜像的屏幕采样形成随波破碎的石纹和木框倒影。
+   vec2 normal=sign(w)*max(edge,0.)/max(.001,gap);
+   vec3 reflected=vec3(w.x,-.69,w.y)-eye;
+   reflected.xz-=normal*(gap+.04+.13*b);
+   reflected.y+=gap*1.65+.46*(a+b-1.);
+   vec2 mirrorUV=.5+.5*(proj.zw+proj.xy*vec2(dot(reflected,rt),dot(reflected,up))/-dot(reflected,vw));
+   vec3 echo=texture(base,mirrorUV+vec2(.009*(b-.5),0.)).rgb;
+   pool=mix(pool,echo,.64*exp(-gap*2.2));
+   pool*=.48+.52*smoothstep(0.,.39,gap+.09*(a-.5));
+   pool+=vec3(.61,.88,.86)*(.24*smoothstep(.68,1.,ripple)*exp(-gap*1.38)+.46*smoothstep(1.43,1.68,a+b));
+   vec2 shore=(nd-waterProj.zw)/waterProj.xy*48.;
+   float blend=max(smoothstep(.0,1.35,1.52-gap),smoothstep(5.7,8.5,max(abs(shore.x),-shore.y)+broad));
+   lit=mix(lit,pool,blend);
+   if(blend>.99)gl_FragDepth=surfaceDepth;
+ }
  if(dot(accent,accent)==0.){result=vec4(lit,1.);return;}
- vec2 uv=(gl_FragCoord.xy*2./vec2(textureSize(base,0))-1.-proj.zw)/proj.xy;
+
  vec3 p=eye+(rt*uv.x+up*uv.y-vw)*(.1/(1.001-d));
  float range=length(p-flash);
  if(accent.r>0.&&accent.b<0.){
@@ -1344,7 +1387,7 @@ void ma`+`in(){
   g.linkProgram(composite);
   if(!g.getProgramParameter(composite,g.LINK_STATUS)) throw Error(g.getProgramInfoLog(composite));
   const loc = {};
-  for(const k of "base depthMap eye rt up vw flash accent proj clockSec waterProj waterEye waterR waterU waterV".split(" "))
+  for(const k of "stoneWidth grain base depthMap eye rt up vw flash accent proj clockSec waterProj waterEye waterR waterU waterV".split(" "))
     loc[k]=g.getUniformLocation(composite,k);
   let stored, width, height, usable;
   function backdrop(key,cam,w,h,flash=[0,0,0],accent=[0,0,0]){
@@ -1387,11 +1430,13 @@ void ma`+`in(){
     g.useProgram(composite);
     const shore=sceneView||cam;
     g.uniform1f(loc.clockSec,waterTime);
+    g.uniform1f(loc.stoneWidth,innerWidth<=800?5.19*.95:5.19);
     g.uniform4f(loc.waterProj,2*shore.f/w,2*shore.f/h,2*shore.x/w-1,1-2*shore.y/h);
     g.uniform3fv(loc.waterEye,shore.eye);
     g.uniform3fv(loc.waterR,shore.r);
     g.uniform3fv(loc.waterU,shore.u);
     g.uniform3fv(loc.waterV,shore.v);
+    g.uniform1i(loc.grain,1);
     g.uniform1i(loc.base,4);
     g.uniform1i(loc.depthMap,5);
     for(const [k,v] of Object.entries({eye:cam.eye,rt:cam.r,up:cam.u,vw:cam.v,flash,accent}))

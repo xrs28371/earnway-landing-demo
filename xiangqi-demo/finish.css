@@ -589,3 +589,11 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
   .side #status {grid-row:2; margin-left:78px; align-self:center}
 }
 .stage.stacked {height:max(644px,calc(100dvh + 4px))}
+
+/* 压紧对局标题，腾出石台上下的水面。 */
+@media (min-width:801px) {
+  body:has(.arena) .bar {height:54px}
+  .gamebar {height:46px}
+  .stage:not(.stacked) {height:calc(100dvh - 101px)}
+  .stage:not(.stacked) .lens {left:12px;translate:0;bottom:12px}
+}
