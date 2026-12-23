@@ -624,6 +624,35 @@ function workshop(canvas) {
       return [[i-4+.166*x,.101-.013*v,(2*j-1)*5.25+.166*z],[0,1,0],
         [(i*96+48+47*x)/2048,(1776+j*96+47*z)/2048]];
     });
+  for (let sign of [-1, 1]) {
+    // 分层砌筑的台基，水线局部堆积卵石。
+    for (let j = 0; j < 3; j++) {
+      for (let i = 0; i < 8; i++) {
+        let x = (i - 3.5) * 1.29,
+          z = (i - 3.5) * 1.43;
+        box(
+          x,
+          -0.56 - j * 0.39,
+          sign * (5.52 + 0.06 * j),
+          1.278,
+          0.383,
+          0.38,
+          rock,
+          4,
+        );
+        box(
+          sign * (4.99 + 0.06 * j),
+          -0.56 - j * 0.39,
+          z,
+          0.38,
+          0.383,
+          1.416,
+          rock,
+          4,
+        );
+      }
+    }
+  }
   const board = mesh();
   const wave=plane([1,.36,.018],12), vortex=plane([1,.044,.008],13),
     jade=plane([.1,1,.87],13), crossMark=plane([1,.05,.014],14),
@@ -811,33 +840,6 @@ function workshop(canvas) {
         y = rnd() ** 2 * 3 - 0.93;
       shore(x, y, z, 1.4 + rnd(), 1.9);
       if (i % 2 === 0) pine(x, y - 0.08, z, 1 + rnd() * 2.3);
-    }
-    // 分层砌筑的台基，水线局部堆积卵石。
-    for (let j = 0; j < 3; j++) {
-      for (let i = 0; i < 8; i++) {
-        let x = (i - 3.5) * 1.29,
-          z = (i - 3.5) * 1.43;
-        box(
-          x,
-          -0.56 - j * 0.39,
-          sign * (5.52 + 0.06 * j),
-          1.278,
-          0.383,
-          0.38,
-          rock,
-          4,
-        );
-        box(
-          sign * (4.99 + 0.06 * j),
-          -0.56 - j * 0.39,
-          z,
-          0.38,
-          0.383,
-          1.416,
-          rock,
-          4,
-        );
-      }
     }
     for (let j = 0; j < 5; j++) {
       let x = sign * (2 + rnd() * 3),
@@ -1186,7 +1188,7 @@ function workshop(canvas) {
           1 - (cam.y * 2) / h,
         );
       }
-      board.raw();
+      if (!cam?.remote) board.raw();
       land.raw();
       if (cam) cascade.raw();
       g.bindFramebuffer(g.FRAMEBUFFER, null);
@@ -1239,17 +1241,25 @@ function workshop(canvas) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
     }
-    if (!cam.medal) reflection(cam, w, h);
+    if (!cam.medal) reflection(cam.scenery || cam, w, h);
     g.uniform2f(slot.screen, canvas.width, canvas.height);
     g.viewport(0, 0, canvas.width, canvas.height);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    tableView = cam;
+    sceneView = cam.scenery;
+    useView = view => setView(view,w,h);
+    useView(cam);
+    g.uniform3fv(slot.flash,flash);
+    g.uniform3fv(slot.accent,accent);
+    g.uniform1f(slot.tm, t);
+  }
+  let sceneView, useView, tableView;
+  function setView(cam,w,h) {
     for (let [key, val] of Object.entries({
       eye: cam.eye,
       rt: cam.r,
       up: cam.u,
       vw: cam.v,
-      flash,
-      accent,
     }))
       g.uniform3fv(slot[key], val);
     g.uniform4f(
@@ -1259,7 +1269,6 @@ function workshop(canvas) {
       (cam.x * 2) / w - 1,
       1 - (cam.y * 2) / h,
     );
-    g.uniform1f(slot.tm, t);
   }
   // 缓存静止视角的颜色和深度。按原投影反解位置，逐帧叠加局部光照。
   const layer = g.createFramebuffer(), textures = [g.createTexture(),g.createTexture()];
@@ -1305,7 +1314,14 @@ void ma`+`in(){
     loc[k]=g.getUniformLocation(composite,k);
   let stored, width, height, usable;
   function backdrop(key,cam,w,h,flash=[0,0,0],accent=[0,0,0]){
-    if(!key){board();land();return;}
+    function drawGround(){
+      board();
+      if(sceneView) useView(sceneView);
+      land();
+      if(sceneView) useView(cam);
+    }
+    if(key && sceneView) key += JSON.stringify(sceneView);
+    if(!key){drawGround();return;}
     if(width!==canvas.width||height!==canvas.height){
       width=canvas.width;height=canvas.height;
       stored=null;
@@ -1322,13 +1338,13 @@ void ma`+`in(){
       usable=g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE;
       g.bindFramebuffer(g.FRAMEBUFFER,null);
     }
-    if(!usable){board();land();return;}
+    if(!usable){drawGround();return;}
     key+=":"+revision;
     if(stored!==key){
       g.bindFramebuffer(g.FRAMEBUFFER,layer);
       g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
       g.uniform3f(slot.accent,0,0,0);
-      board();land();
+      drawGround();
       g.uniform3fv(slot.accent,accent);
       g.bindFramebuffer(g.FRAMEBUFFER,null);
       stored=key;
@@ -1347,6 +1363,7 @@ void ma`+`in(){
   function mist(t) {
     g.enable(g.BLEND);
     g.depthMask(false);
+    if(sceneView) useView(sceneView);
     cascade();
     for (let j = 0; j < 20; j++) {
       let a = j * 2.4,
@@ -1380,6 +1397,7 @@ void ma`+`in(){
           0,
           0.37,
         );
+    if(sceneView) useView(tableView);
     g.depthMask(true);
     g.disable(g.BLEND);
   }

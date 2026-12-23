@@ -144,6 +144,8 @@ function frame(now) {
   const game = !!page,
     w = innerWidth,
     stage = $(game ? ".stage" : ".game"),
+    narrow = game && w > 800 && stage.clientWidth < Math.max(790,1.42*Math.max(430,innerHeight-210)),
+    layout = stage.classList.toggle("stacked", narrow),
     b = stage.getBoundingClientRect(),
     top = b.y + scrollY,
     h = film ? innerHeight : Math.ceil(top + b.height + (game ? 0 : 95)),
@@ -203,12 +205,24 @@ function frame(now) {
       [-5.45,5.45].map(y => view.project([x,0,y])));
     const xs = corners.map(p=>p[0]), ys = corners.map(p=>p[1]);
     const low = Math.min(...ys), high = Math.max(...ys);
+    const above = mobile || layout,
+      extra = layout ? 154 : 0;
     const scale = Math.min(
       (b.width - 8) / (2 * Math.max(...xs.map(abs))),
-      (b.height - (mobile ? 80 : 60)) / (high - low)
+      (b.height - extra - (mobile ? 80 : 60)) / (high - low)
     );
-    cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2,
-      top+b.height/2-(mobile ? 10 : 24)-scale*(low+high)/2);
+    // 盘面贴近操作条，宽屏把横向余量留给左岸。
+    const margin = Math.max(0,b.width/2-scale*Math.max(...xs.map(abs))),
+      shift = above ? 0 : margin*.73,
+      gap = b.height-scale*(high-low),
+      lift = above ? Math.max(10, gap-68) : gap/2-24;
+    cam = lens(center,a,tilt,d,d*scale*z,b.x+b.width/2+shift,
+      top+lift-scale*low);
+    const span = above ? Math.min(w/13,Math.max(10,lift/6.45)) : clampView(margin*1.73/11.8,10,42);
+    cam.scenery = lens([0,0,-10],a*.42,clampView(55+(C.tilt-27)*.45,42,70),
+      48,48*span*z,above ? b.x+b.width/2 : b.x+margin*.93,
+      top+(above ? lift*.54 : b.height*.37));
+    cam.scenery.remote = true;
   } else {
     let pitch = clampView(48 + showcase.tilt, 25, 74),
       rot = -10 + showcase.rot + sin(t * 0.22) * 3;

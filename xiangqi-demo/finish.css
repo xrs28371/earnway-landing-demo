@@ -561,7 +561,7 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
   font-size:14px;
 }
 @media(max-width:800px){
-  .stage {height:min(133vw,max(115vw,calc(100dvh - 262px)))}
+  .stage {height:min(162vw,max(115vw,calc(100dvh - 179px)))}
   #losses {flex-wrap:wrap}
   .side {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -584,3 +584,8 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
 @media(min-width:801px) and (max-aspect-ratio: 3/2) {
   .stage .rival {display:none}
 }
+@media(max-width:800px){
+  .side .controls {grid-column:1; grid-row:2; width:74px; z-index:1}
+  .side #status {grid-row:2; margin-left:78px; align-self:center}
+}
+.stage.stacked {height:max(644px,calc(100dvh + 4px))}
