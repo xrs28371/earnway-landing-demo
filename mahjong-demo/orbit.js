@@ -35,33 +35,49 @@ function mount() {
     Object.assign(state, { x: 0, y: 0, zoom: 1, manual: false });
     studio.invalidate();
   };
-  let toggle;
+  let free = !page, spring;
   if (page) {
     root.insertAdjacentHTML(
       "beforeend",
-      '<div class="lens"><button aria-pressed="false">保持视角</button><button title="视角复位">复位</button></div>',
+      '<div class="lens"><button aria-pressed="true">固定视角</button><button aria-pressed="false" title="拖动旋转，双指或滚轮缩放">3D 旋转</button></div>',
     );
-    toggle = $(".lens button");
-    toggle.onclick = () => {
-      let on = toggle.ariaPressed !== "true";
-      toggle.ariaPressed = String(on);
-      toggle.textContent = on ? "自动回正" : "保持视角";
-      if (on) reset();
+    const [fixed, rotate] = root.querySelector(".lens").children;
+    fixed.onclick = rotate.onclick = e => {
+      const next = e.currentTarget === rotate;
+      if (free === next) return;
+      cancelAnimationFrame(spring);
+      free = next;
+      fixed.ariaPressed = String(!free);
+      rotate.ariaPressed = String(free);
+      points.clear();
+      held = start = null;
+      $(".throwZone")?.remove();
+      if (free) return;
+      const { x, y, zoom } = state, begin = performance.now();
+      function step(now) {
+        if (state !== orbitState) return;
+        const r = quietView.matches ? 0 : (1 - clip((now - begin) / 460)) ** 3;
+        Object.assign(state, { x: x*r, y: y*r, zoom: 1+(zoom-1)*r });
+        studio.invalidate();
+        if (r) spring = requestAnimationFrame(step);
+      }
+      spring = requestAnimationFrame(step);
     };
-    toggle.nextSibling.onclick = reset;
     const large = document.createElement("button");
-    large.textContent = "大牌";
+    state.large = true;
+    root.classList.add("wide");
+    large.textContent = "改单行";
     large.className = "enlarge";
     large.onclick = () => {
       state.large = !state.large;
-      large.textContent = state.large ? "单行" : "大牌";
+      large.textContent = state.large ? "改单行" : "双排大牌";
       root.classList.toggle("wide", state.large);
       studio.invalidate();
     };
-    toggle.parentNode.append(large);
+    fixed.parentNode.append(large);
   }
   function release() {
-    if (!page || toggle?.ariaPressed === "true")
+    if (!page)
       resetId = setTimeout(reset, 930);
   }
   function span() {
@@ -72,7 +88,7 @@ function mount() {
     );
   }
   root.onwheel = (e) => {
-    if (!page && root.scrollHeight > innerHeight) return;
+    if (!free || (!page && root.scrollHeight > innerHeight)) return;
     e.preventDefault();
     clearTimeout(resetId);
     state.zoom = clip(
@@ -105,6 +121,7 @@ function mount() {
     if (!points.has(e.pointerId)) return;
     points.set(e.pointerId, e);
     if (points.size > 1) {
+      if (!free) return;
       state.zoom = clip((zoom * span()) / dist, 0.8, page ? 1.59 : 1.22);
       studio.invalidate();
       return;
@@ -120,6 +137,7 @@ function mount() {
         root.insertAdjacentHTML("beforeend", '<div class="throwZone"></div>');
       $(".throwZone").textContent = dy < -48 ? "松手出牌" : "向上拖动出牌";
     } else {
+      if (!free) return;
       state.manual = true;
       state.y = clip(
         start.Y - dx * 0.005,

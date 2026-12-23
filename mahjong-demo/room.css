@@ -569,3 +569,29 @@ body:has(#intro) #world{top:calc(var(--head)*var(--veil));height:calc(100dvh - v
   h1 {font-size:6.4dvh}
 }
 #intro:not(.lit){background:#102624 var(--court) center/cover;filter:brightness(.45)}
+body:not(.flat):has(.felt) #world {height:calc(100dvh - var(--head) - 54px)}
+.felt .lens,.felt.wide .lens {
+  inset:auto auto 2px 50%; translate:-50%; display:flex;
+  width:max-content; padding:2px; border-radius:26px;
+}
+.felt .lens button {
+  min-width:98px; height:44px; padding:0 10px; border-radius:22px;
+  font-size:14px; color:#ffebc0;
+}
+.felt .lens button[aria-pressed=true] {
+  background:linear-gradient(#ffe8b4,#dfad61); color:#38200c; font-weight:bold;
+}
+.felt .lens .enlarge {min-width:84px;border-left:1px solid #ffffff36}
+body:not(.flat) .commands,body:not(.flat) .felt .s0 {bottom:calc(var(--rackH) + 58px)}
+@media(max-aspect-ratio:1/1){
+  body:not(.flat) .felt .seat {top:59px;bottom:auto;left:auto;right:auto}
+  body:not(.flat) .felt .s3 {left:1%}
+  body:not(.flat) .felt .s2 {left:25%;translate:0}
+  body:not(.flat) .felt .s1 {left:49%}
+  body:not(.flat) .felt .s0 {right:1%}
+  .felt .s0 span {max-width:15vw}
+  .felt .left {font-size:10px;padding:2px}
+}
+@media(min-aspect-ratio: 185/100), (min-width: 1100px) and (min-aspect-ratio: 17/10) {
+  .felt .s2 {left:2%;translate:0;top:16%}
+}

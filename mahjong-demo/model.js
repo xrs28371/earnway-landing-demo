@@ -1668,8 +1668,8 @@ void ENTRY(){
     return [C(a) * x + S(a) * z, C(a) * z - S(a) * x, a];
   }
   function riverSpot(i, k, n) {
-    let cols = n <= 24 ? 6 : Math.ceil(Math.sqrt(n * 1.36)),
-      u = Math.min(0.868, 5.05 / cols, 4.65 / (1.39 * Math.ceil(n / cols)));
+    let cols = n <= 18 ? 6 : n <= 21 ? 7 : n <= 24 ? 6 : Math.ceil(Math.sqrt(n * 1.36)),
+      u = Math.min(1.22, 7.5 / cols, (M.open[i].length ? 4.63 : 5.52) / (1.4 * Math.ceil(n / cols)));
     let [x, z, a] = place(
       i,
       ((k % cols) + 0.5) * u * 1.034 - 1.42,
@@ -1752,39 +1752,26 @@ void ENTRY(){
   function table(t, ratio, now) {
     let { y, x, zoom } = orbitState;
     const narrow = ratio < 1;
-    const width = Math.max(23.85, ratio * 22.2),
+    const h = canvas.clientHeight, w = h * ratio;
+    const wide = ratio > 1.85;
+    const inset = narrow ? 104 : wide ? 10 : 60;
+    const rackHeight = handHeight(w, h);
+    const space = Math.max(h * 0.42, h - rackHeight - inset - (narrow ? 47 : 0));
+    const turn = Math.abs(S(2*y));
+    const width = Math.max(21.75, (narrow ? 20.3 : wide ? 16.3 : 18.4) * w / space) * (1 + turn * 0.31) / zoom,
       height = width / ratio;
-    let move = 0;
-    for (let f of cues)
-      if (!economy && !quietView.matches && !orbitState.manual)
-        move +=
-          ({
-            胡: 2.7,
-            明杠: 1.4,
-            暗杠: -1,
-            碰: 1.25,
-            自摸: 1.8,
-            骰子: 1.9,
-            吃: 0.57,
-            补杠: 0.87,
-          }[f.word] || 0) *
-          S(PI * f.u) ** 2;
-    camera(
-      0,
-      0,
-      0,
-      y,
-      (narrow ? 0.935 : 0.607) + x,
-      width,
-      height,
-      37 / zoom - move,
-      0,
-      narrow ? -0.057 : 0.094,
+    const center = inset + space / 2 + (narrow ? 8 : -3);
+    $(".left").style.top = center + "px";
+    const setTableCamera = () => camera(
+      0, 0, 0, y,
+      Math.min(1.54, (narrow ? 1.29 : wide ? 0.91 : 1.02) + x),
+      width, height, wide ? 56 : 44, 0, 1 - 2 * center / h,
     );
+    setTableCamera();
     backdrop(
       t,
       narrow,
-      [x, y, zoom, ratio, canvas.width, canvas.height].join(),
+      [x, y, zoom, width, center, ratio, canvas.width, canvas.height].join(),
       now,
     );
     if (economy && cues.length) {
@@ -1798,18 +1785,7 @@ void ENTRY(){
       gl.uniform1i(loc("reed"), 5);
       gl.uniform1f(loc("time"), t);
       lamps(true, narrow);
-      camera(
-        0,
-        0,
-        0,
-        y,
-        (narrow ? 0.935 : 0.607) + x,
-        width,
-        height,
-        37 / zoom - move,
-        0,
-        narrow ? -0.057 : 0.094,
-      );
+      setTableCamera();
     }
     put(rod, 0, 0.11, 0, 2.83, 0.22, 2.83, ink, 1);
     put(hoop, 0, 0.23, 0, 2.74, 0.62, 2.74, gold, 3);
@@ -1840,18 +1816,18 @@ void ENTRY(){
         const left = Math.floor(
           ((M.mode === "deal" && !deal ? 136 : M.w.length) + 3 - i) / 4,
         );
-        const scale = M.open[i].length ? 0.6 : 0.812;
+        const scale = M.open[i].length ? 0.82 : Math.min(1, 14 / Math.ceil(left / 2));
         for (let k = 0; k < left; k++) {
           let [x, z, a] = place(
             i,
             (Math.floor(k / 2) - (Math.ceil(left / 2) - 1) / 2) *
               (scale + 0.022),
-            M.open[i].length ? 8.32 : 7.97,
+            M.open[i].length ? 8.04 : 7.97,
           );
           piece(
             -1,
             x,
-            scale === 0.6 ? 0.192 + (k % 2) * 0.3798 : 0.26 + (k % 2) * 0.514,
+            scale * (0.318 + (k % 2) * 0.633),
             z,
             scale,
             a,
@@ -1862,7 +1838,7 @@ void ENTRY(){
         }
         if (i && (!M.mode.startsWith("deal") || deal)) {
           hand.forEach((_, k) => {
-            let [x, z, a] = place(i, (k - 6) * 0.85, 9.21);
+            let [x, z, a] = place(i, (k - 6) * 1.064, 9.29);
             let b = quietView.matches
               ? 1
               : deal
@@ -1875,9 +1851,9 @@ void ENTRY(){
               piece(
                 -1,
                 x * b + C(a) * offset * (1 - b),
-                0.56 + S(PI * b),
+                0.71 + S(PI * b),
                 z * b - S(a) * offset * (1 - b),
-                0.812,
+                1.04,
                 a,
                 0.045 + (1 - b) * 1.7,
               );
@@ -2114,6 +2090,7 @@ void ENTRY(){
   function ray(x, y) {
     if (!handView) return;
     let { b, eye, width, height, dist, w, h } = handView;
+    y += innerHeight - canvas.getBoundingClientRect().bottom;
     const X = (x / w - 0.5) * width,
       Y = (0.5 - (y - innerHeight + h) / h) * height;
     if (y < innerHeight - h) return;
@@ -2214,6 +2191,11 @@ void ENTRY(){
     gl.uniform2f(loc("size"), W, H);
   }
 
+  function handHeight(w, h) {
+    return orbitState.large && w < 700 && innerHeight > w
+      ? Math.min(0.526 * w, h * 0.31)
+      : Math.min(w * 0.18, h * 0.264);
+  }
   function render(now) {
     let w = innerWidth,
       h = canvas.clientHeight,
@@ -2321,10 +2303,7 @@ void ENTRY(){
     }
     flush();
     if (page) {
-      const h2 =
-        orbitState.large && w < 700 && innerHeight > w
-          ? Math.min(0.526 * w, h * 0.31)
-          : Math.min(w * 0.18, h * 0.264);
+      const h2 = handHeight(w, h);
       $(".felt").style.setProperty("--rackH", h2 + "px");
       // 抬牌留出额外视口，不移动牌架和触摸坐标。
       const extra = M.sel >= 0 || held ? h2 * 0.46 : 0;
