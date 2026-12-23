@@ -1,72 +1,75 @@
 function opening() {
-  const base = "opening/upper";
-  const layer = document.createElement("div");
+  if (!studio.ok || quietView.matches) return;
+  const layer = document.createElement("div"),
+    header = $("header");
   layer.id = "intro";
-  layer.innerHTML = '<video autoplay muted playsinline disablepictureinpicture aria-label="云间雀舍雨巷开场"></video>';
-  const clip = layer.firstElementChild;
-  const header = $("header");
-  app.inert = header.inert = true;
+  layer.setAttribute("aria-label", "一筒开局");
+  const sun = document.createElement("b");
+  layer.append(sun);
+  for (let i = 0; i < 34; i++) {
+    const dot = document.createElement("i");
+    dot.style.cssText =
+      "left:" +
+      ((i * 37) % 101) +
+      "%;top:" +
+      ((i * 61) % 97) +
+      "%;animation-delay:-" +
+      i * 0.37 +
+      "s;--r:" +
+      ((i % 6) + 1) +
+      "px";
+    layer.append(dot);
+  }
   document.body.append(layer);
-
-  let timer, url, pending;
-  let lastTime = 0;
-  window.introData = { video: "" };
-  function enter() {
+  app.inert = header.inert = true;
+  const root = document.body.style;
+  window.reel = 0;
+  let start;
+  window.loadingSet = true;
+  root.setProperty("--veil", 0);
+  let queue = [
+    [0.48, "发牌"],
+    [2.54, "摸牌"],
+    [3.49, "打牌", -0.42],
+    [4.14, "碰", 0.42],
+    [5.16, "听牌"],
+    [6.52, "签到"],
+  ];
+  function end() {
     if (!layer.isConnected) return;
-    clearTimeout(timer);
-    pending?.remove();
-    delete window.introData;
+    window.loadingSet = false;
+    window.reel = null;
+    root.removeProperty("--veil");
     layer.remove();
     app.inert = header.inert = false;
-    clip.removeAttribute("src");
-    clip.load();
-    if (url) URL.revokeObjectURL(url);
-  }
-  function watchProgress() {
+    studio.invalidate();
     clearTimeout(timer);
-    timer = setTimeout(enter, 15000);
   }
-  layer.onclick = clip.onended = clip.onerror = enter;
-  clip.ontimeupdate = () => {
-    if (layer.isConnected && clip.currentTime > lastTime) {
-      lastTime = clip.currentTime;
-      watchProgress();
-    }
-  };
-  watchProgress();
-  clip.muted = true;
-  const parts = ["poster", 1, 2, 3];
-  function next() {
+  let timer = setTimeout(end, 12600);
+  function step(now) {
     if (!layer.isConnected) return;
-    watchProgress();
-    if (parts.length) {
-      const part = parts.shift();
-      pending = document.createElement("script");
-      pending.src = base + "-" + part + ".js?v=1222u2";
-      pending.onerror = enter;
-      pending.onload = () => {
-        if (!layer.isConnected) return;
-        pending.remove();
-        if (part === "poster") {
-          clip.poster = window.introData.poster;
-          layer.style.setProperty("--still", "url(" + clip.poster + ")");
-        }
-        next();
-      };
-      document.head.append(pending);
-      return;
+    const t = (window.reel = Math.max(0, (now - start) / 1000));
+    if (t >= 7.8 || quietView.matches || !studio.ok) return end();
+    while (queue.length && queue[0][0] <= t) {
+      const [at, key, pos] = queue.shift();
+      if (t - at < 0.42) playCue(key, pos);
     }
-    try {
-      const raw = atob(window.introData.video);
-      delete window.introData;
-      const bytes = new Uint8Array(raw.length);
-      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-      url = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
-      clip.src = url;
-      clip.play().catch(enter);
-    } catch {
-      enter();
-    }
+    const reveal = clip((t - 6.28) / 1.44);
+    root.setProperty("--veil", reveal);
+    layer.style.opacity = 1 - reveal;
+    sun.style.transform =
+      "translateX(" + (-90 + 158 * clip((t - 3.9) / 2.5)) + "%)";
+    requestAnimationFrame(step);
   }
-  next();
+  function run() {
+    if (!layer.isConnected || !window.loadingSet) return;
+    window.loadingSet = false;
+    start = performance.now();
+    clearTimeout(timer);
+    timer = setTimeout(end, 7800);
+    layer.classList.add("lit");
+    step(start);
+  }
+  addEventListener("load", run, { once: true });
+  setTimeout(run, 3600);
 }

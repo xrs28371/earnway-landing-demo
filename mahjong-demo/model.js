@@ -18,6 +18,7 @@ const studio = (() => {
   const rich = gl.createProgram(),
     simple = gl.createProgram(),
     travel = gl.createProgram(),
+    glide = gl.createProgram(),
     entry = "ma" + "in";
   let program = rich;
   function shader(type, s) {
@@ -30,6 +31,7 @@ const studio = (() => {
     if (type === gl.VERTEX_SHADER) {
       gl.attachShader(simple, a);
       gl.attachShader(travel, a);
+      gl.attachShader(glide, a);
     }
   }
   shader(
@@ -81,7 +83,14 @@ precision highp float;
 in vec3 local,N,P,lit;
 flat in vec3 extent;
 flat in vec4 ink;
-uniform sampler2D signs,wood,wool,shore,fiber;
+uniform sampler2D signs,wood,wool,shore,fiber,reed,boneTex,stone,boards,studioTex;
+uniform sampler2D woodN,woolN,fiberN,reedN,boneTexN;
+uniform float sweep;
+vec3 studioLight(vec3 r,float blur){
+ vec2 e=vec2(.5+atan(r.z,r.x)*.159155,.5-asin(clamp(r.y,-1.,1.))*.31831);
+ vec3 c=textureLod(studioTex,e,blur).rgb;
+ return c*c;
+}
 uniform float time;
 uniform vec3 eye,lamp;
 uniform vec2 size;
@@ -90,7 +99,7 @@ vec3 distanceView(vec2 uv){
  // 远景越过原画边界时折返并没入远雾，避免边缘像素拉出长线。
  vec2 fold=1.-abs(mod(uv,2.)-1.);
  float haze=smoothstep(.415,.72,abs(uv.x-.5));
- return mix(textureLod(shore,clamp(fold,.002,.998),haze*2.6).rgb,vec3(.58,.686,.665),haze*.89);
+ return mix(textureLod(shore,clamp(fold,.002,.998),1.35+haze*2.6).rgb,vec3(.58,.686,.665),haze*.89);
 }
 void ENTRY(){
  vec3 n=normalize(N),v=normalize(eye-P),col=ink.rgb;
@@ -125,21 +134,23 @@ void ENTRY(){
  t=vec2((P.x+r.x*(-68.-P.z)/min(-.01,r.z))/99.+.56,.64-r.y*(-68.-P.z)/min(-.01,r.z)/53.);
  t+=vec2(.003,.012)*ripple;
  vec3 under=vec3(.08,.22,.21)+.13*distanceView(q*.011+.5+flow.rg*.02);
- col=mix(under,distanceView(t),.37+.55*pow(1.-abs(v.y),2.))+.017*ripple;
+ col=mix(under,distanceView(t),.37+.55*pow(1.-abs(v.y),2.))+.017*ripple+.08*studioLight(r,2.);
  }else col=distanceView(t)*vec3(.97,1.04,1.08);
  frag=vec4(col*vign,1.);return;
  }
  if(m>=10.){
- vec3 dust=textureLod(fiber,(local.xy+local.z*.43+P.xz*.04)*.33,1.1).rgb-.5;
+ vec2 surfaceUV=(local.xy+local.z*.42)*.29;
+ vec3 dust=texture(boneTex,surfaceUV).rgb-.5;
+ vec3 micro=texture(boneTexN,surfaceUV).rgb;
  float edge=smoothstep(.414,.5,max(abs(local.x),abs(local.y)));
  float foot=smoothstep(.26,.5,-local.y)*(1.-smoothstep(.3,.75,n.y));
  oc=1.-.23*foot-.095*smoothstep(.34,.5,abs(local.x));
- col=col*vec3(.985,1.005,1.055)*(1.+dust.r*.065+dust.b*.048);
+ col=col*vec3(.985,1.005,1.055)*(1.+dust.r*.42);
  float through=pow(1.-abs(dot(n,v)),2.)*max(0.,dot(-L,v));
  col+=edge*(.04+dust.g*.11+.17*through)*vec3(1.,.8,.46);
  col*=1.-.045*local.x+.055*local.y;
- n=normalize(n+vec3(dust.rg*(.023+.052*edge),0.));
- shine=92.;gloss=.23;
+ n=normalize(n+vec3((micro.rg-.5)*.105,0.));
+ shine=125.;gloss=.34-.11*micro.b;
 
  if(m>=44.&&m<50.){
  vec3 q=abs(local);
@@ -148,9 +159,12 @@ void ENTRY(){
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
  }else if(local.z<-.23){
  vec2 bamboo=vec2(local.y,local.x+local.z*.3);
- vec3 streak=textureLod(fiber,bamboo*vec2(.14,.34),1.6).rgb;
- col=vec3(.048,.327,.247)*(.55+.72*streak.g+.25*streak.b);
- gloss=.144;shine=58.;
+ vec2 b=bamboo*vec2(.48,.56);
+ vec3 streak=texture(reed,b).rgb;
+ vec3 splitN=texture(reedN,b).rgb;
+ n=normalize(n+vec3((splitN.xy-.5)*.42,0.));
+ col=vec3(.76,.535,.27)*(1.+(streak.g-.68)*5.2);
+ gloss=.28-.12*splitN.b;shine=58.;
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
@@ -172,30 +186,27 @@ void ENTRY(){
  
  }
  else if(m==1.){
- bool floorBoard=P.y< -4.06 && n.y>.7;
+ bool floorBoard=P.y< -18.6 && n.y>.7;
  vec2 u=abs(n.y)>.6?P.xz:abs(n.x)>.6?P.zy:P.xy;
  if(floorBoard || (abs(n.y)>.6 && extent.z>extent.x) || (abs(n.y)<.6 && extent.y>max(extent.x,extent.z)))u=u.yx;
  float plank=floor(u.y*.44);
  if(floorBoard)u.x+=plank*3.82;
  u*=vec2(.081,.31);
- float bend=.016*sin(6.283*u.x+u.y*3.)+.009*sin(u.x*13.-u.y*6.);
- u.y+=bend;
- vec3 pores=texture(fiber,u).rgb-.5;
- float rings=sin(103.*u.y+6.*sin(12.*u.y)+pores.b*.8);
- float tree=texture(wood,u).r;
+ vec3 pores=texture(woodN,u).rgb;
+ vec3 tree=floorBoard?texture(boards,P.xz*.052).rgb:texture(wood,u).rgb;
  float bevel=smoothstep(.43,.5,max(max((.5-abs(n.x)*.5)*abs(local.x)*2.,(.5-abs(n.y)*.5)*abs(local.y)*2.),(.5-abs(n.z)*.5)*abs(local.z)*2.));
  if(!floorBoard)col+=vec3(.08,.047,.023)*bevel;
- col*=.31+tree*1.57+.088*rings+.31*pores.g+.14*pores.b;
- n=normalize(n+vec3(pores.r,.0,pores.g)*.079);
- gloss=.165;shine=49.;
+ col*=.33+tree*vec3(1.62,2.84,4.0);
+ n=normalize(n+vec3(pores.r-.5,.0,pores.g-.5)*.34);
+ gloss=.22-.19*pores.b;shine=64.;
  if(floorBoard){
  float rim=smoothstep(8.,15.,max(abs(P.x),abs(P.z)));
  oc=(.33+.61*rim)*(.48+.52*smoothstep(.0,.034,abs(fract(P.x*.44))));
  oc*=.51+.49*smoothstep(0.,2.5,abs(abs(P.x)-14.)+max(0.,abs(P.z+3.)-3.));
  col*=.93+.09*sin(plank*42.);
- float pool=exp(-.037*pow(abs(P.z+10.),2.));
+ float pool=exp(-.037*pow(abs(P.z+18.),2.));
  col+=vec3(.12,.15,.17)*pool*(.78+.22*cos(P.x*.8));
- oc*=.68+.32*smoothstep(0.,3.,min(abs(P.z+14.),abs(abs(P.x)-19.)));
+ oc*=.68+.32*smoothstep(0.,3.,min(abs(P.z+23.),abs(abs(P.x)-36.)));
  }else{
  oc=.48+.52*smoothstep(-.9,.45,P.y);
  oc*=1.-.35*smoothstep(.34,.5,abs(local.y))*(1.-abs(n.y));
@@ -203,40 +214,43 @@ void ENTRY(){
  }
  else if(m==2.){
  vec2 st=P.xz*vec2(.128,.169);
- vec3 fuzz=texture(fiber,st).rgb-.5;
- float cloth=texture(wool,st*.73).r;
- col*=.44+cloth*1.22+.38*fuzz.r+.41*fuzz.g+.21*fuzz.b;
+ vec3 fuzz=texture(woolN,st*.62).rgb-.5;
+ float cloth=texture(wool,st*.62).r;
+ n=normalize(n+.31*vec3(fuzz.r,0.,fuzz.g));
+ col*=.39+cloth*1.22+.34*fuzz.r+.35*fuzz.g;
  float edge=max(abs(P.x),abs(P.z));
  oc=(1.-.29*smoothstep(4.,10.,length(P.xz)))*(1.-.38*smoothstep(9.46,10.14,edge));
  float light=P.x+.54*P.z;
  col*=.65+.61*(1.-smoothstep(-4.,8.,light));
  col*=1.-.23*exp(-pow(abs(light+4.)*.93,2.))-.16*exp(-pow(abs(light-3.)*.7,2.));
  col+=vec3(.038,.078,.074)*pow(1.-abs(v.y),2.)*(1.+.47*v.x+fuzz.g);
- gloss=.018;shine=7.;
+ gloss=.024-.022*fuzz.b;shine=7.;
  }
  else if(m==3.){
  bool glaze=col.g>col.r;
  gloss=glaze?.39:.31;shine=glaze?112.:64.;
  float reflection=reflect(-v,n).y;
  col*=.62+.39*abs(reflection)+.056*textureLod(fiber,P.xy*.24,1.5).r;
- if(glaze)col*=.72+.28*smoothstep(-.35,.2,local.y);
+ if(glaze)col*=(.71+.48*texture(stone,(P.xy+P.z)*.18).g)*.72+.28*smoothstep(-.35,.2,local.y);
  }
  else if(m==4.){
  vec2 sheet=P.xy+vec2(P.z,0.);
- float tissue=textureLod(fiber,sheet*.36,1.6).g-.5;
+ float tissue=texture(fiber,sheet*.23).g-.5+.55*(texture(fiberN,sheet*.23).r-.5);
  if(col.r>.95){
  float rim=abs(dot(n,v));
- float flame=.91+.07*sin(time*1.7)-.5*abs(local.y)+.09*tissue;
+ float flame=.91+.07*sin(time*1.7)-.5*abs(local.y)+.34*tissue;
  col=mix(vec3(.65,.175,.036),vec3(1.06,.86,.5),rim*flame);
  col*=.96+.04*cos(local.y*140.);
  }else{
  float grid=abs(fract(P.y/1.06+.03)-.5);
- col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.16*tissue)+amber*heat*.5;
+ col=col*(1.-.35*smoothstep(.34,.5,abs(local.y)))*vec3(.85,.91,.99)*(.74+.23*smoothstep(.0,.24,grid)+.42*tissue)+amber*heat*.5;
  }
  frag=vec4(col*vign,1.);return;
  }
+ else if(m==6.5)col*=.43+.94*texture(stone,(P.xy+P.z)*.12).rgb;
+ else if(m==6.6)col*=.35+texture(reed,P.yx*.47).g;
  else if(m==9.5){
- float polish=.76+.17*sin(P.y*.85+P.x*.16+v.x*7.)+.07*textureLod(fiber,P.xy*.025,1.).g;
+ float polish=.61+.57*studioLight(reflect(-v,n),1.8).g+.26*texture(stone,P.xy*.053).r;
  frag=vec4(col*polish+vec3(.14,.093,.034),1.);return;
  }
  vec3 R=reflect(-v,n);
@@ -249,6 +263,11 @@ void ENTRY(){
  env+=amber*heat*(.32+.81*max(0.,dot(normalize(D),n)));
  col*=env*oc;
  col+=gloss*(vec3(.82,.93,1.)*(spec+pane*(.53-.31*strip)+.62*fres)+amber*heat*pow(max(dot(R,normalize(D)),0.),18.));
+ if(gloss>.025){
+ vec3 glint=studioLight(R,clamp(4.1-8.*gloss,1.,4.));
+ col+=gloss*(glint-.38)*(.83+fres);
+ if(m>=10.)col+=vec3(.35,.24,.11)*exp(-32.*pow(abs(P.x-P.y*.42-sweep),2.))*gloss*3.;
+ }
  vec3 high=max(col-.79,0.);
  col=min(col,vec3(.79))+high/(1.+high*4.8)+.009;
  col=mix(col,vec3(.65,.75,.73),smoothstep(16.,62.,-P.z)*.83);
@@ -267,7 +286,7 @@ void ENTRY(){
 precision highp float;
 in vec3 local,N,P,lit;
 flat in vec4 ink;
-uniform sampler2D signs;
+uniform sampler2D signs,reed;
 out vec4 frag;
 void ENTRY(){
  vec3 col=ink.rgb;
@@ -288,7 +307,7 @@ void ENTRY(){
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
  }else if(local.z<-.23){
- col=vec3(.045,.315,.248)*(1.+.078*sin(113.*local.x+local.y*2.));
+ col=vec3(.76,.535,.27)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.48,.56),.9).g-.68)*5.2);
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.26*smoothstep(.36,.4,ed);
  if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
@@ -307,18 +326,48 @@ void ENTRY(){
   gl.linkProgram(simple);
   if (!gl.getProgramParameter(simple, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(simple));
-  program = travel;
-  shader(
-    gl.FRAGMENT_SHADER,
-    `
+  const motionSource = `
 precision highp float;
 in vec3 P,lit,local;
 flat in vec4 ink;
 uniform sampler2D shore,wood,wool;
+#ifdef SHOW
+uniform sampler2D signs,reed,boneTex,studioTex;
+uniform float sweep;
+uniform vec3 eye;
+in vec3 N;
+#endif
 out vec4 frag;
 void ENTRY(){
  float m=ink.w;
  vec3 col=ink.rgb;
+#ifdef SHOW
+ if(m>=10.){
+ if(m>=44.&&m<50.){
+ vec3 q=abs(local);
+ vec2 face=q.z>=max(q.x,q.y)?local.xy:q.x>=q.y?local.zy:local.xz;
+ float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
+ col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
+ }else if(local.z<-.23){
+ col=vec3(.76,.535,.27)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.48,.56),.9).g-.68)*5.2);
+ float ed=max(abs(local.x),abs(local.y));
+ col*=1.-.26*smoothstep(.36,.4,ed);
+ if(local.z<-.485) col+=.074*(1.-smoothstep(.002,.017,abs(ed-.36)));
+ }else if(local.z<-.195)col=vec3(.75,.62,.38);
+ else if(local.z>.485&&m<90.){
+ float id=m-10.;
+ vec2 offset=vec2(mod(id,8.),floor(id/8.));
+ col*=texture(signs,(offset+clamp(vec2(local.x,-local.y)+.5,.006,.994))/8.).rgb;
+ }
+ }else if(m==3.)col*=.84;
+ if(m>=10.){
+ col*=.78+.43*textureLod(boneTex,(local.xy+local.z*.42)*.29,.5).r;
+ vec3 r=reflect(normalize(P-eye),normalize(N));
+ vec3 c=textureLod(studioTex,vec2(.5+atan(r.z,r.x)*.159155,.5-asin(clamp(r.y,-1.,1.))*.31831),1.8).rgb;
+ col+=.21*(c*c-.38)+vec3(.28,.19,.11)*exp(-32.*pow(abs(P.x-P.y*.42-sweep),2.));
+ }
+ if(m==9.){frag=vec4(col,.14);return;}
+#endif
  if(m==5.||m==6.){
  vec2 uv=vec2(P.x/99.+.56,.64-(P.y+7.)/53.);
  col=textureLod(shore,clamp(1.-abs(mod(uv,2.)-1.),.002,.998),1.).rgb;
@@ -336,8 +385,14 @@ void ENTRY(){
  vec3 radiance=col*lit;
  vec3 hot=max(radiance-.81,0.);
  frag=vec4(min(radiance,vec3(.81))+hot/(1.+hot*5.2),1.);
-}`,
-  );
+}`;
+  program = glide;
+  shader(gl.FRAGMENT_SHADER, "#define SHOW\n" + motionSource);
+  gl.linkProgram(glide);
+  if (!gl.getProgramParameter(glide, gl.LINK_STATUS))
+    throw Error(gl.getProgramInfoLog(glide));
+  program = travel;
+  shader(gl.FRAGMENT_SHADER, motionSource);
   gl.linkProgram(travel);
   if (!gl.getProgramParameter(travel, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(travel));
@@ -592,6 +647,8 @@ void ENTRY(){
     if (floor !== null) {
       const gap = Math.max(0, y - floor - u * (0.675 - 0.36 * Math.abs(S(X)))),
         f = 1 + gap * 0.45;
+      if (!moving && gap < 0.04 && !page)
+        shade(x, z + 0.09 * u, 1.33 * u, 1.09 * u, floor + 0.012, 0.87, Y);
       if (!moving && gap < 0.15)
         shade(
           x,
@@ -648,11 +705,11 @@ void ENTRY(){
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       gl.generateMipmap(gl.TEXTURE_2D);
       const an = gl.getExtension("EXT_texture_filter_anisotropic");
-      if (!software && an && (i === 1 || i === 2))
+      if (!software && an && i !== 9)
         gl.texParameterf(
           gl.TEXTURE_2D,
           an.TEXTURE_MAX_ANISOTROPY_EXT,
-          Math.min(2, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
+          Math.min(4, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)),
         );
       gl.texParameteri(
         gl.TEXTURE_2D,
@@ -678,42 +735,29 @@ void ENTRY(){
         update(a);
         dirty = true;
       };
-      const key = { wood: "oak", wool: "wool", shore: "court" }[name];
-      const src = getComputedStyle(document.documentElement).getPropertyValue(
-        "--" + key,
-      );
+      const src = getComputedStyle(document.documentElement).getPropertyValue("--img-" + name);
       a.src = src.slice(src.indexOf("data:"), src.lastIndexOf('"'));
     }
     return update;
   }
   let dirty = true;
   const upload = texture(0, "signs", atlas);
-  ["wood", "wool", "shore"].forEach((n, i) => texture(i + 1, n));
-  // 可重复的多尺度纤维，红通道为微粒，绿通道为顺纹，蓝通道为横向起伏。
-  const micro = document.createElement("canvas");
-  micro.width = micro.height = 1024;
-  const ctx = micro.getContext("2d"),
-    pixels = ctx.createImageData(1024, 1024);
-  let seed = 9531;
-  function noise() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return (seed >>> 24) - 128;
-  }
-  for (let y = 0; y < 1024; y++) {
-    let stria = noise(),
-      wave = noise();
-    for (let x = 0; x < 1024; x++) {
-      const k = (y * 1024 + x) * 4;
-      stria = 0.91 * stria + 0.38 * noise();
-      wave = 0.986 * wave + 0.13 * noise();
-      pixels.data[k] = 128 + noise();
-      pixels.data[k + 1] = 128 + stria;
-      pixels.data[k + 2] = 128 + wave;
-      pixels.data[k + 3] = 255;
-    }
-  }
-  ctx.putImageData(pixels, 0, 0);
-  texture(4, "fiber", micro);
+  [
+    "wood",
+    "wool",
+    "shore",
+    "fiber",
+    "reed",
+    "boneTex",
+    "stone",
+    "boards",
+    "studioTex",
+    "woodN",
+    "woolN",
+    "fiberN",
+    "reedN",
+    "boneTexN",
+  ].forEach((n, i) => texture(i + 1, n));
   function lettering() {
     const red = "#b51710",
       blue = "#0c2745",
@@ -887,7 +931,7 @@ void ENTRY(){
   function lamps(game, narrow) {
     const short = clip((790 - innerHeight) / 125);
     const pos = game
-      ? [9.7, narrow ? 8.85 : 3.05, -11, narrow ? 1.45 : 1.08]
+      ? [9.7, narrow ? 9.6 : 4.15, -15, narrow ? 1.54 : 1.22]
       : narrow
         ? [2.94, 4.03 - 1.92 * short, -4, 0.62 - 0.17 * short]
         : [7.9, 5.15, -4, 1];
@@ -901,32 +945,37 @@ void ENTRY(){
   }
   function roomModel(t, game, narrow) {
     const mask = game ? wallMask() : 0;
+    const quick = moving || program === glide;
     if (mask & 8) lamps(game, narrow);
-    const z = game ? -14 : -7,
-      span = game ? 14 : narrow ? 5.7 : 12,
+    const z = game ? -23 : -7,
+      span = game ? 17 : narrow ? 5.7 : 12,
       top = game ? 19 : 8.6;
 
     if (!(mask & 8)) {
+      // 拖动时只绘三扇窗，用木板封住两端到侧墙的空隙。
+      if (moving && game)
+        for (const side of [-1, 1])
+          box(side * 30.75, 0, z, 10.5, 38, 0.63, oak, 1);
       // 水榭三面开窗，格心留空。
-      for (let i = moving ? -1 : -3; i <= (moving ? 1 : 3); i++) {
+      for (let i = quick ? -1 : -3; i <= (quick ? 1 : 3); i++) {
         let x = span * i;
-        box(x, -2.8, z, span, 4.1, 0.63, oak, 1);
+        box(x, -9.75, z, span, 18.5, 0.63, oak, 1);
         for (let h of [-0.91, -0.39, top, top + 0.85]) {
           box(x, h, z, span, 0.43, 1.12, oak, 1);
           box(x, h + 0.18, z + 0.56, span, 0.045, 0.04, gold, 3);
         }
         for (let s of [-1, 1]) {
           let X = x + s * span * 0.5;
-          if (s > 0 || i === (moving ? -1 : -3))
-            put(rod, X, top * 0.5 - 2, z, 0.68, top + 6, 0.68, oak, 1);
-          if (s > 0 || i === (moving ? -1 : -3))
+          if (s > 0 || i === (quick ? -1 : -3))
+            put(rod, X, top * 0.5 - 9, z, 0.68, top + 20, 0.68, oak, 1);
+          if (s > 0 || i === (quick ? -1 : -3))
             for (let y of [-0.32, 0.05, top - 0.36, top - 0.83])
               put(rod, X, y, z, 0.81, 0.14, 0.81, gold, 3);
           let W = span * 0.139;
           box(X - (s * W) / 2, top / 2, z - 0.18, W, top, 0.06, 0xc7af8b, 4);
           for (let k = 1; k <= 3; k++)
             box(X - (s * W * k) / 3, top / 2, z, 0.105, top, 0.18, ink, 1);
-          for (let y = 0.5; y < top; y += moving ? 2.12 : 1.06)
+          for (let y = 0.5; y < top; y += quick ? 2.12 : 1.06)
             box(X - (s * W) / 2, y, z, W, 0.08, 0.21, ink, 1);
           box(
             X - s * (narrow && !game ? 0.62 : 1.16),
@@ -942,20 +991,20 @@ void ENTRY(){
             s * 0.78,
           );
         }
-        if (!moving)
+        if (!quick)
           for (let k = -4; k <= 4; k++)
             box(x + k * span * 0.079, top - 0.65, z, 0.097, 1.25, 0.12, ink, 1);
         box(x, top - 1.28, z, span, 0.18, 0.24, oak, 1);
       }
       // 临窗兰竹
-      for (let j = 0; j < (moving ? 3 : 7); j++) {
+      for (let j = 0; j < (quick ? 3 : 7); j++) {
         const base = (game ? -9 : narrow ? -4.4 : -9.4) + S(j * 17) * 1.23,
           Z = z + 1.7 + C(j) * 0.64;
         let a = 0.22 * S(j * 9);
         for (let i = 0; i < 5 + (j % 4); i++) {
           let x = base - a * i,
             y = i - 0.75;
-          put(rod, x, y, Z, 0.094, 1.09, 0.094, 0x314333, 0, 0, 0, a);
+          put(rod, x, y, Z, 0.094, 1.09, 0.094, 0x314333, 6.6, 0, 0, a);
           put(rod, x - a * 0.48, y + 0.48, Z, 0.125, 0.057, 0.125, 0x857855);
           let s = S(j * 14 + i * 7) > 0 ? 1 : -1;
           box(
@@ -994,7 +1043,7 @@ void ENTRY(){
           y = ly + S(t * 1.3 + s) * 0.05;
         put(rod, x, (y + top) * 0.5, lz, 0.056, top - y, 0.056, ink);
         put(orb, x, y, lz, 1.67 * u, 2.21 * u, 1.67 * u, 0xffac56, 4);
-        for (let i = -5; i <= 5; i += moving ? 5 : 1) {
+        for (let i = -5; i <= 5; i += quick ? 5 : 1) {
           let w = 1.71 * u * Math.sqrt(1 - (i / 5.8) ** 2);
           put(hoop, x, y + 0.19 * u * i, lz, w, 0.49 * u, w, 0xa95923, 3);
         }
@@ -1052,7 +1101,7 @@ void ENTRY(){
           PI / 2,
         );
       }
-      for (let i = 0; i < (moving ? 0 : economy ? 36 : 145); i++) {
+      for (let i = 0; i < (quick ? 0 : economy ? 36 : 145); i++) {
         let x = S(i * 63) * 19,
           y = 16 - ((i * 14.31 + t * 14) % 23);
         put(
@@ -1073,10 +1122,10 @@ void ENTRY(){
     }
     for (let side of [-1, 1]) {
       if (mask & (side > 0 ? 1 : 2)) continue;
-      let x = side * 19;
-      box(x, 7, 3, 0.45, 24, 36, 0x704028, 1);
-      for (let j = -12; j < 20; j += 5) {
-        box(x - side * 0.45, 6, j, 0.74, 22, 0.84, oak, 1);
+      let x = side * (game ? 36 : 19);
+      box(x, 0, 4, 0.45, 38, 56, 0x704028, 1);
+      for (let j = game ? -22 : -12; j < (game ? 33 : 20); j += 5) {
+        box(x - side * 0.45, 0, j, 0.74, 38, 0.84, oak, 1);
         box(x - side * 0.32, 6, j + 2.4, 0.13, 9, 3.98, 0x977450, 4);
         for (let k = 0; k < 5; k++)
           box(x - side * 0.54, 6, j + 0.7 + 0.86 * k, 0.15, 9, 0.105, ink, 1);
@@ -1089,12 +1138,12 @@ void ENTRY(){
         let x = j * 0.86,
           y = -2.52 - 0.018 * x * x,
           a = -0.036 * x;
-        box(x, y, -26, 0.91, 0.63, 3.5, 0x70796e, 0, 0, 0, a);
+        box(x, y, -37, 0.91, 0.63, 3.5, 0x70796e, 6.5, 0, 0, a);
         for (let side of [-1, 1]) {
           box(
             x,
             y + 0.84,
-            -26 + side * 1.61,
+            -37 + side * 1.61,
             0.94,
             0.1,
             0.106,
@@ -1105,19 +1154,20 @@ void ENTRY(){
             a,
           );
           if (!(j % 2))
-            box(x, y + 0.47, -26 + side * 1.61, 0.14, 1.16, 0.15, 0x414b41);
+            box(x, y + 0.47, -37 + side * 1.61, 0.14, 1.16, 0.15, 0x414b41);
         }
-        if (Math.abs(j) > 9) box(x, y - 2.36, -26, 0.89, 4.33, 3.4, 0x53635b);
+        if (Math.abs(j) > 9)
+          box(x, y - 2.36, -37, 0.89, 4.33, 3.4, 0x53635b, 6.5);
         else
           box(
             x,
             y - 0.37 - x * x * 0.016,
-            -26,
+            -37,
             0.93,
             0.63 + x * x * 0.036,
             3.39,
             0x53635b,
-            0,
+            6.5,
             0,
             0,
             a * 3,
@@ -1130,7 +1180,7 @@ void ENTRY(){
         box(x, -0.68, z, 3.92, 0.38, 7.36, oak, 1);
         for (let j of [-1, 1])
           for (let k of [-1, 1])
-            box(x + j * 1.58, -2.37, z + k * 3.14, 0.34, 3.2, 0.34, ink, 1);
+            box(x + j * 1.58, -9.77, z + k * 3.14, 0.48, 18.0, 0.34, ink, 1);
         for (let j = 0; j < 2; j++) {
           let Z = z + j * 2 - 1.1;
           shade(x, Z, 2.85, 2.65, -0.47, 0.69);
@@ -1143,19 +1193,20 @@ void ENTRY(){
     }
     if (game && !(mask & 4)) {
       // 转到对面也有完整的后墙与透光木格。
-      box(0, 7, 19, 38, 24, 0.52, oak, 1);
+      box(0, 0, 32, 72, 38, 0.52, oak, 1);
       for (let j = -3; j <= 3; j++) {
-        box(j * 5, 5, 18.6, 4.43, 10, 0.12, 0x987956, 4);
+        box(j * 5, 5, 31.6, 4.43, 10, 0.12, 0x987956, 4);
         for (let k = -2; k <= 2; k++)
-          box(j * 5 + k * 0.87, 5, 18.48, 0.12, 10, 0.15, ink, 1);
+          box(j * 5 + k * 0.87, 5, 31.48, 0.12, 10, 0.15, ink, 1);
       }
-      for (let i = 0; i <= 10; i++) box(0, i, 18.37, 36, 0.1, 0.23, ink, 1);
+      for (let i = 0; i <= 10; i++) box(0, i, 31.37, 36, 0.1, 0.23, ink, 1);
     }
-    box(0, -4.45, 6, 85, 0.6, 40, 0x46271d, 1);
-    box(0, -7.03, -35, 195, 0.08, 65, 0xffffff, 6);
+    box(0, -19.05, 4.5, 72, 0.6, 55, 0x46271d, 1);
+    box(0, -7.03, -45.5, 195, 0.08, 45, 0xffffff, 6);
     box(0, 0, -68, 240, 124, 0.1, 0xffffff, 5);
   }
   function board() {
+    // 一单位约四厘米，桌面距地 75 厘米。
     box(0, -0.052, 0, 20.2, 0.1, 20.2, 0x226455, 2);
     box(0, -0.58, 0, 21.7, 1, 21.7, oak, 1);
     for (let i = 0; i < 4; i++) {
@@ -1164,12 +1215,16 @@ void ENTRY(){
         box(S(a) * r, y, C(a) * r, w, h, d, c, m, a);
       }
       rim(10.4, 0.01, 21.54, 0.39, 0.72, oak, 1);
-      rim(10.09, 0.198, 20.26, 0.045, 0.065, gold, 3);
-      rim(10.68, 0.199, 21.39, 0.023, 0.032, gold, 3);
-      rim(9.77, 0.003, 19.54, 0.012, 0.059, 0xcca867, 3);
-      rim(9.66, 0.003, 19.33, 0.011, 0.036, 0xcca867, 3);
+      if (moving) {
+        rim(10.09, 0.198, 20.26, 0.045, 0.14, 0xad8244, 3);
+      } else {
+        rim(10.09, 0.198, 20.26, 0.045, 0.065, gold, 3);
+        rim(10.68, 0.199, 21.39, 0.023, 0.032, gold, 3);
+        rim(9.77, 0.003, 19.54, 0.012, 0.059, 0xcca867, 3);
+        rim(9.66, 0.003, 19.33, 0.011, 0.036, 0xcca867, 3);
+      }
       rim(10.87, -0.58, 21.74, 0.15, 0.035, 0xad7242, 3);
-      box(S(a + 0.785) * 13.75, -2.45, C(a + 0.785) * 13.75, 1, 4.1, 1, oak, 1);
+      box(S(a + 0.785) * 13.75, -9.65, C(a + 0.785) * 13.75, 1.28, 18.2, 1.28, oak, 1);
       for (let k = 0; k < (moving ? 1 : 3); k++)
         put(
           hoop,
@@ -1188,31 +1243,49 @@ void ENTRY(){
     const narrow = ratio < 1,
       span = narrow ? 6.55 : Math.max(17, ratio * 11.5);
     const tilt = narrow ? 0.21 : 0.176;
+    const x = narrow ? 0 : -3.18,
+      u = narrow ? 1.13 : 2.09;
+    const sec = window.reel ?? 8;
+    function ease(start, len) {
+      const k = clip((sec - start) / len);
+      return k * k * (3 - 2 * k);
+    }
+    const pull = ease(1.42, 3.3) * 0.28 + 0.72 * ease(4.25, 3.15);
+    const join = (a, b) => a + (b - a) * pull;
+    const w = join(u * Math.max(1.57, 1.64 * ratio), span);
     camera(
-      narrow ? 0 : 1.35,
-      narrow ? -1.1 - Math.max(0, (790 - innerHeight) * 0.011) : 1.72,
+      join(x, narrow ? 0 : 1.35),
+      join(
+        0.715 * u,
+        narrow ? -1.1 - Math.max(0, (790 - innerHeight) * 0.011) : 1.72,
+      ),
       0,
-      orbitState.y + S(t * 0.28) * 0.027,
-      tilt + orbitState.x,
-      span,
-      span / ratio,
-      13 / orbitState.zoom,
+      join(-0.34 + 0.58 * ease(0, 4.6), orbitState.y + S(t * 0.28) * 0.027),
+      join(0.105, tilt + orbitState.x),
+      w,
+      w / ratio,
+      join(u * 3.2, 13 / orbitState.zoom),
     );
 
     box(0, -0.46, 4, 29, 0.89, 13, oak, 1);
     box(0, -0.03, 4, 28, 0.08, 11, 0x184139, 2);
     for (let j = 0; j < 2; j++)
       box(0, 0.02, -1.37 + j * 0.11, 28, 0.02, 0.029, gold, 3);
-    const x = narrow ? 0 : -3.18,
-      u = narrow ? 1.15 : 2.18;
     for (let i = -1; i <= 1; i++) {
+      const drop = sec - (i < 0 ? 3.76 : 4.37);
+      if (i && drop < -0.88) continue;
+      const lift = i ? 1 - ease(sec - drop - 0.88, 0.88) : 0;
+      const bounce =
+        i && drop >= 0
+          ? Math.abs(S(drop * 18)) * Math.exp(-drop * 10) * 0.15
+          : 0;
       piece(
         [31, 9, 32][i + 1],
-        x + i * 1.18 * u,
-        0.663 * u,
+        x + i * ((i < 0 ? 1.25 : 1.15) + lift * 0.9) * u,
+        (0.663 + lift * 2.6 + bounce) * u,
         Math.abs(i) * -0.68,
         u,
-        -i * 0.46,
+        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(0.48, 2.34))),
         -0.085,
         i * 0.028,
         0.01,
@@ -1222,7 +1295,7 @@ void ENTRY(){
     for (let i = 0; i < 2; i++) {
       const X = x + (narrow ? (i ? 2.45 : -2.44) : (i ? 2.8 : -3.2) * u),
         Z = narrow ? (i ? -0.98 : 0.16) : i ? -1 : 1.4,
-        k = narrow ? 0.54 : i ? 0.75 : 1;
+        k = narrow ? 0.54 : i ? 1.23 : 1.24;
       shade(X, Z, 3 * k, 2 * k);
       put(orb, X, 0.14, Z, 2.35 * k, 0.21, 2.35 * k, 0x628b78, 3);
       put(
@@ -1373,6 +1446,7 @@ void ENTRY(){
     if (moving || (economy && now < polishAt)) {
       program = simple;
       gl.useProgram(program);
+      gl.uniform1i(loc("reed"), 5);
       gl.uniform1f(loc("time"), t);
       lamps(true, narrow);
       camera(
@@ -1439,7 +1513,7 @@ void ENTRY(){
         }
         if (i && (!M.mode.startsWith("deal") || deal)) {
           hand.forEach((_, k) => {
-            let [x, z, a] = place(i, (k - 6) * 0.94, 9.21);
+            let [x, z, a] = place(i, (k - 6) * 0.85, 9.21);
             let b = quietView.matches
               ? 1
               : deal
@@ -1452,9 +1526,9 @@ void ENTRY(){
               piece(
                 -1,
                 x * b + C(a) * offset * (1 - b),
-                0.62 + S(PI * b),
+                0.552 + S(PI * b),
                 z * b - S(a) * offset * (1 - b),
-                0.908,
+                0.812,
                 a,
                 (1 - b) * 1.7,
               );
@@ -1753,7 +1827,7 @@ void ENTRY(){
 
   function render(now) {
     let w = innerWidth,
-      h = innerHeight - $("header").offsetHeight,
+      h = canvas.clientHeight,
       ratio = w / h;
     const pose = [orbitState.x, orbitState.y, orbitState.zoom].join();
     const changed = pose !== previous;
@@ -1764,6 +1838,9 @@ void ENTRY(){
       settle = setTimeout(() => (dirty = true), 125);
     }
     const px = Math.min(
+      window.reel != null && economy
+        ? Math.sqrt((verySlow ? 147000 : 292000) / w / h)
+        : Infinity,
       moving ? Math.sqrt((verySlow ? 114000 : 245000) / w / h) : Infinity,
       Math.max(1.19, devicePixelRatio * 1.18),
       verySlow && page
@@ -1783,8 +1860,17 @@ void ENTRY(){
       canvas.width = W;
       canvas.height = H;
     }
-    program = moving ? travel : rich;
+    program = moving ? travel : economy && window.reel != null ? glide : rich;
     gl.useProgram(program);
+    gl.uniform1f(
+      loc("sweep"),
+      window.reel == null
+        ? 99
+        : -14 + 19 * clip(((window.reel ?? 8) - 4.45) / 1.65),
+    );
+    gl.uniform1i(loc("studioTex"), 9);
+    gl.uniform1i(loc("boneTex"), 6);
+    gl.uniform1i(loc("reed"), 5);
     gl.uniform1i(loc("shore"), 3);
     gl.uniform1i(loc("wood"), 1);
     gl.uniform1i(loc("wool"), 2);
@@ -1793,7 +1879,8 @@ void ENTRY(){
     let t = quietView.matches ? 0 : now / 1000;
     gl.uniform1f(loc("time"), t);
     gl.uniform2f(loc("size"), W, H);
-    if (!page && $("#plaque")) plaque($("#plaque"), t, W, H);
+    if (!page && (window.reel ?? 8) > 6 && $("#plaque"))
+      plaque($("#plaque"), t, W, H);
     let res = $("#showTiles");
     if (res && modal.open) {
       let a = res.clientWidth,
@@ -1849,7 +1936,8 @@ void ENTRY(){
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (document.hidden || $("#intro")) return;
+    if (document.hidden || window.loadingSet) return;
+    if (software && !page && !dirty && window.reel == null) return;
     if (software && !frames) economy = true;
     let dt = now - last;
     last = now;
@@ -1858,6 +1946,7 @@ void ENTRY(){
       if (slow >= 3 && dt > 105) verySlow = true;
     } else if (dt < 21 && slow > 0) slow--;
     if (
+      window.reel == null &&
       !dirty &&
       !cues.length &&
       (quietView.matches ||
