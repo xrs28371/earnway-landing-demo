@@ -24,6 +24,7 @@ let cues = [],
   epoch = 0;
 function clearEffects() {
   epoch++;
+  document.querySelectorAll(".goldBurst").forEach(el=>el.remove());
   resetLight();
   hush();
   for (const f of cues) f.tag?.remove();
@@ -51,6 +52,28 @@ function effect(word, data, delay = 0, onStart) {
     return handle;
   }
   const f = { word, ms: 0, u: 0, start: performance.now(), ...data };
+  if(!quietView.matches && (word==="胡" || word.endsWith("杠") || word==="碰")){
+    const win=word==="胡", spark=word==="碰";
+    const node=document.createElement("div");
+    node.className="goldBurst";
+    node.setAttribute("aria-hidden","true");
+    document.body.append(node);
+    const count=win?68:spark?26:36;
+    for(let i=0;i<count;i++){
+      const ray=document.createElement("i");
+      const angle=i*360/count+3*Math.sin(i*53);
+      const len=(win?68:spark?21:37)*(.6+.4*Math.sin(i*47)**2);
+      const speed=win?1060:spark?430:680;
+      const unit=win?"vmax":"vmin";
+      ray.style.background=spark?"#ff9252":"#ffdc82";
+      node.append(ray);
+      ray.animate([{transform:"rotate("+angle+"deg) translateY(6vmin)",opacity:0},
+        {opacity:.95,offset:.21},
+        {transform:"rotate("+angle+"deg) translateY("+len+unit+") scaleY("+(win?6:2)+")",opacity:0}],
+        {duration:speed,delay:(win?830:spark?180:310)+i%7*23,easing:"ease-out"});
+    }
+    setTimeout(()=>node.remove(),scores[word]+90);
+  }
   if (word === "结算") {
     modal.classList.remove("reveal");
     if (!quietView.matches)
@@ -64,6 +87,10 @@ function effect(word, data, delay = 0, onStart) {
   }
   if (word === "骰子" && $(".commands")) $(".commands").textContent = "骰 子";
   if (!["摸牌", "打牌", "洗牌", "骰子", "发牌", "结算"].includes(word)) {
+    if(["吃","碰","明杠","补杠","暗杠","立直","拔北"].includes(word)){
+      const target=$(".seat.s"+f.seat);
+      if(target){target.dataset.action=word;setTimeout(()=>{if(target.dataset.action===word)delete target.dataset.action},scores[word])}
+    }
     let tag = (f.tag = document.createElement("b"));
     tag.className = "caption";
     tag.textContent = word;

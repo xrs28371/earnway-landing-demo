@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 160" preserveAspectRatio="none">
+<defs>
+<linearGradient id="lake" x2="0" y2="1"><stop stop-color="#506457"/><stop offset=".75" stop-color="#b7a578" stop-opacity=".4"/><stop offset="1" stop-color="#c29658"/></linearGradient>
+<linearGradient id="veil"><stop stop-color="white" stop-opacity="0"/><stop offset=".76" stop-color="white"/></linearGradient>
+<mask id="haze"><path fill="url(#veil)" d="M0 0H500V160H0Z"/></mask>
+<path id="egret" d="M0 1Q6 -1 10 4Q13 -3 23 -5Q14 -1 10 7Q7 3 0 1"/>
+</defs>
+<circle cx="379" cy="75" r="57" fill="#ba512b" opacity=".61"/>
+<g fill="#603c22"><use href="#egret" x="295" y="37"/><use href="#egret" transform="translate(319 24) scale(.61)"/><use href="#egret" transform="translate(277 49) scale(.5)"/></g>
+<g mask="url(#haze)">
+<path fill="url(#lake)" d="M0 107L78 87L89 91L115 70L121 72L147 45L157 48L169 61L176 57L218 87L226 86L262 111L310 70L320 81L359 57L390 76L404 72L422 91L461 32L474 39L500 17V160H0Z"/>
+<path fill="url(#lake)" d="M0 129L100 77L128 90L158 79L187 111L226 93L246 100L252 99L307 122L363 94L408 116L482 64L500 71V160H0Z"/>
+<path fill="#314e43" opacity=".83" d="M0 145L133 101L196 134L221 131L258 149L290 148L322 134L343 136L369 127L399 134L457 107L471 110L500 85V160H0Z"/>
+<path stroke="#f5d294" fill="none" d="M0 151Q70 113 173 142T338 144T500 114M0 157Q70 119 173 148T338 150T500 120"/>
+</g>
+</svg>

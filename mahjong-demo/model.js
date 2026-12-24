@@ -46,6 +46,7 @@ layout(location=4) in vec3 z;
 layout(location=5) in vec3 origin;
 layout(location=6) in vec4 tint;
 uniform mat3 axes;
+uniform sampler2D signs;
 uniform vec3 eye;
 uniform vec4 proj;
 out vec3 local,N,P,lit;
@@ -57,7 +58,15 @@ void ENTRY(){
  local=pt;
  across=normalize(x);upward=normalize(y);
  extent=vec3(length(x),length(y),length(z));
- P=origin+mat3(x,y,z)*pt;
+ // 近景正面细分网格按漆槽深度沿牌轴内收，外圈保持与倒角连续。
+ vec3 cut=pt;
+ if(pt.z>.4999 && tint.w>=10. && tint.w<44. && extent.x>1.9){
+   float id=tint.w-10.;
+   vec2 st=(vec2(mod(id,8.),floor(id/8.))+vec2(pt.x,-pt.y)+.5)/8.;
+   float inset=textureLod(signs,st,.5).a;
+   cut.z-=.014*inset*(1.-smoothstep(.37,.396,abs(pt.x)))*(1.-smoothstep(.40,.422,abs(pt.y)));
+ }
+ P=origin+mat3(x,y,z)*cut;
  N=mat3(normalize(x),normalize(y),normalize(z))*norm;
  ink=tint;
  vec3 n=normalize(N),v=normalize(eye-P);
@@ -152,12 +161,15 @@ void ENTRY(){
  float edge=smoothstep(.414,.5,max(abs(local.x),abs(local.y)));
  float foot=smoothstep(.26,.5,-local.y)*(1.-smoothstep(.3,.75,n.y));
  oc=1.-.23*foot-.125*smoothstep(.34,.5,abs(local.x));
- col=col*vec3(.985,1.005,1.055)*(1.+dust.r*.32);
+ col=col*vec3(.985,1.005,1.055)*(1.+dust.r*.39);
  float through=pow(1.-abs(dot(n,v)),2.)*max(0.,dot(-L,v));
  col+=edge*(.04+dust.g*.11+.23*through)*vec3(1.,.8,.46);
  col*=1.-.045*local.x+.055*local.y;
  n=normalize(n+vec3((micro.rg-.5)*.105,0.));
- shine=168.;gloss=.29-.075*micro.b;
+ float grain=local.y*105.+local.x*26.+2.3*sin(local.x*8.+local.z*5.)+dust.r*6.;
+ col+=vec3(.009,.012,.018)*(sin(grain)+.55*sin(grain*3.8));
+ col+=edge*vec3(.14,.084,.026)*pow(1.-abs(dot(n,v)),1.4);
+ shine=140.;gloss=.34-.075*micro.b;
  n=normalize(n+.034*(across*local.x+upward*local.y)*(1.-edge));
 
  if(m>=44.&&m<50.){
@@ -177,7 +189,12 @@ void ENTRY(){
  float back=1.-smoothstep(-.009,.009,joint);
  vec3 cane=vec3(.79,.536,.284)*clamp(1.+(streak.g-.68)*3.8+(silk-.68)*1.65,.63,1.32);
  float rim=smoothstep(.395,.49,max(abs(local.x),abs(local.y)));
- cane*=1.-.125*rim;
+ float jointY=local.y-.115+.013*sin(13.*local.x+7.*local.z)+.006*(silk-.5);
+ float ridge=exp(-abs(jointY)*92.);
+ float band=exp(-abs(jointY-.023)*125.);
+ cane*=1.-.125*rim-.43*ridge+.24*band-.14*exp(-abs(jointY+.032)*175.);
+ cane*=1.+.061*sin(442.*b.y+streak.r*5.+1.5*sin(b.x*21.));
+ n=normalize(n+upward*back*(ridge-band)*.23);
  n=normalize(n+back*.24*(across*(splitN.x-.5)+upward*(splitN.y-.5)));
  col=mix(col,cane,back);
  float seam=1.-smoothstep(.001,.013,abs(joint));
@@ -199,7 +216,8 @@ void ENTRY(){
  n=normalize(n+resolve*1.24*(across*slope.x+upward*slope.y));
  col*=enamel.rgb;
  col+=resolve*vec3(.36,.30,.24)*(-.42*slope.x+.74*slope.y)*(.49+.51*depth);
- oc*=1.-.12*depth;
+ oc*=1.-.15*depth-.20*resolve*depth*max(0.,slope.y-slope.x);
+ col+=resolve*vec3(.18,.112,.053)*max(0.,slope.x-slope.y)*(1.-depth);
  gloss=mix(gloss,.074,depth);
  shine=mix(shine,86.,depth);
  }
@@ -495,7 +513,7 @@ void ENTRY(){
     groups.push(g);
     return g;
   }
-  function cube(r = 0, fine = false) {
+  function cube(r = 0, fine = false, engraved = false) {
     let a = [],
       dims = [1, 1.35, 0.63];
     for (let k = 0; k < 3; k++)
@@ -520,6 +538,12 @@ void ENTRY(){
           for (const list of [s,t]) {
             list.splice(3,0,list[2]+.414214*(.5-list[2]));
             list.splice(1,0,list[1]-.414214*(.5-list[2]));
+          }
+        }
+        if(engraved && k===2 && sign===1){
+          for(const list of [s,t]){
+            const count=list===s?112:152;
+            list.splice(3,0,...Array.from({length:count-1},(_,j)=>list[2]*(1-2*(j+1)/count)));
           }
         }
         function v(i, j) {
@@ -738,6 +762,7 @@ void ENTRY(){
     block = cube(),
     bone = cube(0.104),
     polished = cube(0.104, true),
+    carved = cube(.104,true,true),
     orb = round(0, 14, 9),
     rod = round(1, 10, 3),
     hoop = round(2, 26, 4),
@@ -801,7 +826,7 @@ void ENTRY(){
   }
   function piece(t, x, y, z, u, Y = 0, X = 0, Z = 0, floor = 0, close = false) {
     put(
-      !moving && (u > 1.9 || (floor === null && t >= 0) || close) ? polished : bone,
+      !moving && u>1.9 && t>=0 && window.reel==null ? carved : !moving && (u > 1.9 || (floor === null && t >= 0) || close) ? polished : bone,
       x,
       y,
       z,
@@ -1216,7 +1241,7 @@ void ENTRY(){
       spout,
       bowl,
       bone,
-      polished,
+      polished, carved,
       cup,
       lid,
       leaf,
@@ -1229,7 +1254,7 @@ void ENTRY(){
       plane,
     ])
       if (g.num) {
-        if (g === block || g === bone || g === polished) gl.enable(gl.CULL_FACE);
+        if (g === block || g === bone || g === polished || g === carved) gl.enable(gl.CULL_FACE);
         else gl.disable(gl.CULL_FACE);
         if (g.blend) gl.enable(gl.BLEND);
         else gl.disable(gl.BLEND);
@@ -1751,7 +1776,16 @@ void ENTRY(){
   }
   function board() {
     // 一单位约四厘米，桌面距地 75 厘米。
-    box(0, -0.052, 0, 20.2, 0.1, 20.2, 0x226455, 2);
+    box(0, -0.052, 0, 20.2, 0.1, 20.2, M.san?0x175c53:M.chi?0x243d58:0x566338, 2);
+    for(const sign of [-1,1]){
+      const brass=M.chi?0x9bacbf:0xd0ac6c;
+      for(const j of [-1,1]){
+        box(sign*5.22,.018,j*3.24,4.78,.018,.047,brass,3);
+        box(sign*2.79,.018,j*2.47,.047,.018,2,brass,3);
+        box(sign*2.21,.018,j*2.72,1.15,.018,.044,brass,3);
+      }
+      put(hoop,0,.018,0,4.1+sign*.13,.16,4.1+sign*.13,brass,3);
+    }
     box(0, -0.58, 0, 21.7, 1, 21.7, oak, 1);
     for (let i = 0; i < 4; i++) {
       let a = (i * PI) / 2;
@@ -1809,31 +1843,25 @@ void ENTRY(){
       const k = clip((sec - start) / len);
       return k * k * (3 - 2 * k);
     }
-    const macro = 1 - ease(0.32, 1.48);
-    const pull =
-      0.065 * ease(1.7, 1.1) +
-      (narrow ? 0.385 : 0.29) * ease(2.84, narrow ? 1.49 : 1.67) +
-      (narrow ? 0.55 : 0.645) * ease(4.93, 2.48);
-    const join = (a, b) => a + (b - a) * pull;
-    const margin = narrow ? ease(2.82, 0.91) * (1 - ease(5.38, 1.5)) : 0;
-    const w =
-      0.46 * margin +
-      join(u * Math.max(1.41, 1.59 * ratio) * (1 - 0.42 * macro), span);
+    if(document.body.classList.contains("inspect")){
+      const width=Math.max(8.45,ratio*4.87);
+      camera(0,1.46,0,orbitState.y,.205+orbitState.x,width,width/ratio,13);
+      box(0,-.4,1,29,.77,12,oak,1);
+      box(0,-.08,0,13,.17,2.65,0x163d31,2);
+      for(const z of [1.36,1.45]) box(0,-.009,z,13,.012,.023,gold,3);
+      piece(31,-2.52,1.492,-.28,2.2,1.03,-.024,0,.005);
+      piece(18,.04,1.492,.08,2.2,.10,-.024,0,.005);
+      piece(32,2.52,1.492,-.42,2.2,-.78,-.024,0,.005);
+      roomModel(t,false,narrow);
+      return;
+    }
+    const settle=ease(5.65,2.25), focus=1-settle;
+    const w=span*settle+focus*(narrow?5.25:14.45);
     camera(
-      -0.11 * margin + join(x + u * 0.24 * macro, narrow ? 0 : 1.35),
-      join(
-        (0.715 + 0.31 * macro) * u,
-        narrow ? -1.1 - Math.max(0, (790 - innerHeight) * 0.011) : 1.72,
-      ),
-      0,
-      join(
-        -0.57 + 0.76 * ease(0, 2.83) - 0.38 * ease(3.05, 2.48),
-        orbitState.y + S(t * 0.28) * 0.027,
-      ),
-      join(0.055 + 0.3 * macro + 0.14 * ease(3, 1.7), tilt + orbitState.x),
-      w,
-      w / ratio,
-      join(u * (3.2 - 1.42 * macro), 13 / orbitState.zoom),
+      narrow ? 0 : 1.35-2.35*focus,
+      narrow ? (-1.1-Math.max(0,(790-innerHeight)*.011))*settle+2.65*focus : 1.72+1.16*focus,
+      0, orbitState.y+S(t*.28)*.027-.115*focus,
+      tilt+orbitState.x-.068*focus,w,w/ratio,13/orbitState.zoom,
     );
 
     box(0, -0.46, 4, 29, 0.89, 13, oak, 1);
@@ -1844,44 +1872,25 @@ void ENTRY(){
       const drop = sec - (i < 0 ? 3.76 : 4.37);
       if (i && drop < -0.88) continue;
       const descent = clip(1 + drop / 0.88);
-      const lift = i ? 1 - descent * descent : 0;
+      const lift = i ? 1 - descent * descent : 1-ease(2.35,1.35);
       const bounce =
         i && drop >= 0
           ? Math.abs(S(drop * 18)) * Math.exp(-drop * 10) * 0.15
           : 0;
       piece(
-        [31, 9, 32][i + 1],
+        [31, 18, 32][i + 1],
         x + i * ((i < 0 ? 1.25 : 1.15) + lift * 0.9) * u,
-        (0.663 + lift * 2.6 + bounce) * u,
+        (0.663 + lift * (i?.55:.23) + bounce) * u,
         Math.abs(i) * -0.68,
         u,
-        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(0.86, 1.96))),
+        -i * (0.46 + lift * 0.9) + (i ? 0 : PI * (1 - ease(2.35, 1.28))),
         -0.085,
         i * (0.028 + lift * 0.32 + bounce * 0.6),
         0.01,
       );
     }
-    // 盖碗、茶托与黄铜边
-    for (let i = 0; i < 2; i++) {
-      const X = x + (narrow ? (i ? 2.45 : -2.44) : (i ? 2.8 : -3.2) * u),
-        Z = narrow ? (i ? -0.98 : 0.16) : i ? -1 : 1.4,
-        k = narrow ? 0.54 : i ? 1.23 : 1.24;
-      shade(X, Z, 3 * k, 2 * k);
-      put(orb, X, 0.14, Z, 2.35 * k, 0.21, 2.35 * k, 0x628b78, 3);
-      put(
-        cup,
-        X,
-        0.63 * k + 0.035,
-        Z,
-        1.51 * k,
-        1.12 * k,
-        1.51 * k,
-        0x92b6a1,
-        3,
-      );
-      put(rod, X, 0.92 * k, Z, 1.61 * k, 0.042, 1.61 * k, gold, 3);
-      put(lid, X, 1 * k, Z, 1.54 * k, 0.41, 1.54 * k, 0xb4c9aa, 3);
-    }
+    for(const z of [1.65,1.75])
+      box(0,.017,z,28,.009,.025,0xc79951,3);
     roomModel(t, false, narrow);
   }
   function place(i, x, z) {
@@ -1889,21 +1898,15 @@ void ENTRY(){
     return [C(a) * x + S(a) * z, C(a) * z - S(a) * x, a];
   }
   function riverSpot(i, k, n) {
-    if(M.san){
-      const cols=6, rows=Math.max(2,Math.ceil(n/cols));
-      const u=Math.min(i ? .95 : 1.24,(i?4.55:4.5)/(1.4*rows));
-      const x=(i?(i===1?3.15:-3.15):0)+(k%cols-2.5)*u*1.034;
-      const z=(i?-5.6:1.1)+(Math.floor(k/cols)+.5)*u*1.4;
-      return {x,z,a:0,u};
-    }
-    let cols = n <= 18 ? 6 : n <= 21 ? 7 : n <= 24 ? 6 : Math.ceil(Math.sqrt(n * 1.36)),
-      u = Math.min(1.26, 6.86 / cols, 3.91 / (1.4 * Math.ceil(n / cols)));
-    let [x, z, a] = place(
-      i,
-      ((k % cols) + 0.5) * u * 1.034 - 1.59,
-      1.65 + (Math.floor(k / cols) + 0.5) * u * 1.4,
-    );
-    return { x, z, a, u };
+    const side=M.san&&i===2?3:i;
+    const lateral=side%2;
+    const cols=lateral?(n>16?5:n>9?4:3):Math.min(9,Math.max(6,Math.ceil(n/2)));
+    const rows=Math.ceil(n/cols);
+    const u=lateral?Math.min(4.65/(cols*1.04),6.04/(1.4*rows)):Math.min(M.san?1.62:1.46,4.18/(1.4*rows));
+    const row=Math.floor(k/cols),col=k%cols;
+    const sign=side===2||side===3?-1:1;
+    if(lateral)return {x:sign*(2.91+(col+.5)*1.04*u),z:(row-(Math.max(3,rows)-1)/2)*1.4*u,a:0,u};
+    return {x:(col-(cols-1)/2)*1.04*u,z:sign*(3.49+(row+.5)*1.4*u),a:0,u};
   }
   // 低帧率设备复用同一视角的室内静物颜色缓冲。相机变化即重绘。
   const still = gl.createFramebuffer(),
@@ -1989,13 +1992,14 @@ void ENTRY(){
     const usable = h - handHeight(w,h);
     // 拉远桌面镜头并缩小投影宽度，放大远端牌，同时保留两侧桌角。
     const orbitScale = (1+.31*Math.abs(S(2*y)))/zoom;
-    const width = Math.max(22.9, (narrow ? 16.6 : 16.1)*w/usable)*orbitScale;
-    const center = usable*(narrow ? .55 : M.san ? .52 : .54);
-    const pitch = clip((narrow ? .93 : .67)+x,.17,1.54);
-    // 低视角下首张弃牌会与桌心的余牌数重叠。
-    const occupied = M.river.some(row => row.length);
-    $(".left").style.left = occupied && !narrow ? "12%" : "50%";
-    $(".left").style.top = (occupied ? usable*(narrow?.84:.46) : center)+"px";
+    const width = Math.max(21.35, (narrow ? 17 : 14.85)*w/usable)*orbitScale;
+    const center = usable*(narrow ? .55 : .5);
+    const pitch = clip((narrow ? 1.18 : .735)+x,.17,1.54);
+    const disc=$(".left");
+    disc.style.top=(center-(narrow?.13:.46)*w/width)+"px";
+    disc.style.setProperty("--unit",w/width+"px");
+    disc.hidden=!!(Math.abs(x)+Math.abs(y)>.19);
+    if(!disc.hidden)disc.style.transform="scale("+Math.min(1,5.3*w/width/disc.offsetWidth)+")";
     let flying;
     const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,78,0,1-2*(center+dy)/h);
     const roomWidth = Math.max(28, (narrow ? 24 : 27.4)*w/usable)*orbitScale;
@@ -2012,7 +2016,7 @@ void ENTRY(){
     backdrop(
       t,
       narrow,
-      [x, y, zoom, width, center, ratio, canvas.width, canvas.height].join(),
+      [game,x, y, zoom, width, center, ratio, canvas.width, canvas.height].join(),
       now,
       setTableCamera,
     );
@@ -2065,11 +2069,11 @@ void ENTRY(){
           ((M.mode === "deal" && !deal ? (M.san?108:M.chi?144:136) : M.w.length) + 3 - i) / 4,
         );
         // 在各家局部坐标中旋转整圈，右端向桌心偏移。
-        const angle = .045, stacks = Math.ceil(left / 2);
-        const scale = Math.min(.93, 11.77 / stacks - .022);
+        const angle = 0, stacks = Math.ceil(left / 2);
+        const scale = Math.min(.49, 13.77 / stacks - .022);
         for (let k = 0; k < left; k++) {
           const along = (Math.floor(k / 2) - (stacks - 1) / 2) * (scale + .022);
-          const [x, z, a] = place(i, along*C(angle)+6.66*S(angle), 6.66*C(angle)-along*S(angle));
+          const [x, z, a] = place(i, along*C(angle)+8.17*S(angle), 8.17*C(angle)-along*S(angle));
           piece(
             -1,
             x,
@@ -2086,13 +2090,13 @@ void ENTRY(){
         if(i>=M.n) continue;
         const side=M.san && i===2?3:i;
         const sets = M.open[i];
-        const step = 1.064, edge = 8.02;
+        const step = .856, edge = 8.02;
         if (i && (!M.mode.startsWith("deal") || deal)) {
           hand.forEach((_, k) => {
             const pos = !sets.length ? (k - 6) * step
               : i === 1 ? edge - (hand.length - k - .5) * step
               : (k + .5) * step - edge;
-            let [x, z, a] = place(side, pos, 9.46);
+            let [x, z, a] = place(side, pos, 9.18);
             let b = quietView.matches
               ? 1
               : deal
@@ -2105,11 +2109,11 @@ void ENTRY(){
               piece(
                 -1,
                 x * b + C(a) * offset * (1 - b),
-                0.71 + S(PI * b),
+                0.38 + S(PI * b),
                 z * b - S(a) * offset * (1 - b),
-                1.04,
+                .83,
                 a,
-                0.045 + (1 - b) * 1.7,
+                1.42 + (1 - b) * .19,
               );
             }
           });
@@ -2120,12 +2124,12 @@ void ENTRY(){
           if(recent && (!cast || cast.ms>=282)){
             piece(t,x,.385*u,z,u,a,-PI/2);
             for(const sign of [-1,1]){
-              box(x+sign*C(a)*.46*u,.71*u,z-sign*S(a)*.46*u,.082*u,.06,1.33*u,0xff8c08,3,a);
-              box(x+sign*S(a)*.63*u,.71*u,z+sign*C(a)*.63*u,.97*u,.06,.08*u,0xff8c08,3,a);
+              box(x+sign*C(a)*.46*u,.71*u,z-sign*S(a)*.46*u,.082*u,.06,1.33*u,0xff7e13,3,a);
+              box(x+sign*S(a)*.63*u,.71*u,z+sign*C(a)*.63*u,.97*u,.06,.08*u,0xff7e13,3,a);
             }
             for(let j=0;j<3;j++){
               const w=(.14+.16*j)*u;
-              box(x,1.19*u+.12*j*u,z,w,.13*u,.13*u,0xff6412,3,a);
+              box(x,1.19*u+.12*j*u,z,w,.13*u,.13*u,0xff6c23,3,a);
             }
             return;
           }
@@ -2238,8 +2242,8 @@ void ENTRY(){
     let span = result
       ? Math.max(5, n * 1.12)
       : big
-        ? Math.max(8.52, (w / h) * 3.92)*1.1
-        : Math.max(16.1, (w / h) * 2.33) * (innerWidth<950 ? 1.11 : 1.25);
+        ? Math.max(8.52, w/Math.min(.526*w,canvas.clientHeight*.31)*3.92)*1.51
+        : Math.max(16.1, w/Math.min(.18*w,canvas.clientHeight*.264)*2.33) * (innerWidth<950 ? 1.52 : 1.71);
     let zoom = result ? result.zoom : clip(orbitState.zoom, 0.91, 1.021);
     let dist = (result ? 39 : big ? 12 : 21) / zoom;
     camera(
@@ -2257,6 +2261,10 @@ void ENTRY(){
     if (!result) {
       box(0, -0.25, 0, 60, 0.49, 5.2, oak, 1);
       box(0, -0.01, 0, 60, 0.034, 2.86, 0x15453b, 2);
+      const length=Math.min(big?7:14,n)*1.04+1;
+      box(0,-.036,.15,length,.082,1.86,oak,1);
+      box(0,.041,1.02,length,.108,.15,oak,1);
+      box(0,.097,1.03,length-.12,.006,.018,gold,3);
       box(0, 0.018, 1.28, 60, 0.028, 0.035, gold, 3);
       if (big && n > 7) {
         box(0, 0.6, -1.46, 11, 1.19, 1.53, oak, 1);
@@ -2484,8 +2492,8 @@ void ENTRY(){
 
   function handHeight(w, h) {
     return orbitState.large && w < 700 && innerHeight > w
-      ? Math.min(0.526 * w, h * 0.31)
-      : Math.min(w * 0.18, h * 0.264);
+      ? Math.min(0.39 * w, h * 0.23)
+      : Math.min(w * 0.133, h * 0.194);
   }
   // 同一动作内只重画活动牌。底图含牌架，切换视角、选牌或改变牌序后立即失效。
   const frozen = gl.createFramebuffer(), plate = gl.createRenderbuffer();
@@ -2515,7 +2523,7 @@ void ENTRY(){
             Math.sqrt((software ? 760000 : economy ? 1900000 : 3700000) / w / h),
           )
       : Math.min(
-          software ? .9 : Math.max(1.19, devicePixelRatio * 1.18),
+          document.body.classList.contains("inspect") ? 1.45 : software ? .9 : Math.max(1.19, devicePixelRatio * 1.18),
           economy ? 1.32 : 1.85,
           Math.sqrt(
             (window.reel != null && economy
@@ -2713,6 +2721,16 @@ void ENTRY(){
     begin,
     render,
     ray,
+    // 固定按下时的同排牌心，避免被拖起的牌遮住下一格。
+    rowCenters(k){
+      const {eye,b,w,width,dist}=handView;
+      const large=orbitState.large && w<700 && innerHeight>w;
+      return hits.filter(o=>!large || Math.floor(o.k/7)===Math.floor(k/7)).map(hit=>{
+        const o=hit.rest||hit, x=o.x-eye[0], y=o.y-eye[1], z=o.z-eye[2];
+        const depth=-(x*b[6]+y*b[7]+z*b[8]);
+        return {k:o.k,x:w*(.5+(x*b[0]+y*b[1]+z*b[2])*dist/width/depth)};
+      });
+    },
     invalidate() {
       dirty = true;
     },

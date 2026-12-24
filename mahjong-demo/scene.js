@@ -6,6 +6,7 @@ function startTable() {
     (M.san?"东"+han[M.round.dealer]+" · "+M.round.honba+"本 · 棒"+M.round.pot/1000:games[game]) +
     "</b>" +
     btn("规则", "mrules()") +
+    btn("摄像头", "toggleLens()", "lensBtn") +
     btn(M.san?"新东场":"重开", "restartTable()") +
     '</div><div id="front"></div></article>';
   mount();
@@ -22,6 +23,14 @@ function renderTable(cmd, listen, detail="") {
   const { turn, h, open, river, mode, w } = M;
   const deal = mode === "deal";
   if(M.san) $(".strip b").textContent="东"+han[M.round.dealer]+" · "+M.round.honba+"本 · 棒"+M.round.pot/1000;
+  const bank=i=>{
+    const last=M.latest&&M.last?.[0]===i;
+    return '<span class="wind'+(last?' hot':'')+'">'+seats[i][0]+' '+M.round.points[i]+'</span>';
+  };
+  const dial='<div>'+(M.san?'东'+han[M.round.dealer]+' · '+M.round.honba+'本':bank(2))+'</div>'+
+    '<div>'+bank(M.san?2:3)+(M.san?'':'<strong>余 '+w.length+'</strong>')+bank(1)+'</div>'+
+    (M.san?'<small>余 '+w.length+' · 宝指 '+indicators().map(tn).join(' ')+'</small>':'')+
+    '<div>'+bank(0)+(M.latest&&M.last?'<b class="lastFace">'+tn(M.last[1])+'</b>':'')+'</div>';
   $("#front").innerHTML =
     seq(M.n)
       .map(
@@ -34,24 +43,22 @@ function renderTable(cmd, listen, detail="") {
           "<span>" +
           (seats[i]) +
           "<small>" +
-          (M.san?num(M.round.points[i])+"点":h[i].length+"张"+(M.flowers[i].length?" 花×"+M.flowers[i].length:"")) +
+          (M.san?num(M.round.points[i])+"点 · "+h[i].length+"张":h[i].length+"张"+(M.flowers[i].length?" 花×"+M.flowers[i].length:"")) +
           (M.north[i]?" 北×"+M.north[i]:"")+(M.ready[i]?" 立直":"")+
           "</small></span></div>",
       )
       .join("") +
-    '<div class="left">余 <b>' +
-    (deal ? (M.san?108:M.chi?144:136) : w.length) + (M.san?" · 指 "+indicators().map(tn).join(" "):"") + (M.latest?" · 新 "+tn(M.last[1]):"") +
-    '</b></div><div class="commands">' +
+    '<div class="left '+(M.san?'pine':M.chi?'lake':'bronze')+'">'+(studio.ok?dial:'余 '+w.length)+'</div>'+'<div class="commands">' +
     (detail || (listen
       ? "听 " + listen + (M.san && mode==="play" && mayReady(0)?" · 可立直":"")
       : deal
         ? "洗 牌"
         : mode === "play"
           ? M.sel < 0
-            ? "点两次或上拖出牌"
+            ? "滑动选牌 · 上推出牌"
             : "已选 " + tn(h[0][M.sel])
           : mode === "ask"
-            ? "打出 " + tn(M.last[1])
+            ? (M.options.includes("碰")&&navigator.maxTouchPoints?"双击桌面碰 · ":"打出 ") + tn(M.last[1])
             : M.info || "")) +
     cmd +
     '</div><div class="tools">' +
@@ -89,7 +96,7 @@ function renderTable(cmd, listen, detail="") {
       if (k != null) pick(+k);
     };
   } else studio.invalidate();
-  if (deal) {
+  if (deal || mode==="reach") {
     $(".tools button:last-child").disabled = true;
     return;
   }
@@ -123,6 +130,7 @@ function renderTable(cmd, listen, detail="") {
   delete M.fetch;
 }
 function victory(j, self, caption, onSettle) {
+  closeLens(true);
   let faces = j < 0 ? [27, 28, 29, 30] : M.h[j].concat(M.open[j].flat());
   resultView(faces);
   modal.classList.add("reveal");

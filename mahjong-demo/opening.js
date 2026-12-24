@@ -1,56 +1,62 @@
 function opening(){
-  if(quietView.matches || sessionStorage.cloudSeen) return;
+  if(quietView.matches||sessionStorage.cloudSeen)return;
   sessionStorage.cloudSeen="1";
-  const layer=document.createElement("div");
-  layer.id="cloud";
-  layer.innerHTML=`<video autoplay muted playsinline preload="auto"></video><div class="bird"><svg viewBox="0 0 100 140">
-  <circle cx="66" cy="39" r="22" fill="#ce643c"/>
-  <path d="M9 105Q48 86 55 53Q66 34 81 58L96 61L82 65Q81 97 45 93L13 122L25 98Z" fill="#10564d"/>
-  <path d="M61 70Q29 63 10 23Q52 33 61 70M53 80L7 71L30 86Z" fill="#288674"/>
-  <circle cx="72" cy="56" r="3" fill="#ffe6aa"/><path d="M9 118Q46 93 93 110" stroke="#ae803c" stroke-width="3" fill="none"/></svg></div>
-  <strong>云间雀舍</strong><button>跳过 ›</button>`;
-  document.body.append(layer);
-  app.inert=$("header").inert=true;
-  const scene=layer.querySelector("video");
-  const parts=window.introData=[];
-  let url;
-  function release(){
-    if(url) URL.revokeObjectURL(url);
-    url=null;
+  const gate=document.createElement("div");
+  gate.id="cloud";
+  gate.style.setProperty("--scene","url("+window.gateArt+")");
+  gate.innerHTML='<div class="approach"><div></div><div></div></div><canvas></canvas><button>跳过 ›</button>';
+  document.body.append(gate);
+  const c=gate.querySelector("canvas"),g=c.getContext("2d");
+  let start=performance.now(),beat=0;
+  const film=document.createElement("video");
+  film.id="threshold";film.muted=true;film.playsInline=true;film.preload="auto";
+  world.after(film);
+  const source=document.createElement("script");
+  const shape=innerWidth<innerHeight?"tall":"wide";
+  source.src="opening/"+shape+".js?v=1224r25";
+  film.poster=window[shape+"Still"];
+  source.onload=()=>{film.src=window.teaFilm;delete window.teaFilm};
+  document.head.append(source);
+  let played=false;
+  function roll(){
+    if(!gate.isConnected||played||!film.src)return;
+    played=true;
+    film.play().catch(()=>{film.removeAttribute("src");film.load()});
   }
-  Promise.all([1,2].map(n=>new Promise((resolve,reject)=>{
-    const script=document.createElement("script");
-    script.src="opening/landscape-webm-"+n+".js?v=1224r22";
-    script.onload=resolve;
-    script.onerror=reject;
-    document.head.append(script);
-  }))).then(()=>{
-    if(!layer.isConnected) return;
-    const bytes=parts.map(part=>{
-      const raw=atob(part);
-      const data=new Uint8Array(raw.length);
-      for(let i=0;i<raw.length;i++) data[i]=raw.charCodeAt(i);
-      return data;
-    });
-    url=URL.createObjectURL(new Blob(bytes,{type:"video/webm"}));
-    scene.src=url;
-    scene.play().catch(()=>{});
-  }).catch(()=>{}).finally(()=>{delete window.introData});
-  function close(){
-    delete window.introData;
-    clearTimeout(stop);
-    if(url){
-      scene.id="arrival";scene.loop=true;
-      document.body.prepend(scene);
-      scene.play().catch(()=>{});
+  function end(){
+    if(!gate.isConnected)return;
+    gate.remove();
+    if(film.readyState&&film.currentTime<1.85)film.currentTime=2.06;
+    prepareRoom(()=>{if(!studio.ok)film.remove()});
+    removeEventListener("keydown",escape);
+  }
+  function escape(e){if(e.key==="Escape")end()}
+  gate.querySelector("button").onclick=end;
+  addEventListener("keydown",escape);
+  function frame(now){
+    if(!gate.isConnected)return;
+    let t=(now-start)/1000;
+    if(t>3.95)return end();
+    if(t>1.28)roll();
+    if(t>[1.82,1.86,2.06][beat]){playCue("落子",[0,-.5,.5][beat++])}
+    const w=innerWidth,h=innerHeight;
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    g.resetTransform();g.clearRect(0,0,w,h);
+    if(t<1.94){
+      g.strokeStyle="rgba(204,235,244,"+.36*Math.min(1,(1.94-t)*2)+")";
+      g.beginPath();
+      for(let i=0;i<210;i++){
+        let x=(i*277.9-t*70+w)%w,y=(i*i*7.8+t*(510+i*2))%h;
+        g.moveTo(x,y);g.lineTo(x-2,y+10+i%18)
+      }
+      g.stroke();
     }
-    layer.remove();prepareRoom(release);
-    app.inert=$("header").inert=false;
-    document.removeEventListener("keydown",escape);
+    requestAnimationFrame(frame)
   }
-  function escape(e){if(e.key==="Escape") close()}
-  let stop;
-  requestAnimationFrame(()=>{ if(layer.isConnected) stop=setTimeout(close,4100); });
-  layer.onclick=close;
-  document.addEventListener("keydown",escape);
+  requestAnimationFrame(frame)
 }
+addEventListener("pointermove",e=>{
+ if(page||quietView.matches||!studio.ok||orbitState.manual)return;
+ orbitState.y=(e.clientX/innerWidth-.5)*.14;
+ orbitState.x=(e.clientY/innerHeight-.5)*.048;studio.invalidate()
+});

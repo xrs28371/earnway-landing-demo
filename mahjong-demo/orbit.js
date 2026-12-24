@@ -16,7 +16,7 @@ function mount() {
   function fit() {
     root.style.setProperty(
       "--rackH",
-      (orbitState.large && innerWidth<700 && innerHeight>innerWidth ? Math.min(innerWidth*.526,(root.clientHeight-54)*.31) : Math.min(innerWidth*.18,(root.clientHeight-54)*.264)) + "px",
+      (orbitState.large && innerWidth<700 && innerHeight>innerWidth ? Math.min(innerWidth*.39,(root.clientHeight-54)*.23) : Math.min(innerWidth*.133,(root.clientHeight-54)*.194)) + "px",
     );
   }
   fit();
@@ -116,6 +116,7 @@ function mount() {
     studio.invalidate();
     release();
   };
+  let lastTap;
   root.onpointerdown = (e) => {
     if (e.button || e.target.closest("button,.talk,.commands")) return;
     clearTimeout(resetId);
@@ -132,7 +133,7 @@ function mount() {
       page && M.mode === "play" && !M.auto
         ? studio.ray(e.clientX, e.clientY)
         : undefined;
-    start = { x: e.clientX, y: e.clientY, k, X: state.x, Y: state.y };
+    start = { centers:k==null?[]:studio.rowCenters(k), window:$(".commands"), x: e.clientX, y: e.clientY, k, X: state.x, Y: state.y };
   };
   root.onpointermove = (e) => {
     if (!points.has(e.pointerId)) return;
@@ -149,7 +150,15 @@ function mount() {
     if (!start.moved && Math.hypot(dx, dy) < 7) return;
     start.moved = true;
     if (start.k != null) {
-      held = { k: start.k, dx, dy };
+      if(start.window!==$(".commands"))return;
+      if(Math.abs(dy)<28 && Math.abs(dx)>7){
+        const next=start.centers.reduce((a,b)=>Math.abs(a.x-e.clientX)<Math.abs(b.x-e.clientX)?a:b).k;
+        if(next!=null && (!M.ready[0]||next===M.drawIndex)){
+          start.k=next;start.slide=true;start.x=e.clientX;
+          dx=0;
+        }
+      }
+      held = { k:start.k, dx:start.slide?0:dx, dy };
       if (!$(".throwZone"))
         root.insertAdjacentHTML("beforeend", '<div class="throwZone"></div>');
       $(".throwZone").textContent = dy < -48 ? "松手出牌" : "向上拖动出牌";
@@ -172,8 +181,15 @@ function mount() {
   function finish(e, cancel) {
     if (!points.delete(e.pointerId) || points.size) return;
     $(".throwZone")?.remove();
-    if (!cancel && page && start && !M.auto && M.mode === "play") {
-      if (held && held.dy < -48) drop(0, held.k, held);
+    if(!cancel && page && start && start.window===$(".commands") && !M.auto && !modal.open){
+      if(M.mode==="ask" && e.pointerType==="touch" && !start.moved && M.options.includes("碰")){
+        if(lastTap && lastTap.window===start.window && e.timeStamp-lastTap.time<420 &&
+           Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<35){
+          lastTap=null;playMotion("碰");
+        }else lastTap={...start,time:e.timeStamp};
+      }else if(M.mode==="play"){
+      if (held && held.dy < -48 && (!M.ready[0]||held.k===M.drawIndex)) drop(0, held.k, held);
+      else if(start.slide){M.sel=start.k;showM()}
       else if (!start.moved) {
         if (start.k != null) pick(start.k);
         else if (M.sel >= 0) {
@@ -181,6 +197,7 @@ function mount() {
           showM();
         }
       }
+    }
     }
     start = held = null;
     studio.invalidate();

@@ -62,6 +62,7 @@ function head() {
     `<div class="bar"><button class="brand" onclick="home()"><svg width="38" height="38" viewBox="0 0 40 40" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="20" cy="20" r="18"/><path d="M3 25L16 10L29 26H10L24 12L37 25M13 31H27"/></svg>云间雀舍</button>${btn("游戏大厅", "home()", page ? "" : "active")}${btn("会员中心", "member()")}<span class="grow"></span>${btn(localStorage.mahjongQuiet === "1" ? "静音" : "♫ 音效", "mute()", "sound")}${btn(coin + num(user.points), "ledger()", "gold")}${btn(avatar() + nameKey, "member()", "profile")}</div>`;
 }
 function enter(p) {
+  closeLens(true);document.body.classList.remove("inspect");
   clearEffects();
   clearTimeout(tipTimer);
   $("#toast").className = "";
@@ -164,10 +165,10 @@ function home() {
   app.innerHTML = `<article class="lobby"><section class="suite">
   <h1><canvas id="plaque" aria-label="云间雀舍">云间雀舍</canvas><span>云间雀舍</span><i>雅集</i></h1>
   <div class="tables">
-  ${btn("日式三麻　→<small>主推 · 东场 35000 点　拔北 / 立直</small>","mah(0)","primary")}
-  ${btn("广东推倒胡<small>简单 · 不吃可碰</small>","mah(1)")}
-  ${btn("国标麻将<small>难 · 有花 8分起和</small>","mah(2)")}</div>
-  <p>电脑陪打 · 本地练习 · 演示积分</p></section>
-  <nav>${btn("每日一局 · 每周五局", "missions()")}${btn("演示榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录", "login()")}</nav></article>`;
+  ${btn("<em>主推　·　三人快局</em>日式三麻　›<span class=fan>"+tile(30)+tile(18)+"</span><small>东场 35000 点　拔北 / 立直</small>","mah(0)","primary")}
+  ${btn("<em>简单 · 新手</em>广东推倒胡<span class=fan>"+tile(9)+tile(9)+"</span><small>轻松开桌 · 不吃可碰</small>","mah(1)")}
+  ${btn("<em>难 · 高手</em>国标麻将<span class=fan>"+tile(31)+tile(32)+"</span><small>81 番种 · 8 分起和</small>","mah(2)")}</div>
+  <p>电脑陪打　每日一局领 30、每周五局领 100 演示积分</p></section>
+  <button class="inspectBtn" onclick="inspectTiles(this)">赏牌</button><nav>${btn("每日一局 · 每周五局", "missions()")}${btn("演示榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录", "login()")}</nav></article>`;
   mount();
 }

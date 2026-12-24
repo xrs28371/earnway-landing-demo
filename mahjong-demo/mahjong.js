@@ -15,6 +15,7 @@ function tile(t, i) {
       t === 33
         ? '<rect x="12" y="17" width="48" height="62" rx="4" fill="none" stroke="#245583" stroke-width="6"/>'
         : letter(tn(t), 71, t === 31 ? red : t === 32 ? green : blue, 63);
+  else if (t === 18) face='<path fill="#09654e" d="M8 80Q19 53 16 40Q18 29 40 35Q35 7 51 10L65 21L56 24Q56 57 32 58ZM17 54L8 68L26 58Z"/><path fill="#ab281c" d="M37 11L36 4L45 9L49 3L56 11ZM29 57L34 57L32 72L44 74L24 76Z"/><circle cx="49" cy="18" r="3" fill="white"/><path fill="#f9eed6" d="M16 49Q23 32 43 41Q40 54 16 49"/><path fill="#173856" d="M20 47Q29 39 39 43Q31 51 20 47"/>';
   else if (t < 9)
     face = letter(han[t], 41, blue, 44) + letter("萬", 85, red, 46);
   else {
@@ -222,6 +223,8 @@ function draw(i, back = false,source="wall") {
   let m = M,
     a = m.h[i];
   if (!m.w.length) return endM(-1);
+  if(!i && !back && source==="wall" && typeof offerDraw==="function" && offerDraw(()=>draw(0,false,"manual")))return;
+  if(source==="manual")source="wall";
   m.afterDraw=true;
   if(!m.ready[i]) m.passed[i]=false;
   if(back&&source!=="north"){interrupt();m.kans++;source="kong-replacement"}
