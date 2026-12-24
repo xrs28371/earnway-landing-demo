@@ -2,40 +2,43 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>云间雀舍 · 三麻与中国麻将 · v1224r22</title>
+  <title>云间雀舍 · 三麻与中国麻将 · v1224r25</title>
   <link rel="icon" href="data:,">
-  <link rel="preload" href="room.css?v=1224r22" as="style">
-  <link rel="stylesheet" href="style.css?v=1224r22" />
-  <link rel="stylesheet" href="finish.css?v=1224r22" />
+  <link rel="preload" href="room.css?v=1224r25" as="style">
+  <link rel="stylesheet" href="style.css?v=1224r25" />
+  <link rel="stylesheet" href="finish.css?v=1224r25" />
 
-  <link rel="stylesheet" href="room.css?v=1224r22">
+  <link rel="stylesheet" href="room.css?v=1224r25">
+  <link rel="stylesheet" href="courtyard.css?v=1224r25">
   <body>
     <header></header>
     <canvas id="world"></canvas><div id="app"></div>
     <dialog></dialog>
     <div id="toast"></div>
-    <script src="scoring.js?v=1224r22"></script>
-    <script src="rules.js?v=1224r22"></script>
-    <script src="app.js?v=1224r22"></script>
-    <script src="mahjong.js?v=1224r22"></script>
-    <script src="club.js?v=1224r22"></script>
-    <script src="sound.js?v=1224r22"></script>
+    <script src="scoring.js?v=1224r25"></script>
+    <script src="rules.js?v=1224r25"></script>
+    <script src="app.js?v=1224r25"></script>
+    <script src="mahjong.js?v=1224r25"></script>
+    <script src="club.js?v=1224r25"></script>
+    <script src="sound.js?v=1224r25"></script>
 
 
-    <script src="effects.js?v=1224r22"></script>
-    <script src="orbit.js?v=1224r22"></script>
-    <script src="scene.js?v=1224r22"></script>
-    <script src="opening.js?v=1224r22b"></script>
+    <script src="effects.js?v=1224r25"></script>
+    <script src="orbit.js?v=1224r25"></script>
+    <script src="scene.js?v=1224r25"></script>
+    <script src="gesture.js?v=1224r25"></script>
+    <script src="opening/gate.js?v=1224r25"></script>
+    <script src="opening.js?v=1224r25"></script>
     <script>
       let studio={ok:false,loading:true,invalidate(){},ray(){}};
       function prepareRoom(release){
         const textures=document.createElement("link");
         textures.rel="stylesheet";
-        textures.href="surfaces.css?v=1224r22";
+        textures.href="surfaces.css?v=1224r25";
         const garden=document.createElement("script");
-        garden.src="garden.js?v=1224r22";
+        garden.src="garden.js?v=1224r25";
         const model=document.createElement("script");
-        model.src="model.js?v=1224r22";
+        model.src="model.js?v=1224r25";
         function ready(el){
           return new Promise(resolve=>{el.onload=el.onerror=resolve;document.head.append(el)});
         }
@@ -46,6 +49,7 @@
             $(".notice")?.remove();
             mount();
             studio.begin();
+            const dissolve=()=>{if(!studio.stats.frames)return requestAnimationFrame(dissolve);document.querySelector("#threshold")?.remove()};requestAnimationFrame(dissolve);
             if(page){showM();if(M.mode==="end"&&modal.open)resultView(M.summary.j<0?[27,28,29,30]:M.h[M.summary.j].concat(M.open[M.summary.j].flat()))}
           }else{
             studio.loading=false;
