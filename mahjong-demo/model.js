@@ -3,14 +3,14 @@ const PI = Math.PI,
   S = Math.sin,
   C = Math.cos,
   clip = (x, l = 0, h = 1) => Math.min(h, Math.max(l, x));
-const studio = (() => {
+studio = (() => {
   const canvas = $("#world"),
     gl = canvas.getContext("webgl2", {
       alpha: true,
       antialias: false,
       powerPreference: "low-power",
     });
-  if (!gl) return { begin() {}, ok: false, invalidate() {} };
+  if (!gl) return { begin() {}, ok: false, invalidate() {}, ray() {} };
   const info = gl.getExtension("WEBGL_debug_renderer_info");
   const software =
     info &&
@@ -861,7 +861,7 @@ void ENTRY(){
     }
   }
   const atlas = document.createElement("canvas"),
-    p = atlas.getContext("2d");
+    p = atlas.getContext("2d",{willReadFrequently:true});
   atlas.width = atlas.height = 2048;
   p.scale(2, 2);
   function texture(i, name, img) {
@@ -1162,11 +1162,11 @@ void ENTRY(){
         p.strokeRect(-31,-39,62,78);
       } else if (i < 33)
         label(tn(i), i === 31 ? red : i === 32 ? green : blue, 2, 110);
-      else if (i < 44) {
+      else if (i >= 40 && i < 44) {
         p.fillStyle = "#37241d";
         p.fillRect(-64, -64, 128, 128);
         label("中国麻将"[i - 40], "#ffe5a8", 2, 111);
-      } else if (i < 48) {
+      } else if (i >= 44 && i < 48) {
         label("东南西北"[i - 44], red, 0, 97);
       } else if (i === 48) {
         p.fillStyle = "#9a2c16";
@@ -1202,8 +1202,7 @@ void ENTRY(){
     upload(pixels);
     dirty = true;
   }
-  lettering();
-  document.fonts.load("60px brush", "中国麻将").then(() => {
+  document.fonts.load("60px brush", "云间雀舍").catch(()=>{}).then(() => {
     lettering();
     cutTitle();
     if ($("#plaque")) $("#plaque").last = null;
@@ -1890,12 +1889,19 @@ void ENTRY(){
     return [C(a) * x + S(a) * z, C(a) * z - S(a) * x, a];
   }
   function riverSpot(i, k, n) {
+    if(M.san){
+      const cols=6, rows=Math.max(2,Math.ceil(n/cols));
+      const u=Math.min(i ? .95 : 1.24,(i?4.55:4.5)/(1.4*rows));
+      const x=(i?(i===1?3.15:-3.15):0)+(k%cols-2.5)*u*1.034;
+      const z=(i?-5.6:1.1)+(Math.floor(k/cols)+.5)*u*1.4;
+      return {x,z,a:0,u};
+    }
     let cols = n <= 18 ? 6 : n <= 21 ? 7 : n <= 24 ? 6 : Math.ceil(Math.sqrt(n * 1.36)),
-      u = Math.min(1.12, 6.08 / cols, 3.42 / (1.4 * Math.ceil(n / cols)));
+      u = Math.min(1.26, 6.86 / cols, 3.91 / (1.4 * Math.ceil(n / cols)));
     let [x, z, a] = place(
       i,
-      ((k % cols) + 0.5) * u * 1.034 - 1.42,
-      1.49 + (Math.floor(k / cols) + 0.5) * u * 1.4,
+      ((k % cols) + 0.5) * u * 1.034 - 1.59,
+      1.65 + (Math.floor(k / cols) + 0.5) * u * 1.4,
     );
     return { x, z, a, u };
   }
@@ -1983,13 +1989,13 @@ void ENTRY(){
     const usable = h - handHeight(w,h);
     // 拉远桌面镜头并缩小投影宽度，放大远端牌，同时保留两侧桌角。
     const orbitScale = (1+.31*Math.abs(S(2*y)))/zoom;
-    const width = Math.max(25.3, (narrow ? 16.6 : 18.6)*w/usable)*orbitScale;
-    const center = usable*(narrow ? .605 : .666);
-    const pitch = clip((narrow ? .36 : .305)+x,.17,1.54);
+    const width = Math.max(22.9, (narrow ? 16.6 : 16.1)*w/usable)*orbitScale;
+    const center = usable*(narrow ? .55 : M.san ? .52 : .54);
+    const pitch = clip((narrow ? .93 : .67)+x,.17,1.54);
     // 低视角下首张弃牌会与桌心的余牌数重叠。
     const occupied = M.river.some(row => row.length);
-    $(".left").style.left = occupied && !narrow ? "14%" : "50%";
-    $(".left").style.top = (occupied && narrow ? usable*.81 : center)+"px";
+    $(".left").style.left = occupied && !narrow ? "12%" : "50%";
+    $(".left").style.top = (occupied ? usable*(narrow?.84:.46) : center)+"px";
     let flying;
     const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,78,0,1-2*(center+dy)/h);
     const roomWidth = Math.max(28, (narrow ? 24 : 27.4)*w/usable)*orbitScale;
@@ -2031,8 +2037,8 @@ void ENTRY(){
     }
     put(rod, 0, 0.11, 0, 2.83, 0.22, 2.83, ink, 1);
     put(hoop, 0, 0.23, 0, 2.74, 0.62, 2.74, gold, 3);
-    for (let i = 0; i < 4; i++) {
-      let [X, Z, a] = place(i, 0, 1);
+    for (let i = 0; i < M.n; i++) {
+      let [X, Z, a] = place(M.san && i===2?3:i, 0, M.san ? .63 : 1);
       put(
         bone,
         X,
@@ -2042,7 +2048,7 @@ void ENTRY(){
         0.62,
         0.059,
         i === M.turn ? 0xffcb71 : 0xa4b2a1,
-        54 + i,
+        54 + wind(i),
         a,
         -PI / 2,
       );
@@ -2056,10 +2062,10 @@ void ENTRY(){
         const hand = M.h[i],
           river = M.river[i];
         const left = Math.floor(
-          ((M.mode === "deal" && !deal ? 136 : M.w.length) + 3 - i) / 4,
+          ((M.mode === "deal" && !deal ? (M.san?108:M.chi?144:136) : M.w.length) + 3 - i) / 4,
         );
         // 在各家局部坐标中旋转整圈，右端向桌心偏移。
-        const angle = .267, stacks = Math.ceil(left / 2);
+        const angle = .045, stacks = Math.ceil(left / 2);
         const scale = Math.min(.93, 11.77 / stacks - .022);
         for (let k = 0; k < left; k++) {
           const along = (Math.floor(k / 2) - (stacks - 1) / 2) * (scale + .022);
@@ -2077,6 +2083,8 @@ void ENTRY(){
           );
         }
         // 两侧副露靠近镜头，右家从本人左端排。为下一张摸牌预留空位，避免每次摸打改变副露大小。
+        if(i>=M.n) continue;
+        const side=M.san && i===2?3:i;
         const sets = M.open[i];
         const step = 1.064, edge = 8.02;
         if (i && (!M.mode.startsWith("deal") || deal)) {
@@ -2084,7 +2092,7 @@ void ENTRY(){
             const pos = !sets.length ? (k - 6) * step
               : i === 1 ? edge - (hand.length - k - .5) * step
               : (k + .5) * step - edge;
-            let [x, z, a] = place(i, pos, 9.46);
+            let [x, z, a] = place(side, pos, 9.46);
             let b = quietView.matches
               ? 1
               : deal
@@ -2109,12 +2117,24 @@ void ENTRY(){
         river.forEach((t, k) => {
           let { x, z, a, u } = riverSpot(i, k, river.length);
           let recent = M.latest && M.last?.[0] === i && k === river.length - 1;
+          if(recent && (!cast || cast.ms>=282)){
+            piece(t,x,.385*u,z,u,a,-PI/2);
+            for(const sign of [-1,1]){
+              box(x+sign*C(a)*.46*u,.71*u,z-sign*S(a)*.46*u,.082*u,.06,1.33*u,0xff8c08,3,a);
+              box(x+sign*S(a)*.63*u,.71*u,z+sign*C(a)*.63*u,.97*u,.06,.08*u,0xff8c08,3,a);
+            }
+            for(let j=0;j<3;j++){
+              const w=(.14+.16*j)*u;
+              box(x,1.19*u+.12*j*u,z,w,.13*u,.13*u,0xff6412,3,a);
+            }
+            return;
+          }
           if (recent && cast && cast.seat === i && !quietView.matches) {
             flying = () => {
             const b = clip(cast.ms / 282), r = 1-b;
             const slot = M.origin?.k ?? 6;
             const lane = !i && orbitState.large && w < 700 ? slot % 7 - 3 : slot - 6;
-            const [X,Z] = place(i, lane * .94 + (M.origin?.dx || 0)*15/w,
+            const [X,Z] = place(side, lane * .94 + (M.origin?.dx || 0)*15/w,
               9.25 + clip((M.origin?.dy || 0)*13/h,-3,0));
             // 匀速前抛，落点后短滑，两次回弹的高度与滞空时间均递减。
             const dt = Math.max(0,cast.ms-282);
@@ -2153,7 +2173,7 @@ void ENTRY(){
         let cursor = i === 1 ? -edge : edge - span * u;
         sets.forEach((set) => {
           for (const [idx,t] of set.entries()) {
-            const [x, z, a] = place(i, cursor + .5225 * u, 9.32);
+            const [x, z, a] = place(side, cursor + .5225 * u, 9.32);
             cursor += 1.045 * u;
             let cue = cues.find((f) => f.group === set);
             if (cue && cue.u < 0.73) continue;
@@ -2218,8 +2238,8 @@ void ENTRY(){
     let span = result
       ? Math.max(5, n * 1.12)
       : big
-        ? Math.max(8.52, (w / h) * 3.92)
-        : Math.max(16.1, (w / h) * 2.33);
+        ? Math.max(8.52, (w / h) * 3.92)*1.1
+        : Math.max(16.1, (w / h) * 2.33) * (innerWidth<950 ? 1.11 : 1.25);
     let zoom = result ? result.zoom : clip(orbitState.zoom, 0.91, 1.021);
     let dist = (result ? 39 : big ? 12 : 21) / zoom;
     camera(
@@ -2325,9 +2345,12 @@ void ENTRY(){
         result ? null : base,
         true,
       );
-      if (!result) hits.push({ x, y, z, k, basis: axes(angle, tilt, roll) });
+      if (!result) {
+        const rest=sel&&!lift?{x,y:y-.365,z:z-.185,k,basis:axes(turn,.081+.018*C(17*k),0)}:null;
+        hits.push({ x, y, z, k, basis: axes(angle, tilt, roll), rest });
+      }
     });
-    if (!result) handView = { ...view, w, h, height: (span * h) / w };
+    if (!result) handView = { ...view, owner:M, order:M.ids.join(), w, h, height: (span * h) / w };
     if (result && cues.some((f) => f.word === "结算")) {
       const f = cues.find((f) => f.word === "结算"),
         b = clip(f.ms / 602);
@@ -2353,16 +2376,19 @@ void ENTRY(){
   }
   let handView;
   function ray(x, y) {
-    if (!handView) return;
+    if (!handView || handView.owner!==M || handView.order!==M.ids.join()) return;
     let { b, eye, width, height, dist, w, h } = handView;
     y += innerHeight - canvas.getBoundingClientRect().bottom;
     const X = (x / w - 0.5) * width,
       Y = (0.5 - (y - innerHeight + h) / h) * height;
-    if (y < innerHeight - h) return;
+    if (y < innerHeight - h*(M.sel>=0?1.46:1)) return;
     const d = eye.map((_, i) => b[i] * X + b[i + 3] * Y - b[i + 6] * dist);
     let best = Infinity,
       index;
-    for (let o of hits) {
+    // 抬起后仍允许点原位，先判定实际牌体，防止遮抢相邻牌。
+    const rest=hits.find(o=>o.rest)?.rest;
+    for (let o of rest?[...hits,rest]:hits) {
+      if(o===rest&&index!=null)break;
       let lo = 0,
         hi = Infinity;
       const delta = [o.x - eye[0], o.y - eye[1], o.z - eye[2]];
@@ -2398,7 +2424,7 @@ void ENTRY(){
     pen.font = "118px brush,serif";
     pen.textBaseline = "middle";
     pen.textAlign = "center";
-    [..."中国麻将"].forEach((v, i) => pen.fillText(v, i * 128 + 64, 68, 124));
+    [..."云间雀舍"].forEach((v, i) => pen.fillText(v, i * 128 + 64, 68, 124));
     const raw = pen.getImageData(0, 0, 512, 136).data;
     strokes = [];
     for (let y = 0; y < c.height; y++) {
@@ -2486,10 +2512,10 @@ void ENTRY(){
             // 软光栅保持原生像素密度，避免持续超采样和动作切换时重建静景。
             software ? 1 : Math.max(1.3, devicePixelRatio),
             economy ? 2.5 : 3,
-            Math.sqrt((software ? 1450000 : economy ? 1900000 : 3700000) / w / h),
+            Math.sqrt((software ? 760000 : economy ? 1900000 : 3700000) / w / h),
           )
       : Math.min(
-          Math.max(1.19, devicePixelRatio * 1.18),
+          software ? .9 : Math.max(1.19, devicePixelRatio * 1.18),
           economy ? 1.32 : 1.85,
           Math.sqrt(
             (window.reel != null && economy
@@ -2660,7 +2686,7 @@ void ENTRY(){
     lastDraw = now;
     dirty = false;
     render(now);
-    if (software && page && cues.some(f => accents[f.word] || f.word === "摸牌" || f.word === "发牌" || f.word === "洗牌")) {
+    if (software) {
       pendingFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       gl.flush();
     }

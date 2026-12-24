@@ -1,4 +1,5 @@
 const scores = {
+  立直:1100, 拔北:920,
   摸牌: 440,
   打牌: 480,
   吃: 1090,
@@ -79,8 +80,23 @@ function effect(word, data, delay = 0, onStart) {
       sub.textContent = f.caption;
       tag.append(sub);
     }
-    (modal.open && !modal.matches(".reveal") ? modal : app).append(tag);
+    const badge=modal.open&&modal.querySelector(".settle > small");
+    if(badge&&["晋级","任务完成"].includes(word)){
+      tag.className="award";
+      badge.append(tag);
+    }else (modal.open && !modal.matches(".reveal") ? modal : app).append(tag);
     if (!studio.ok) setTimeout(() => tag.remove(), scores[word]);
+  }
+  if(page==="m"&&(accents[word]||word==="发牌")&&bus&&ctx.state==="running"&&localStorage.mahjongQuiet!=="1"){
+    const root=[440,330,392][game],offset=(accents[word]?.[0]||0)/1000;
+    const notes=word==="立直"?[1,.5,2]:word==="拔北"?[1,1.5,3]:[[1,1.5],[1,1.25],[1,2]][game];
+    notes.forEach((v,i)=>{
+      const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+offset+i*.066;
+      o.type=["sine","triangle","sine"][game];o.frequency.value=root*v;
+      g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.052,t+.012);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.36);
+      o.connect(g).connect(bus);sources.add(o);o.onended=()=>sources.delete(o);o.start(t);o.stop(t+.38);
+    });
   }
   playCue(word, [0, 0.61, 0.07, -0.61][f.seat] || 0, f.faces?.length);
   if (studio.ok) {
@@ -233,6 +249,13 @@ function worldCue(f, g) {
         hero(f.extra,4.9,2+fall(641),1,1.25*settle,lift(641)*PI);
       break;
     }
+    case "立直":
+      box(0,1.3+wave,.3,6*wave,.24,.28,0xfff9df,3,0);
+      put(orb,0,1.3+wave,.46,.24,.24,.12,red,3);
+      break;
+    case "拔北":
+      hero(30,0,1+wave*2,.8,1.65*wave,2*PI*u,-.18,.09);
+      break;
     case "听牌":
       faces.forEach((t,i) => {
         const d = i-(faces.length-1)*.5, open = 1-lift(369,369)**2;
@@ -331,6 +354,7 @@ function worldCue(f, g) {
 
 // 第一记重音、反射色、镜头推进量
 const accents = {
+  立直:[248,"#ff4364",.052],拔北:[326,"#85edff",.031],
   碰:[230,"#ff641c",.047], 吃:[281,"#35ffcb",.019],
   明杠:[352,"#ffaf18",.064], 暗杠:[410,"#a27bff",.038],
   补杠:[478,"#ff8645",.043], 听牌:[369,"#73dcff",.009],
@@ -455,6 +479,11 @@ function paintLight(world,rackH,software){
   }
   const e=clip(dt/450);
   switch(word){
+    case "立直":
+      glow(0,-2,18,.16,color,power);
+      fan(34,15,0,2*PI,-2,color,blast);break;
+    case "拔北":
+      for(let k=0;k<5;k++)halo(0,-k*e,2+e*5,.8,blast,color);break;
     case "碰":
       for(const s of [-1,1]){
         const x=s*(1.1+5*(1-build)**2);

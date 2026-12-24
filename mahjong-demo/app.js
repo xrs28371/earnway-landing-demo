@@ -26,7 +26,6 @@ function save() {
 function newDay() {
   user.wins ??= 0;
   user.xp ??= 0;
-  user.a\u0069dCount ??= 0;
   let monday = new Date();
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
   if (user.week !== monday.toDateString())
@@ -36,7 +35,7 @@ function newDay() {
       pa\u0069d: [],
     });
   if (user.date !== today())
-    Object.assign(user, { date: today(), a\u0069dCount: 0, done: [], taken: [] });
+    Object.assign(user, { date: today(), done: [], taken: [] });
 }
 loadUser();
 function tip(t) {
@@ -48,11 +47,12 @@ function tip(t) {
 function pop(t, html) {
   modal.classList.remove("reveal");
   modal.scrollTop = 0;
-  modal.innerHTML = btn("×", "modal.close()", "close") + `<h2>${t}</h2>` + html;
+  modal.innerHTML = (html.includes('class="settle ')?"":btn("×", "modal.close()", "close")) + `<h2>${t}</h2>` + html;
   modal.showModal();
 }
+modal.oncancel=e=>{if(modal.querySelector(".settle"))e.preventDefault()};
 modal.onclick = (e) => {
-  if (e.target === modal && e.clientX < modal.getBoundingClientRect().left)
+  if (!modal.querySelector(".settle") && e.target === modal && e.clientX < modal.getBoundingClientRect().left)
     modal.close();
 };
 const coin = '<i class="coin">◆</i>',
@@ -81,16 +81,10 @@ function login() {
   );
 }
 function switchUser(n) {
-  if (
-    /\u0061\u0069|\u0061\u0067\u0065\u006e\u0074|\u006d\u0075\u0073\u0065|\u0063\u006f\u0064\u0065\u0078|\u81ea\u52a8\u5316/i.test(
-      n,
-    ) ||
-    !/^[\p{L}\p{N}_-]{1,10}$/u.test(n)
+  if (!/^[\p{L}\p{N}_-]{1,10}$/u.test(n)
   )
     return ($("form p").textContent = "昵称不可用，请更换昵称。");
   localStorage.mahjongName = nameKey = n;
-  room = [0, 0];
-  limit = 0;
   loadUser();
   home();
   tip("欢迎入座，" + n);
@@ -103,11 +97,7 @@ function earn(t, v) {
 }
 function finish(k, v, t, won = v > 0) {
   newDay();
-  const completed =
-    !user.done[1] ||
-    (won && !user.done[2]) ||
-    user.weekly[0] === 4 ||
-    (won && user.weekly[1] === 1);
+  const completed = !user.done[1] || user.weekly[0]===4;
   user[k]++;
   user.weekly[0]++;
   if (won) {
@@ -131,40 +121,6 @@ function ledger() {
         .join(""),
   );
 }
-const tasks = ["每日签到", "完成一局麻将", "赢得一局麻将"],
-  reward = [10, 30, 50];
-function take(i) {
-  newDay();
-  if (i < 0) {
-    if (user.done[0]) return;
-    user.done[0] = true;
-    earn("签到奖励", 20);
-  } else {
-    if (user.taken[i] || !user.done[i]) return;
-    user.taken[i] = true;
-    user.xp += 20;
-    earn(tasks[i] + "任务", reward[i]);
-  }
-  let title = modal.querySelector("h2")?.textContent,
-    open = modal.open;
-  if (!page) home();
-  if (open)
-    (title === "云间赏金令"
-      ? missions
-      : title === "每日福利"
-        ? welfare
-        : member)();
-  effect(i < 0 ? "签到" : "任务完成");
-  tip("积分 +" + (reward[i] || 20));
-}
-function taskList(full = false) {
-  return tasks
-    .map(
-      (t, i) =>
-        `<div class="row"><span>${t}　<b>+${reward[i]}</b>${full ? bar(+!!user.done[i], 1) : ""}</span>${user.taken[i] ? "<small>已领取</small>" : user.done[i] ? btn("领取", "take(" + i + ")", "mini") : i ? btn("去对局 ›", "mah()", "link") : btn("去签到 ›", "take(-1)", "link")}</div>`,
-    )
-    .join("");
-}
 function ranks() {
   return [
     ["松风客", 2860],
@@ -187,11 +143,6 @@ function rankList(short = false) {
 function ranking() {
   pop("积分排行榜", rankList() + "<p>本地模拟榜 · 本地会员与演示牌友同榜</p>");
 }
-function sign() {
-  return user.done[0]
-    ? "<small>今日已签到</small>"
-    : btn("签到 +20", "take(-1)", "mini");
-}
 function progression() {
   const score = user.wins,
     step = 3;
@@ -205,19 +156,18 @@ function member() {
   newDay();
   pop(
     "会员中心",
-    `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}${sign()}</div><p>麻将完局 ${user.m}　本地模拟榜 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p>${progression()}<h3>每日任务${btn("赏金令 ›", "missions()")}</h3>${taskList()}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
+    `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}</div><p>麻将完局 ${user.m}　本地模拟榜 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p>${progression()}${btn("每日一局 · 每周五局","missions()")}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
   );
 }
 function home() {
   enter("");
-  room = room.map((r) => (fees[r] > user.points ? 0 : r));
   app.innerHTML = `<article class="lobby"><section class="suite">
-  <div class="sample">${tiles([31, 9, 32])}</div>
-  <div class="variants">${[false, true].map((v) => btn(v ? "可吃场" : "经典场", "chiMode=" + v + ";home()", chiMode === v ? "chosen" : "")).join("")}</div>
-  <h1><canvas id="plaque" aria-label="中国麻将">中国麻将</canvas><span>中国麻将</span><i>雅集</i></h1>
-  <div class="tabs">${rooms.map((n, r) => btn(n + " <b>×" + multi[r] + "</b><small>" + (r ? num(fees[r]) + " 分起" : "不限积分") + "</small>", "selectRoom(0," + r + ")", r === room[0] ? "chosen" : "")).join("")}</div>
-  <button class="primary start" onclick="mah()"><label>${rooms[room[0]]}入座　⟶</label></button>
-  <p>${level(0)}</p></section>
-  <nav>${btn("每日福利", "welfare()")}${btn("赏金令 · Lv." + (1 + Math.floor(user.xp / 100)), "missions()")}${btn("积分排行榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录 / 注册", "login()")}</nav></article>`;
+  <h1><canvas id="plaque" aria-label="云间雀舍">云间雀舍</canvas><span>云间雀舍</span><i>雅集</i></h1>
+  <div class="tables">
+  ${btn("日式三麻　→<small>主推 · 东场 35000 点　拔北 / 立直</small>","mah(0)","primary")}
+  ${btn("广东推倒胡<small>简单 · 不吃可碰</small>","mah(1)")}
+  ${btn("国标麻将<small>难 · 有花 8分起和</small>","mah(2)")}</div>
+  <p>电脑陪打 · 本地练习 · 演示积分</p></section>
+  <nav>${btn("每日一局 · 每周五局", "missions()")}${btn("演示榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录", "login()")}</nav></article>`;
   mount();
 }

@@ -8,7 +8,7 @@ function mount() {
   if (!studio.ok) {
     root.insertAdjacentHTML(
       "beforeend",
-      '<small class="notice">设备未开启 WebGL 2，已切换基础牌桌</small>',
+      studio.loading ? '' : '<small class="notice">设备未开启 WebGL 2，已切换基础牌桌</small>',
     );
     return;
   }
@@ -16,7 +16,7 @@ function mount() {
   function fit() {
     root.style.setProperty(
       "--rackH",
-      Math.min(innerWidth * 0.18, root.clientHeight * 0.238) + "px",
+      (orbitState.large && innerWidth<700 && innerHeight>innerWidth ? Math.min(innerWidth*.526,(root.clientHeight-54)*.31) : Math.min(innerWidth*.18,(root.clientHeight-54)*.264)) + "px",
     );
   }
   fit();
@@ -65,6 +65,7 @@ function mount() {
     };
     const large = document.createElement("button");
     state.large = true;
+    fit();
     root.classList.add("wide");
     large.textContent = "改单行";
     large.className = "enlarge";
@@ -72,6 +73,7 @@ function mount() {
       state.large = !state.large;
       large.textContent = state.large ? "改单行" : "双排大牌";
       root.classList.toggle("wide", state.large);
+      fit();
       studio.invalidate();
     };
     const sort = document.createElement("button");

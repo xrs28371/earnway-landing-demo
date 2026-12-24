@@ -1,11 +1,4 @@
-const rooms = ["新手场", "进阶场", "高手场"],
-  fees = [0, 800, 2000],
-  multi = [1, 2, 4];
-let room = [0, 0],
-  limit = 0,
-  clockId,
-  autoId,
-  ctx;
+let clockId, autoId, ctx;
 function level(i) {
   let v = user.wins,
     step = 3;
@@ -20,73 +13,27 @@ function level(i) {
     (i ? " 段位分" : " 胜")
   );
 }
-function allowed(r) {
-  if (user.points >= fees[r]) return true;
-  tip("入场需 " + fees[r] + " 积分，当前 " + user.points + " 分");
-  return false;
-}
-function selectRoom(i, r) {
-  if (allowed(r)) {
-    room[i] = r;
-    $(".suite").animate(
-      [
-        { opacity: 0.72, scale: ".99" },
-        { opacity: 1, scale: "1" },
-      ],
-      320,
-    );
-    let suite = $(".suite");
-    suite.querySelector("label").textContent = rooms[r] + "入座　⟶";
-    suite
-      .querySelectorAll(".tabs button")
-      .forEach((b, j) => b.classList.toggle("chosen", j === r));
-  }
-}
-function welfare() {
-  newDay();
-  pop(
-    "每日福利",
-    `<div class="row">每日签到 ${sign()}</div><h3>续局赠礼</h3><p>低于 800 积分时，每日最多领取两次。<br>余额 ${num(user.points)} 分 · 今日已领 ${user.a\u0069dCount}/2</p><button class="primary" onclick="relief()" ${user.points >= 800 || user.a\u0069dCount >= 2 ? "disabled" : ""}>领取救济金 +300</button>`,
-  );
-}
-function relief() {
-  newDay();
-  if (user.points >= 800 || user.a\u0069dCount >= 2) return;
-  user.a\u0069dCount++;
-  earn("救济金", 300);
-  home();
-  welfare();
-  tip("积分 +300");
-}
 function bar(v, n) {
   return '<progress value="' + v + '" max="' + n + '"></progress>';
 }
-function missions() {
+function missions(){
   newDay();
-  pop(
-    "云间赏金令",
-    `<div class="pass"><strong>第 ${1 + Math.floor(user.xp / 100)} 级</strong>　${user.xp % 100} / 100 经验${bar(user.xp % 100, 100)}<small>每日任务 +20 经验 · 每周任务 +50 经验</small>${levelGift()}</div><h3>每日任务 <small>${user.done.filter(Boolean).length}/3</small></h3>${taskList(true)}<h3>每周任务 <small>周一更新</small></h3>${[
-      "完成五局麻将",
-      "赢得两局麻将",
-    ]
-      .map((t, i) => {
-        let n = [5, 2][i],
-          v = Math.min(user.weekly[i], n);
-        return `<div class="row"><span class="grow">${t}　${v}/${n} ${bar(v, n)}</span><b>+100</b>${user.pa\u0069d[i] ? "已领取" : v === n ? btn("领取", "weekly(" + i + ")", "mini") : "进行中"}</div>`;
-      })
-      .join("")}`,
-  );
+  pop("常驻活动",["每日一局","每周五局"].map((name,i)=>{
+    const n=i?5:1, v=i?Math.min(5,user.weekly[0]):+!!user.done[1];
+    return `<div class="row"><span>${name}　${v}/${n}${bar(v,n)}</span>+${i?100:30} 分 ${(i?user.pa\u0069d[0]:user.taken[1])?"已领取":v===n?btn("领取","claimGift("+i+")","mini"):"进行中"}</div>`;
+  }).join("")+"<p>三桌共计，流局也算，中途退出不计。按本机时间每日零点、周一零点重置。积分仅保存在当前浏览器。</p>");
 }
-function weekly(i) {
+function claimGift(i){
   newDay();
-  if (user.pa\u0069d[i] || user.weekly[i] < [5, 2][i]) return;
-  user.pa\u0069d[i] = true;
-  user.xp += 50;
-  earn("每周任务", 100);
-  if (!page) home();
+  if(i){
+    if(user.pa\u0069d[0] || user.weekly[0]<5) return;
+    user.pa\u0069d[0]=true;
+  }else{
+    if(user.taken[1] || !user.done[1]) return;
+    user.taken[1]=true;
+  }
+  earn(i?"每周五局":"每日一局",i?100:30);
   missions();
-  effect("任务完成");
-  tip("积分 +100");
 }
 function roll(v, delay = 0) {
   const el = $("#total"),
@@ -99,17 +46,3 @@ function roll(v, delay = 0) {
   requestAnimationFrame(frame);
 }
 
-function levelGift() {
-  let n = Math.floor(user.xp / 100) - (user.gifts || 0);
-  return n > 0
-    ? btn("领取升级礼 +" + 50 * n, "takeGift()", "mini")
-    : "<small>每升一级可领 50 积分</small>";
-}
-function takeGift() {
-  let n = Math.floor(user.xp / 100) - (user.gifts || 0);
-  if (n <= 0) return;
-  user.gifts = Math.floor(user.xp / 100);
-  earn("赏金令升级礼", 50 * n);
-  if (!page) home();
-  missions();
-}

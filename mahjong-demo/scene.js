@@ -3,13 +3,10 @@ function startTable() {
     '<article class="felt"><div class="strip">' +
     btn("‹ 大厅", "home()") +
     "<b>" +
-    (M.chi ? "可吃 · " : "") +
-    rooms[M.r] +
-    " ×" +
-    multi[M.r] +
+    (M.san?"东"+han[M.round.dealer]+" · "+M.round.honba+"本 · 棒"+M.round.pot/1000:games[game]) +
     "</b>" +
     btn("规则", "mrules()") +
-    btn("重开", "mah()") +
+    btn(M.san?"新东场":"重开", "restartTable()") +
     '</div><div id="front"></div></article>';
   mount();
   renderTable("", "");
@@ -18,14 +15,15 @@ function startTable() {
   timer = setTimeout(() => {
     effect("发牌");
     $(".commands").textContent = "发 牌";
-    timer = setTimeout(() => draw(0), 1020);
+    timer = setTimeout(() => draw(M.round.dealer), 1020);
   }, 1760);
 }
-function renderTable(cmd, listen) {
+function renderTable(cmd, listen, detail="") {
   const { turn, h, open, river, mode, w } = M;
   const deal = mode === "deal";
+  if(M.san) $(".strip b").textContent="东"+han[M.round.dealer]+" · "+M.round.honba+"本 · 棒"+M.round.pot/1000;
   $("#front").innerHTML =
-    seq(4)
+    seq(M.n)
       .map(
         (i) =>
           '<div class="seat s' +
@@ -34,17 +32,18 @@ function renderTable(cmd, listen) {
           '">' +
           avatar(seats[i]) +
           "<span>" +
-          (i ? seats[i].slice(4) : nameKey) +
+          (seats[i]) +
           "<small>" +
-          (i ? h[i].length + " 张" : num(user.points) + " 分") +
+          (M.san?num(M.round.points[i])+"点":h[i].length+"张"+(M.flowers[i].length?" 花×"+M.flowers[i].length:"")) +
+          (M.north[i]?" 北×"+M.north[i]:"")+(M.ready[i]?" 立直":"")+
           "</small></span></div>",
       )
       .join("") +
-    '<div class="left">余牌 <b>' +
-    (deal ? 136 : w.length) +
+    '<div class="left">余 <b>' +
+    (deal ? (M.san?108:M.chi?144:136) : w.length) + (M.san?" · 指 "+indicators().map(tn).join(" "):"") + (M.latest?" · 新 "+tn(M.last[1]):"") +
     '</b></div><div class="commands">' +
-    (listen
-      ? "听 " + listen
+    (detail || (listen
+      ? "听 " + listen + (M.san && mode==="play" && mayReady(0)?" · 可立直":"")
       : deal
         ? "洗 牌"
         : mode === "play"
@@ -53,7 +52,7 @@ function renderTable(cmd, listen) {
             : "已选 " + tn(h[0][M.sel])
           : mode === "ask"
             ? "打出 " + tn(M.last[1])
-            : M.info || "") +
+            : M.info || "")) +
     cmd +
     '</div><div class="tools">' +
     btn("常用语", "talk()") +
@@ -68,7 +67,7 @@ function renderTable(cmd, listen) {
     $("#front").insertAdjacentHTML(
       "beforeend",
       '<section class="basic">' +
-        seq(4)
+        seq(M.n)
           .map(
             (i) =>
               "<p>" +
@@ -78,7 +77,7 @@ function renderTable(cmd, listen) {
                 .map((g) => (g.closed ? "暗杠" : g.map(tn).join("")))
                 .join(" ") +
               "</p>" +
-              river[i].map(tn).join(" "),
+              river[i].map((t,k)=>M.latest && M.last[0]===i && k===river[i].length-1?"<mark>"+tn(t)+"</mark>":tn(t)).join(" "),
           )
           .join("") +
         '</section><div class="hand">' +

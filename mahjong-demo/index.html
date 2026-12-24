@@ -1,33 +1,61 @@
 <!doctype html>
 <html lang="zh-CN">
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>云间雀舍 · 中国麻将</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>云间雀舍 · 三麻与中国麻将 · v1224r22</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=1222r20" />
-  <link rel="stylesheet" href="finish.css?v=1222r20" />
-  <link rel="stylesheet" href="surfaces.css?v=1222r20">
-  <link rel="stylesheet" href="room.css?v=1222r20">
+  <link rel="preload" href="room.css?v=1224r22" as="style">
+  <link rel="stylesheet" href="style.css?v=1224r22" />
+  <link rel="stylesheet" href="finish.css?v=1224r22" />
+
+  <link rel="stylesheet" href="room.css?v=1224r22">
   <body>
     <header></header>
     <canvas id="world"></canvas><div id="app"></div>
     <dialog></dialog>
     <div id="toast"></div>
-    <script src="rules.js?v=1222r20"></script>
-    <script src="app.js?v=1222r20"></script>
-    <script src="mahjong.js?v=1222r20"></script>
-    <script src="club.js?v=1222r20"></script>
-    <script src="sound.js?v=1222r20"></script>
-    <script src="garden.js?v=1222r20"></script>
-    <script src="model.js?v=1222r20"></script>
-    <script src="effects.js?v=1222r20"></script>
-    <script src="orbit.js?v=1222r20"></script>
-    <script src="scene.js?v=1222r20"></script>
-    <script src="opening.js?v=1222r20"></script>
+    <script src="scoring.js?v=1224r22"></script>
+    <script src="rules.js?v=1224r22"></script>
+    <script src="app.js?v=1224r22"></script>
+    <script src="mahjong.js?v=1224r22"></script>
+    <script src="club.js?v=1224r22"></script>
+    <script src="sound.js?v=1224r22"></script>
+
+
+    <script src="effects.js?v=1224r22"></script>
+    <script src="orbit.js?v=1224r22"></script>
+    <script src="scene.js?v=1224r22"></script>
+    <script src="opening.js?v=1224r22b"></script>
     <script>
+      let studio={ok:false,loading:true,invalidate(){},ray(){}};
+      function prepareRoom(release){
+        const textures=document.createElement("link");
+        textures.rel="stylesheet";
+        textures.href="surfaces.css?v=1224r22";
+        const garden=document.createElement("script");
+        garden.src="garden.js?v=1224r22";
+        const model=document.createElement("script");
+        model.src="model.js?v=1224r22";
+        function ready(el){
+          return new Promise(resolve=>{el.onload=el.onerror=resolve;document.head.append(el)});
+        }
+        Promise.all([ready(textures),ready(garden)]).then(()=>ready(model)).then(()=>{
+          document.querySelector("#arrival")?.remove();
+          release?.();
+          if(studio.ok){
+            $(".notice")?.remove();
+            mount();
+            studio.begin();
+            if(page){showM();if(M.mode==="end"&&modal.open)resultView(M.summary.j<0?[27,28,29,30]:M.h[M.summary.j].concat(M.open[M.summary.j].flat()))}
+          }else{
+            studio.loading=false;
+            if($(".notice"))$(".notice").textContent="基础牌桌";
+          }
+        });
+      }
       home();
       opening();
-      studio.begin();
+      if(!$("#cloud"))prepareRoom();
     </script>
   </body>
 </html>
