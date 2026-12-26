@@ -168,7 +168,7 @@ const trips=[
  ["香港","维港雀馆","三番起胡 · 可吃上家",144,[32,32,32],"#145556"],
  ["成都","蓉城茶院","先定缺 · 血战到底",108,[20,21,22],"#725225"]
 ];
-let region=0, crossing=false;
+let region=1, crossing=false;
 function vista(i){
  const [city,place,rule,n,faces,tint]=trips[i];
  if(page||crossing)return;
@@ -185,8 +185,20 @@ function vista(i){
 function travel(i){
  if(crossing)return;
  vista(i);crossing=true;
- $(".atlas").classList.add("through");
- setTimeout(()=>{crossing=false;if(!page)mah(i)},460);
+ const scene=document.createElement('iframe')
+ scene.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:#190e08'
+ scene.title='六馆入席'
+ scene.src='tour/?hall='+[1,0,2,3,4,5][i]
+ function receive(e){
+   if(e.source!==scene.contentWindow||!Number.isInteger(e.data?.tour))return
+   const n=e.data.tour
+   window.removeEventListener('message',receive)
+   scene.remove()
+   crossing=false
+   if(n>=0&&n<6&&!page){vista(n);mah(n)}
+ }
+ window.addEventListener('message',receive)
+ document.body.append(scene)
 }
 function emblem(i){
  const motif=[

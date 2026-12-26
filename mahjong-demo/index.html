@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>云雀牌局 · 六方雅集 · v1225r28</title>
+  <title>云雀牌局 · 六方雅集 · out11</title>
   <link rel="icon" href="data:,">
   <link rel="preload" href="room.css?v=1225r28" as="style">
   <link rel="stylesheet" href="style.css?v=1225r28" />
@@ -19,8 +19,8 @@
     <div id="toast"></div>
     <script src="scoring.js?v=1225r28"></script>
     <script src="rules.js?v=1225r28"></script>
-    <script src="app.js?v=1225r28"></script>
-    <script src="mahjong.js?v=1225r28"></script>
+    <script src="app.js?v=out11"></script>
+    <script src="mahjong.js?v=out11"></script>
     <script src="club.js?v=1225r28"></script>
     <script src="sound.js?v=1225r28"></script>
     <script src="ambience.js?v=1225r28"></script>
@@ -30,11 +30,12 @@
     <script src="effects.js?v=1225r28"></script>
     <script src="orbit.js?v=1225r28"></script>
     <script src="scene.js?v=1225r28"></script>
-    <script src="gesture.js?v=1225r28"></script>
-    <script src="opening.js?v=1225r28"></script>
+    <script src="gesture.js?v=out11"></script>
     <script>
       let studio={ok:false,loading:true,invalidate(){},ray(){}};
       function prepareRoom(release){
+        if(prepareRoom.started)return;
+        prepareRoom.started=true;
         const textures=document.createElement("link");
         textures.rel="stylesheet";
         textures.href="surfaces.css?v=1225r28";
@@ -61,8 +62,8 @@
         });
       }
       home();
-      opening();
-      if(!$("#cloud"))prepareRoom();
+      const seatParam=new URLSearchParams(location.search).get("seat");
+      if(seatParam!==null&&/^[0-5]$/.test(seatParam)){vista(+seatParam);mah(+seatParam)}
     </script>
   </body>
 </html>

@@ -74,6 +74,7 @@ function removeAt(i,k) {
   return M.h[i].splice(k,1)[0];
 }
 function mah(id=game,round=null) {
+  if(typeof prepareRoom==="function")prepareRoom();
   game=id;
   if(typeof document!=="undefined"){region=id;document.body.dataset.region=id;document.body.style.setProperty("--tint",trips[id][5]);ambience(id)}
   enter("m");
