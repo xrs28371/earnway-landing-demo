@@ -21,7 +21,7 @@ function missions(){
   pop("常驻活动",["每日一局","每周五局"].map((name,i)=>{
     const n=i?5:1, v=i?Math.min(5,user.weekly[0]):+!!user.done[1];
     return `<div class="row"><span>${name}　${v}/${n}${bar(v,n)}</span>+${i?100:30} 分 ${(i?user.pa\u0069d[0]:user.taken[1])?"已领取":v===n?btn("领取","claimGift("+i+")","mini"):"进行中"}</div>`;
-  }).join("")+"<p>三桌共计，流局也算，中途退出不计。按本机时间每日零点、周一零点重置。积分仅保存在当前浏览器。</p>");
+  }).join("")+"<p>六桌共计，流局也算，中途退出不计。按本机时间每日零点、周一零点重置。积分仅保存在当前浏览器。</p>");
 }
 function claimGift(i){
   newDay();

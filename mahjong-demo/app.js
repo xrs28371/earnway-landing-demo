@@ -59,7 +59,7 @@ const coin = '<i class="coin">◆</i>',
   avatar = (n = nameKey) => '<i class="avatar">' + Array.from(n)[0] + "</i>";
 function head() {
   $("header").innerHTML =
-    `<div class="bar"><button class="brand" onclick="home()"><svg width="38" height="38" viewBox="0 0 40 40" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="20" cy="20" r="18"/><path d="M3 25L16 10L29 26H10L24 12L37 25M13 31H27"/></svg>云间雀舍</button>${btn("游戏大厅", "home()", page ? "" : "active")}${btn("会员中心", "member()")}<span class="grow"></span>${btn(localStorage.mahjongQuiet === "1" ? "静音" : "♫ 音效", "mute()", "sound")}${btn(coin + num(user.points), "ledger()", "gold")}${btn(avatar() + nameKey, "member()", "profile")}</div>`;
+    `<div class="bar"><button class="brand" onclick="home()"><svg width="38" height="38" viewBox="0 0 40 40" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="20" cy="20" r="18"/><path d="M3 25L16 10L29 26H10L24 12L37 25M13 31H27"/></svg>云雀牌局</button>${btn("游戏大厅", "home()", page ? "" : "active")}${btn("会员中心", "member()")}<span class="grow"></span>${btn(localStorage.mahjongQuiet === "1" ? "静音" : "♫ 音效", "mute()", "sound")}${btn(coin + num(user.points), "ledger()", "gold")}${btn(avatar() + nameKey, "member()", "profile")}</div>`;
 }
 function enter(p) {
   closeLens(true);document.body.classList.remove("inspect");
@@ -160,15 +160,47 @@ function member() {
     `<div class="row">${avatar()}${nameKey} ${coin}${num(user.points)}</div><p>麻将完局 ${user.m}　本地模拟榜 第 ${ranks().findIndex((r) => r[2]) + 1} 名</p>${progression()}${btn("每日一局 · 每周五局","missions()")}<div class="row">${btn("积分流水", "ledger()")}${btn("排行榜", "ranking()")}${btn("登录 / 注册", "login()")}</div>`,
   );
 }
-function home() {
-  enter("");
-  app.innerHTML = `<article class="lobby"><section class="suite">
-  <h1><canvas id="plaque" aria-label="云间雀舍">云间雀舍</canvas><span>云间雀舍</span><i>雅集</i></h1>
-  <div class="tables">
-  ${btn("<em>主推　·　三人快局</em>日式三麻　›<span class=fan>"+tile(30)+tile(18)+"</span><small>东场 35000 点　拔北 / 立直</small>","mah(0)","primary")}
-  ${btn("<em>简单 · 新手</em>广东推倒胡<span class=fan>"+tile(9)+tile(9)+"</span><small>轻松开桌 · 不吃可碰</small>","mah(1)")}
-  ${btn("<em>难 · 高手</em>国标麻将<span class=fan>"+tile(31)+tile(32)+"</span><small>81 番种 · 8 分起和</small>","mah(2)")}</div>
-  <p>电脑陪打　每日一局领 30、每周五局领 100 演示积分</p></section>
-  <button class="inspectBtn" onclick="inspectTiles(this)">赏牌</button><nav>${btn("每日一局 · 每周五局", "missions()")}${btn("演示榜", "ranking()")}${btn("积分流水", "ledger()")}${btn("登录", "login()")}</nav></article>`;
-  mount();
+const trips=[
+ ["京都","松风和室","拔北加番 · 门清立直",108,[30,18,31],"#843e32"],
+ ["广州","西关茶楼","不吃可碰 · 一番起胡",136,[9,9,9],"#356047"],
+ ["赛场","国标公开赛","八分起和 · 花分另计",144,[31,32,33],"#27455c"],
+ ["台北","庙口骑楼","十六张牌 · 见花即补",144,[2,3,4],"#973c28"],
+ ["香港","维港雀馆","三番起胡 · 可吃上家",144,[32,32,32],"#145556"],
+ ["成都","蓉城茶院","先定缺 · 血战到底",108,[20,21,22],"#725225"]
+];
+let region=0, crossing=false;
+function vista(i){
+ const [city,place,rule,n,faces,tint]=trips[i];
+ if(page||crossing)return;
+ region=i;
+ document.body.dataset.region=i;
+ document.body.style.setProperty("--view","url(room"+(i+1)+".webp)");
+ document.body.style.setProperty("--tint",tint);
+ document.querySelectorAll(".slip").forEach((el,k)=>el.setAttribute("aria-pressed",i===k));
+ $(".dest").innerHTML='<small>'+city+'　／　'+place+'</small><strong>'+games[i]+'</strong><span>'+(i?4:3)+' 人　·　'+n+' 张　｜　'+rule+'</span>';
+ if(!quietView.matches)$("#world").animate([{filter:"brightness(.86)"},{filter:"brightness(1.08)",offset:.53},{filter:"none"}],{duration:680});
+ $(".dest").animate([{opacity:.25,translate:"0 7px"},{}],{duration:350});
+ studio.invalidate();ambience(i);
+}
+function travel(i){
+ if(crossing)return;
+ vista(i);crossing=true;
+ $(".atlas").classList.add("through");
+ setTimeout(()=>{crossing=false;if(!page)mah(i)},460);
+}
+function emblem(i){
+ const motif=[
+ '<path d="M0 69L43 16L88 69M32 30L45 36L55 31L66 46L43 41L18 53" fill-rule="evenodd"/><path d="M10 32Q35 40 60 32L57 38H13M14 43H56V46H14M20 37H24V74H20M47 37H51V74H47"/>',
+ '<path d="M7 34Q25 39 47 20Q65 38 91 32L80 41H17M13 48Q48 50 48 38Q53 49 84 46L77 53H18M23 52H28V76H23M66 52H71V76H66M34 54H60V69H34"/>',
+ '<path d="M13 31L47 44L85 31L77 39L47 51L21 40M22 44H26V69H22M68 44H72V69H68M31 49V65H63V49L47 57M10 68H86V71H10"/>',
+ '<path d="M45 8H47V24L60 21L57 35L62 32L59 46L64 43L61 57H65V76H28V57H32L29 43L34 46L31 32L36 35L33 21L45 24"/>',
+ '<path d="M9 59V39H20V59M23 60V26L39 11V59M42 60V34H55V59M58 59V21L72 40V59M75 59V43H87V59M13 63H81L70 65H8M32 69H94L44 71"/>',
+ '<path d="M12 44Q47 56 84 44Q78 70 49 69Q20 68 12 44M10 41Q48 22 86 41Q43 49 10 41M40 26H55L51 33H44M5 66Q48 75 91 66Q49 86 5 66"/><path d="M47 21Q29 15 50 6Q40 14 47 21"/>'
+ ][i];
+ return '<svg class="print" viewBox="0 0 96 84"><circle cx="65" cy="24" r="16" fill="#cb5937"/><path opacity=".27" d="M0 38L31 56L60 44L96 31V84H0"/><path opacity=".45" d="M0 71L39 50L66 71L96 51V84H0"/>'+motif+'</svg>';
+}
+function home(){
+ enter("");
+ app.innerHTML='<article class="atlas"><div class="moon"></div><h1>云雀牌局<sup>雅集</sup></h1><section class="silk">'+trips.map(([city,place,r,n,f,c],i)=>`<button aria-label="${games[i]}" class="slip" style="--d:${[2,1,0,0,1,2][i]};--ink:${c}" onpointerdown="if(event.pointerType==='touch'){this.press=event.timeStamp;vista(${i})}" onpointerup="this.long=this.press&&event.timeStamp-this.press>=520;this.press=0" onpointercancel="this.press=0;this.long=false" onpointerenter="if(event.pointerType==='mouse')vista(${i})" onfocus="vista(${i})" onclick="if(!this.long||!event.detail)travel(${i});this.long=false"><small>${city}</small><b>${games[i]}</b>${emblem(i)}</button>`).join("")+'</section><div class="ticket"><div class="dest"></div>'+btn("玩法","pop(games[region],'<p>'+guide(region)+'</p>')")+btn("入 席　›","travel(region)","go")+'</div><footer>'+btn("每日雅集","missions()")+btn("赏牌","inspectTiles(this)","inspectBtn")+btn("排行榜","ranking()")+btn("登录","login()")+'</footer></article>';
+ mount();vista(region);
 }

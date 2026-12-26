@@ -75,16 +75,17 @@ function removeAt(i,k) {
 }
 function mah(id=game,round=null) {
   game=id;
+  if(typeof document!=="undefined"){region=id;document.body.dataset.region=id;document.body.style.setProperty("--tint",trips[id][5]);ambience(id)}
   enter("m");
   let san=game===0, n=san?3:4;
-  let w = wall().filter(t=>!san || !t || t>=8);
+  let w = wall().filter(t=>game===5?t<27:!san || !t || t>=8);
   round??={points:Array(n).fill(san?35000:0),dealer:0,honba:0,pot:0};
   const flowers=seq(n).map(()=>[]);
-  if(game===2)for(let f=34;f<42;f++)w.splice(Math.floor(Math.random()*(w.length+1)),0,f);
+  if([2,3,4].includes(game))for(let f=34;f<42;f++)w.splice(Math.floor(Math.random()*(w.length+1)),0,f);
   const dead=san?w.splice(0,14):[];
   const hands=seq(n).map(i=>{
     const a=[];
-    while(a.length<13){
+    while(a.length<(game===3?16:13)){
       const x=w.pop();
       if(x>=34)flowers[i].push(x);else a.push(x);
     }
@@ -97,7 +98,7 @@ function mah(id=game,round=null) {
     history:seq(n).map(()=>[]), passed:Array(n).fill(false),
     w,
     h:hands,
-    ids: seq(13), serial: 12,
+    ids: seq(hands[0].length), serial: hands[0].length-1, lack:hands.map(weakSuit),out:[],book:[],results:[],
     open: seq(n).map(() => []),
     river: seq(n).map(() => []),
     sel: -1,
@@ -117,7 +118,7 @@ function mrules() {
     "136张，无鬼无花，不吃，可接炮。四组一对1番，七对4番（四张算两对）。自摸加1番，每杠加1番。每番1点，自摸三家各付，接炮放炮者独付。流局不收杠分。",
     "144张含八花，自动补花，可吃上家。按81番种练习，非花分满8分方可和，每花另加1。三家各付底分8，自摸三家另付番分，接炮由放炮者另付番分。东圈单局，不含竞赛轮换及罚则。"
   ];
-  pop(games[game]+" · 本桌规则","<p>"+notes[game]+"</p>"+(M.san?"<p>至少一役。自摸损，庄收两份双倍，闲收庄双倍、闲单倍。本场荣和加300，自摸每家加100。流局听牌罚符共3000，庄和或听牌连庄，流局或连庄本场加一。东三换庄或负点终局，同分按初始座次，余棒归首位。头跳，无途中流局、包牌与立直后杠。</p>":"")+"<p>可碰、明暗杠、补杠及抢补杠，按座次取首和。点两次或上拖出牌。听张为牌型提示。胜者每番或分奖励20本地演示积分。</p>"+(M.chi?"<details><summary>番种目录</summary>"+Scoring.MCR_FAN_CATALOG.map(x=>x.name+" "+x.points).join(" · ")+"</details>":""));
+  pop(games[game]+" · 本桌规则","<p>"+(notes[game]||guide(game))+"</p>"+(M.san?"<p>至少一役。自摸损，庄收两份双倍，闲收庄双倍、闲单倍。本场荣和加300，自摸每家加100。流局听牌罚符共3000，庄和或听牌连庄，流局或连庄本场加一。东三换庄或负点终局，同分按初始座次，余棒归首位。头跳，无途中流局、包牌与立直后杠。</p>":"")+"<p>可碰、明暗杠、补杠及抢补杠，按座次取首和。点两次或上拖出牌。听张为牌型提示。胜者每番、台或分奖励20本地演示积分。</p>"+(M.chi?"<details><summary>番种目录</summary>"+Scoring.MCR_FAN_CATALOG.map(x=>x.name+" "+x.points).join(" · ")+"</details>":""));
 }
 function interrupt(){
   M.calls=true;M.one.fill(false);
@@ -160,7 +161,7 @@ function showM() {
     if (M.afterDraw && score(0,hand,true).ok) cmd += btn("自摸胡", "endM(0,true)", "primary");
     if (M.afterDraw && !M.ready[0] && mayKong())
       for (let t of new Set(hand))
-        if (count(hand, t) === 4)
+        if (!missing(0,t)&&count(hand, t) === 4)
           cmd += btn("暗杠 " + tn(t), "kong(0," + t + ")", "mini");
     if (M.afterDraw && !M.ready[0] && mayKong())
       for (const group of open[0]) {
@@ -203,6 +204,11 @@ function showM() {
     if(res.total===0) detail=tn(t)+" · 无役";
     else if(res.ok && !canTake(0,t)) detail=tn(t)+" · 振听";
   }
+  if(game===4&&my&&M.afterDraw){
+    const r=score(0,hand,true);
+    if(r.total>=0&&!r.ok)detail=r.total+"番 · 未满3番";
+  }
+  if(mode==="lack"){cmd=[0,1,2].map(s=>btn("缺"+"万筒条"[s],"decide("+s+")","primary")).join("");detail="定缺"}
   renderTable(cmd, listen,detail);
   clearTimeout(autoId);
   if (M.auto && (my || mode === "ask"))
@@ -225,6 +231,7 @@ function draw(i, back = false,source="wall") {
   if (!m.w.length) return endM(-1);
   if(!i && !back && source==="wall" && typeof offerDraw==="function" && offerDraw(()=>draw(0,false,"manual")))return;
   if(source==="manual")source="wall";
+  if(game===5&&back)transfer(i,m.move[0]==="明杠"?m.last[0]:null,m.move[0]==="补杠"?1:2,m.move[0]);
   m.afterDraw=true;
   if(!m.ready[i]) m.passed[i]=false;
   if(back&&source!=="north"){interrupt();m.kans++;source="kong-replacement"}
@@ -257,7 +264,7 @@ function draw(i, back = false,source="wall") {
       if (score(i,a,true).ok) return endM(i, true);
       if(m.ready[i])return m.newTile===30&&m.w.length?extract(i):drop(i,a.length-1);
       if(m.san && m.w.length && a.includes(30)&&!a.every(x=>x>=27||x%9===0||x%9===8)) return extract(i);
-      let t = a.find((t) => count(a, t) === 4);
+      let t = a.find((t) => !missing(i,t)&&count(a, t) === 4);
       if (t != null && mayKong() && !(m.san&&m.ready.some(Boolean))) return kong(i, t);
       const add=m.open[i].find(g=>g.length===3&&g[0]===g[1]&&a.includes(g[0]));
       if(add&&mayKong()&&!(m.san&&m.ready.some(Boolean)))return extendKong(add[0],i);
@@ -303,6 +310,8 @@ function pick(i) {
   }
 }
 function drop(i, k, origin) {
+  if(M.out.includes(i))throw Error("已胡");
+  if(M.h[i].some(t=>missing(i,t))&&!missing(i,M.h[i][k]))return tip("先打缺门 · "+"万筒条"[M.lack[i]]);
   if(!i && M.ready[0] && M.afterDraw && k!==M.drawIndex && M.pendingStake!==0) return tip("立直后只能打摸牌");
   M.afterDraw=false;
   let m = M,
@@ -325,6 +334,7 @@ function drop(i, k, origin) {
     for (let d = 1; d < m.n; d++) {
       let j = (i + d) % m.n,
         h = m.h[j];
+      if(m.out.includes(j)||missing(j,t))continue;
       if(action!=="胡" && (m.ready[j]||!m.w.length))continue;
       if(j&&action!=="胡"&&count(h,t)>=2&&waits(h,j).some(x=>score(j,[...h,x],true).ok))continue;
       if(j&&action!=="胡"&&m.san&&!(t>=31||t===27||t===27+wind(j)||m.open[j].length||m.h[j].filter(x=>count(h,x)>1).length>=8))continue;
@@ -337,7 +347,7 @@ function drop(i, k, origin) {
       )
         m.queue.push([j, action]);
     }
-  if (m.chi && m.w.length) {
+  if ([2,3,4].includes(game) && m.w.length) {
     const j = (i + 1) % m.n;
     for (const n of runs(m.h[j], t)) {
       const needed=[n,n+1,n+2].filter(x=>x!==t);
@@ -358,7 +368,7 @@ function passM() {
     group.push(removeAt(i,m.h[i].indexOf(t)));m.sel=-1;m.take=i;m.move=["补杠",t];
     return draw(i,true);
   }
-  if (!m.queue.length) return draw((m.last[0] + 1) % m.n);
+  if (!m.queue.length) return draw(nextSeat(m.last[0]));
   let [j, a] = m.queue.shift();
   if (j) return respond(a, j);
   m.options = [a];
@@ -373,7 +383,7 @@ function respond(action, j = 0) {
   if(!j && m.san && action!=="胡" && m.options.includes("胡")) m.passed[0]=true;
   const run = action.startsWith("吃") ? Number(action.slice(1)) : null;
   if (run !== null) {
-    if (!m.chi || j !== (i + 1) % m.n || !runs(a, t).includes(run)) return;
+    if (![2,3,4].includes(game) || j !== (i + 1) % m.n || !runs(a, t).includes(run)) return;
     action = "吃";
   }
   m.latest = false;
@@ -383,7 +393,7 @@ function respond(action, j = 0) {
       m.round.points[i]+=1000;m.round.pot-=1000;
       m.ready[i]=m.one[i]=false;delete m.pendingStake;
     }
-    a.push(t);
+    a.push(t);if(!j)m.ids.push(++m.serial);
     return endM(j, false);
   }
   interrupt();
@@ -406,30 +416,35 @@ function endM(j, self) {
   let m = M;
   if (m.mode === "end") return;
   clearTimeout(timer);clearTimeout(autoId);
+  if(game===5&&j>=0&&!blood(j,self,score(j,m.h[j],self)))return;
   m.mode = "end";
   m.sel = -1;
   m.info = "本局结束";
-  const res=j<0?{total:0,rows:[]}:score(j,m.h[j],self);
+  const res=game===5&&j>=0?m.results.at(-1).r:j<0?{total:0,rows:[]}:score(j,m.h[j],self);
   const {total:f,rows}=res;
-  settle(j,self,res);
-  const unit=M.chi?"分":"番";
+  if(game===5){
+    settle(-1,false,res);
+    Object.assign(m.summary,{j,self,res});
+  }else settle(j,self,res);
+  const unit=game===3?"台":M.chi?"分":"番";
   if(M.chi&&m.flowers[j]?.length){
     const n=m.flowers[j].length;
     rows.splice(0,rows.length,...rows.filter(([name])=>name!=="花牌"),["花牌 · "+m.flowers[j].map(t=>"春夏秋冬梅兰菊竹"[t-34]).join(""),n]);
   }
-  const v=j===0?20*f:0;
+  const v=game===5?20*(m.results.find(x=>!x.i)?.r.total||0):j===0?20*f:0;
   const before = level(0).split(" ")[0];
-  const completed = finish("m", v, v ? "麻将胡牌" : "麻将完局");
+  const won=game===5?m.out.includes(0):j===0;
+  const completed = finish("m", v, won ? "麻将胡牌" : "麻将完局",won);
   showM();
   pop(
-    j < 0
+    game===5?"血战 · "+m.out.length+" 家胡牌":j < 0
       ? "流局"
       : seats[j] +
           (self ? " · 自摸" : " · 胡牌 · " + seats[m.last[0]] + " 点炮"),
-    `<div class="settle ${j === 0 ? "victor" : "quiet"}"><small>${games[game]} · 本地练习 ${res.base?(res.fu?res.fu+"符":"役满"):""}</small>
- ${summaryPanel()}
- <section class="breakdown">${j < 0 ? '<div class="sample">' + tiles([27, 28, 29, 30]) + "</div>牌墙已空" : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${i * 0.035}s">${n}<b>+${x} ${unit}</b></div>`).join("")}
- <div class="row"><span>演示积分<small>共 ${f} ${unit} · 每${unit} 20 积分</small></span><strong id="total">+0</strong></div></section></div>` +
+    `<div class="settle ${won ? "victor" : "quiet"}"><small>${emblem(game)}${trips[game][1]} · ${games[game]} ${res.base?(res.fu?res.fu+"符":"役满"):""}</small>
+ ${ceremony(j,res)}${summaryPanel()}
+ <section class="breakdown">${game===5?'<div class="result">'+tiles(m.h[m.out.at(-1)??0])+'</div>'+bloodPanel():j < 0 ? '<div class="sample">' + tiles([27, 28, 29, 30]) + "</div>牌墙已空" : '<div class="result">' + tiles(m.h[j].concat(m.open[j].flat())) + "</div>" + rows.map(([n, x], i) => `<div class="row fan" style="animation-delay:${i * 0.035}s">${n}<b>+${x} ${unit}</b></div>`).join("")}
+ <div class="row"><span>演示积分<small>${game===5?"我的 "+v/20+" 番":"共 "+f+" "+unit} · 每${unit} 20 积分</small></span><strong id="total">+0</strong></div></section></div>` +
       btn(m.next?"下一局":m.san?"新东场":"再来一局", "mah(game,M.next)", "primary") +
       btn("返回大厅", "home()"),
   );
@@ -461,6 +476,9 @@ function summaryPanel(){
     (res.exclusions||[]).map(x=>x.name+" 已排除").join(" · ")+"</details></section>";
 }
 function choose(i){
+  const forced=M.h[i].findIndex(t=>missing(i,t));
+  if(forced>=0)return forced;
+  if(game===3)return longChoice(i);
   const a=M.h[i], threats=seq(M.n).filter(j=>j!==i&&(M.ready[j]||M.open[j].length>=3));
   let best=Infinity,choice=0;
   const seen=M.open.flat(2).concat(M.river.flat(),a);
@@ -492,6 +510,7 @@ function choose(i){
   return choice;
 }
 function recommend() {
+  if(game===5)return choose(0);
   if(M.ready[0]) return M.drawIndex;
   let h = M.h[0],
     best = -1,
@@ -535,4 +554,32 @@ function say(i, t) {
           ["多谢夸奖！", "好茶，回敬一杯", "再切磋一局！", "马上就好"][i],
       );
   }, 1100);
+}
+
+function longChoice(i){
+ const a=M.h[i],seen=a.concat(M.river.flat(),M.open.flat(2));
+ let best=Infinity,k=0;
+ for(const t of new Set(a)){
+   const b=a.slice();b.splice(a.indexOf(t),1);
+   const live=waits(b,i).reduce((n,x)=>n+4-count(seen,x),0);
+   let cost=-100*live+Math.random();
+   for(const x of b)if(x===t)cost+=6;else if(t<27&&suit(t)===suit(x))cost+=([0,3,1][Math.abs(x-t)]||0);
+   if(cost<best){best=cost;k=a.indexOf(t)}
+ }
+ return k;
+}
+function bloodPanel(){
+ return M.results.map(({i,self,r,from},k)=>'<p>'+han[k]+'胡　'+seats[i]+(self?' 自摸':' ← '+seats[from])+'　'+r.total+'番<br>'+r.rows.map(([n,v])=>n+' +'+v).join(' · ')+'</p>').join('')+
+ (!M.w.length?'牌墙已空':'三家已胡')+'<hr>'+M.book.map(({i,payers,value,label})=>'<div>'+seats[i][0]+' · '+label+'　收 '+payers.map(j=>seats[j][0]).join('、')+' 各 '+value+' 点</div>').join('');
+}
+
+function ceremony(j,r){
+ const info=(c,t)=>'<div class="ceremony '+c+'">'+t+'</div>';
+ if(game===5)return info('order',M.results.map(({i},k)=>'<b>'+han[k]+'胡 · '+seats[i][0]+'</b>').join('')||'牌墙已空');
+ if(j<0)return '';
+ if(!game)return info('winds',[0,1,2].map(i=>'<i class="'+(i===M.round.dealer?'lit':'')+'">东'+han[i]+'</i>').join('')+'　'+(M.next?'续局':'终场'));
+ if(game===1)return info('tea','西 关　·　'+(M.open[j].length?'开门':'门清')+'　／　'+M.open[j].filter(g=>g.length===4).length+' 杠');
+ if(game===2)return info('stand',M.summary.rank.slice(0,3).map((i,k)=>'<i>'+['壹','贰','叁'][k]+'　'+seats[i].slice(4)+'</i>').join(''));
+ if(game===3)return info('garden',seq(8).map(i=>'<i class="'+(M.flowers[j].includes(i+34)?'lit':'')+'">'+'春夏秋冬梅兰菊竹'[i]+'</i>').join(''));
+ return info('fanScale','三番起胡　'+seq(3).map(()=>'<i></i>').join('')+'　'+r.total+' 番');
 }
