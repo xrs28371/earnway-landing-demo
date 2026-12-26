@@ -51,7 +51,7 @@ uniform vec3 eye;
 uniform vec4 proj;
 out vec3 local,N,P,lit;
 flat out vec3 extent,across,upward;
-uniform vec3 lamp;
+uniform vec3 lamp,sourceColor;
 uniform float time;
 flat out vec4 ink;
 void ENTRY(){
@@ -74,7 +74,7 @@ void ENTRY(){
  vec3 d=lamp*vec3(sign(P.x),1.,1.)-P;
  float warm=(1.+.085*sin(time*1.7))/(1.+.092*dot(d,d));
  lit=vec3(.50,.525,.54)+n.y*.15+vec3(.37,.405,.44)*max(0.,dot(l,n));
- lit+=vec3(1.,.52,.176)*(.24+.76*max(0.,dot(normalize(d),n)))*warm;
+ lit+=sourceColor*(.24+.76*max(0.,dot(normalize(d),n)))*warm;
  lit+=vec3(.39,.32,.24)*max(0.,dot(n,normalize(vec3(.24,.28,1.))));
  vec3 refl=reflect(-v,n);
  float spec=pow(max(0.,dot(normalize(l+v),n)),38.)+.46*pow(max(0.,dot(normalize(v+vec3(.4,.6,.7)),n)),41.);
@@ -94,6 +94,14 @@ in vec3 local,N,P,lit;
 flat in vec3 extent,across,upward;
 flat in vec4 ink;
 uniform vec4 framing;
+uniform sampler2D house;
+uniform vec3 dye,lightKey;
+uniform int hallId;
+vec3 vistaLight(vec3 p){
+ vec2 uv=abs(p.z)>abs(p.x)?p.xy:p.zy;
+ uv=vec2(.5+uv.x/69.,.56-uv.y/39.);
+ return textureLod(house,clamp(uv,.002,.998),1.18).rgb*(.91-.23*abs(uv.x-.5));
+}
 uniform sampler2D signs,wood,wool,shore,fiber,reed,boneTex,stone,boards,studioTex;
 uniform sampler2D woodN,woolN,fiberN,reedN,boneTexN;
 uniform float sweep;
@@ -110,7 +118,7 @@ vec3 studioLight(vec3 r,float blur){
  return c*c;
 }
 uniform float time;
-uniform vec3 eye,lamp;
+uniform vec3 eye,lamp,sourceColor;
 uniform vec2 size;
 out vec4 frag;
 vec3 distanceView(vec2 uv){
@@ -124,10 +132,96 @@ void ENTRY(){
  vec3 L=normalize(vec3(-.55,.91,-.42));
  vec3 D=lamp*vec3(sign(P.x),1.,1.)-P;
  float heat=(1.+.07*sin(time*1.7))/(1.+.071*dot(D,D));
- vec3 amber=vec3(1.,.48,.15);
+ vec3 amber=sourceColor;
  float gloss=.028, shine=24., oc=1.;
  vec2 screen=gl_FragCoord.xy/size-.5;
  float vign=1.-.44*dot(screen,screen);
+ if(m==5.75){frag=vec4(vistaLight(P)*vign,1.);return;}
+ if(m==8.5){
+   // 两侧墙面在本地坐标铺砌，避免把正面景物沿四面墙重复投影。
+   vec2 side=P.zy;
+   float pool=.5+.5*cos(.74*P.z+sign(P.x));
+   float vertical=smoothstep(-8.,5.,P.y);
+   float pith=texture(fiber,side*.096).g;
+   float stoneGrain=texture(stone,side*.18).r;
+   if(hallId==0){
+     vec2 slat=abs(fract(side/vec2(1.74,2.84))-.5);
+     float shadow=smoothstep(.31,.496,max(slat.x,slat.y));
+     col=vec3(.83,.748,.615)*(.43+.36*pith+.18*pool+.18*vertical-.21*shadow);
+     col=mix(col,vec3(.185,.106,.071),smoothstep(.45,.475,max(slat.x,slat.y)));
+   }else if(hallId==1){
+     vec2 beam=fract(side/vec2(1.87,6.4));
+     vec3 grain=texture(wood,side.yx*vec2(.082,.42)).rgb;
+     col=vec3(.48,.185,.091)*(.54+grain.r*1.38)*(.56+.44*vertical);
+     col*=.48+.52*smoothstep(.018,.082,min(beam.x,beam.y));
+   }else if(hallId==2){
+     float flute=fract(P.z*.97);
+     float spot=pow(pool,4.)*vertical;
+     col=vec3(.13,.217,.338)*(.76+.49*pith+.74*spot);
+     col*=.64+.36*smoothstep(.04,.20,flute);
+   }else{
+     vec2 cell=side/vec2(3.,1.45);
+     if(hallId!=4)cell.x+=.5*mod(floor(cell.y),2.);
+     vec2 edge=abs(fract(cell)-.5);
+     float joint=smoothstep(.46,.491,max(edge.x,edge.y));
+     float patina=.87+.13*sin(dot(floor(cell),vec2(19.31,78.66)));
+     col=(hallId==3?vec3(.59,.23,.13):hallId==4?vec3(.095,.38,.304):vec3(.42,.44,.40))*patina*(.45+stoneGrain);
+     if(hallId==4)col+=vec3(.12,.16,.17)*pool*vertical;
+     col=mix(col,vec3(.36,.33,.28),joint);
+   }
+   frag=vec4(col*vign*lightKey*(.69+.24*vertical),1.);return;
+ }
+ if(m==8.75){
+  frag=vec4(texture(signs,(vec2(1102.,1323.)+uv*vec2(236.,688.))/2048.).rgb*vign,1.);return;
+ }
+ if(m==9.25){
+  vec2 labelUV=vec2(.005+.49*uv.x,(1322.+114.*floor(col.r*10.+.5)+110.*uv.y)/2048.);
+  if(col.r>.55)labelUV=vec2(.659+.332*uv.x,labelUV.y-684./2048.);frag=vec4(texture(signs,labelUV).rgb*vign,1.);return;
+ }
+ if(m==9.5){
+  vec2 tile=fract(P.xz*.32)-.5;
+  float ring=length(tile),flower=abs(cos(4.*atan(tile.y,tile.x)));
+  float motif=smoothstep(.01,.035,abs(ring-.16-.14*flower));
+  if(hallId==4){
+    col*=.82+.09*sign(sin(P.x*1.005)*sin(P.z*1.005));
+  }else if(hallId==3){
+    vec2 brick=P.xz*vec2(.247,.49);
+    brick.x+=.5*mod(floor(brick.y),2.);
+    tile=fract(brick)-.5;
+    col*=.96+.1*sin(dot(floor(brick),vec2(2.53,3.14)));
+  }else col=mix(vec3(.87,.68,.43),col,motif);
+  col*=.62+.5*texture(stone,P.xz*.17).g;
+  col*=1.-.64*smoothstep(.476,.496,max(abs(tile.x),abs(tile.y)));
+ }
+ if(m==9.625){
+   vec2 st=local.xy;
+   float seam=abs(max(abs(st.x),abs(st.y))-.431);
+   float thread=texture(wool,st*vec2(1.6,1.1)).r;
+   float twill=sin((st.x+st.y)*246.)*(1.-smoothstep(.002,.024,fwidth(st.x)));
+   col*=.62+.71*thread+.056*twill;
+   col*=1.-.36*(1.-smoothstep(.004,.018+fwidth(seam),seam));
+   col*=.85+.24*smoothstep(-.48,.23,st.y);
+   gloss=.043;shine=12.;
+ }
+ if(m==9.75){
+  float cloth=texture(wool,P.xz*.21).r;
+  vec2 weave=fract(P.xz*vec2(4.,16.));
+  col*=.52+.89*cloth+.092*cos(P.z*91.)+.085*sin(weave.x*6.28)*sin(weave.y*6.28);
+ }
+ if(m==8.25){
+  vec2 q=P.xy;
+  float spot=pow(max(0.,cos(q.x*.63)),6.)*smoothstep(-3.,10.,q.y);
+  col*=.65+.51*texture(fiber,q*.057).r;
+  col+=spot*vec3(.28,.30,.32);
+ }
+ if(m>8.&&m<10.&&m!=9.){
+  col*=.78+.22*cos(P.x*.21+P.z*.07);
+  if(n.y>.7){
+    float poolLight=smoothstep(-.5,.74,cos(P.x*.58+P.z*.27));
+    col*=.77+.23*poolLight;
+    col*=.68+.32*smoothstep(9.,18.,length(P.xz));
+  }
+ }
  if(m==7.){
  vec2 q=abs(local.xz)*2.;
  float f=length(max(vec2(0),q-.37));
@@ -187,7 +281,7 @@ void ENTRY(){
  vec3 splitN=texture(reedN,b).rgb;
  float silk=texture(reed,b*vec2(.73,3.7)+.31).g;
  float back=1.-smoothstep(-.009,.009,joint);
- vec3 cane=vec3(.79,.536,.284)*clamp(1.+(streak.g-.68)*3.8+(silk-.68)*1.65,.63,1.32);
+ vec3 cane=dye*clamp(1.+(streak.g-.68)*3.8+(silk-.68)*1.65,.63,1.32);
  float rim=smoothstep(.395,.49,max(abs(local.x),abs(local.y)));
  float jointY=local.y-.115+.013*sin(13.*local.x+7.*local.z)+.006*(silk-.5);
  float ridge=exp(-abs(jointY)*92.);
@@ -216,7 +310,7 @@ void ENTRY(){
  n=normalize(n+resolve*1.24*(across*slope.x+upward*slope.y));
  col*=enamel.rgb;
  col+=resolve*vec3(.36,.30,.24)*(-.42*slope.x+.74*slope.y)*(.49+.51*depth);
- oc*=1.-.15*depth-.20*resolve*depth*max(0.,slope.y-slope.x);
+ oc*=1.-.19*depth-.29*resolve*depth*max(0.,slope.y-slope.x);
  col+=resolve*vec3(.18,.112,.053)*max(0.,slope.x-slope.y)*(1.-depth);
  gloss=mix(gloss,.074,depth);
  shine=mix(shine,86.,depth);
@@ -265,6 +359,10 @@ void ENTRY(){
  col*=.39+cloth*1.22+.34*fuzz.r+.35*fuzz.g;
  float edge=max(abs(P.x),abs(P.z));
  oc=(1.-.29*smoothstep(4.,10.,length(P.xz)))*(1.-.38*smoothstep(9.46,10.14,edge));
+ // 蚀损与短绒压痕集中在经常推牌的四边，避开正中牌河。
+ float worn=exp(-pow(abs(edge-8.82)*1.66,2.));
+ float nap=texture(wool,st*vec2(1.05,3.8)).r;
+ col*=1.+.10*worn*(.46+nap)+.16*(nap-.5);
  float light=P.x+.54*P.z;
  col*=.65+.61*(1.-smoothstep(-4.,8.,light));
  col*=1.-.23*exp(-pow(abs(light+4.)*.93,2.))-.16*exp(-pow(abs(light-3.)*.7,2.));
@@ -284,7 +382,14 @@ void ENTRY(){
  else if(m==4.){
  vec2 sheet=P.xy+vec2(P.z,0.);
  float tissue=texture(fiber,sheet*.091).g-.5+.55*(texture(fiberN,sheet*.091).r-.5);
- if(col.r>.95){
+ if(col.r>.9 && col.b>.56 && col.b<.72 && extent.y>3.){
+   float rib=abs(sin(local.y*72.));
+   float angle=atan(local.z,local.x);
+   float edge=pow(abs(dot(n,v)),.69);
+   col=vec3(.985,.814,.528)*(.61+.56*edge+.45*tissue);
+   col*=.78+.22*smoothstep(.035,.41,rib);
+   col*=.79+.21*smoothstep(.02,.17,abs(sin(angle*6.)));
+ }else if(col.r>.95 && col.b<.54){
  float rim=abs(dot(n,v));
  float angle=atan(local.z,local.x);
  float ribs=abs(sin(angle*6.));
@@ -313,7 +418,18 @@ void ENTRY(){
  }
  frag=vec4(col*vign,1.);return;
  }
- else if(m==6.5)col*=.43+.94*texture(stone,(P.xy+P.z)*.12).rgb;
+ else if(m==6.5){
+   vec2 face=abs(n.y)>.8?P.xz:P.xy+P.z;
+   col*=.43+.94*texture(stone,face*.12).rgb;
+   if(hallId==5 && n.y>.95 && P.y< -7.8){
+     vec2 grid=P.xz*vec2(.23,.41);
+     grid.x+=.5*mod(floor(grid.y),2.);
+     vec2 edges=abs(fract(grid)-.5);
+     col*=.92+.095*sin(dot(floor(grid),vec2(6.81,23.51)));
+     col*=1.-.48*smoothstep(.46,.495,max(edges.x,edges.y));
+     col*=.75+.28*texture(fiber,face*.037).g;
+   }
+ }
  else if(m==6.6){
  col*=.19+texture(reed,P.yx*.47).g+.24*cos(atan(local.z,local.x)*7.);
  gloss=.14;shine=29.;
@@ -324,9 +440,68 @@ void ENTRY(){
  col+=vec3(.14,.13,.035)*(1.-smoothstep(.0,.026,abs(local.z-.09*local.x*local.x)));
  gloss=.086;
  }
+ else if(m==7.75){
+   float trace=texture(stone,(local.xy+local.z*.32)*.78).r;
+   float rings=sin(local.y*229.+trace*5.);
+   col*=.79+.44*trace+.025*rings;
+   col*=.6+.45*smoothstep(0.,.41,local.y);
+   if(local.y>1.12 && length(local.xz)<.248)col*=.41;
+   if(abs(local.y-1.316)<.012 || local.y<.064)col*=vec3(.68,.45,.31);
+   gloss=.129;shine=79.;
+ }
+ else if(m==7.625){
+   float pulp=texture(fiber,local.xy+local.z*.23).r;
+   col*=.862+.275*pulp+.065*n.y;
+   col*=.71+.29*smoothstep(.01,.31,local.y);
+   gloss=.014;shine=19.;
+ }
+ else if(m==6.75){
+ // 釉下青花双弦线，沿旋坯方向保留细微起伏。
+ float a=atan(local.z,local.x);
+ float turn=local.y+.0025*sin(7.*a);
+ float rings=abs(abs(turn-.20)-.029);
+ float slip=texture(fiber,vec2(a*.32,turn*.76)).r-.5;
+ float stroke=1.-smoothstep(.005,.017+fwidth(turn),rings);
+ float band=1.-smoothstep(.006,.016+fwidth(turn),abs(turn+.06+.045*sin(a*9.)));
+ col=mix(col,vec3(.055,.22,.36),(.81*stroke+.61*band)*smoothstep(.31,.4,length(local.xz)));
+ col*=.97+.19*slip+.026*sin(194.*turn);
+ n=normalize(n+vec3(.0,.012*sin(turn*154.)+.04*slip,.0));
+ gloss=.31;shine=120.;
+ }
+ else if(m==6.875){
+ // 茶水边缘弯月面，暖色透射随液深衰减。
+ float radius=length(local.xz);
+ float lip=smoothstep(.42,.497,radius);
+ col*=.66+.46*lip+.08*texture(stone,P.xz*.45).r;
+ n=normalize(n-vec3(local.x,0.,local.z)*.67*lip);
+ gloss=.184;shine=142.;
+ }
+ else if(m==7.25){
+ // 蒸笼的竹篾顺着圆周排布，收口用窄藤缚紧。
+ float angle=atan(local.z,local.x)*.159155;
+ vec2 st=vec2(angle*4.,local.y*.42);
+ float fibre=texture(reed,st).g-.62;
+ float lap=abs(fract(angle*37.+.5)-.5);
+ float tie=smoothstep(.418,.454,abs(local.y));
+ col*=clamp(.91+1.48*fibre+.012*sin(local.y*121.),.51,1.35);
+ col*=.73+.27*smoothstep(.00,.05+fwidth(lap),lap);
+ col*=1.-.31*tie;
+ gloss=.095;shine=39.;
+ }
+ else if(m==7.5){
+ // 酥面沿菱格开裂，边缘烘焙颜色更深。
+ vec2 st=vec2(local.x+local.z,local.x-local.z)*5.;
+ vec3 crumb=texture(stone,local.xz*1.7).rgb;
+ vec2 cell=abs(fract(st+.13*crumb.rg)-.5);
+ float crust=smoothstep(.375,.475,max(cell.x,cell.y));
+ col*=.68+.52*crumb.g+.33*n.y-.41*crust;
+ n=normalize(n+.23*(crumb-.5));
+ gloss=.067;shine=21.;
+ }
  else if(m==9.5){
  float polish=.61+.57*studioLight(reflect(-v,n),1.8).g+.26*texture(stone,P.xy*.053).r;
- frag=vec4(col*polish+vec3(.14,.093,.034),1.);return;
+ vec2 uvR=vec2(.5+.015*P.x,.64-.013*P.z)+texture(stone,P.xz*.16).rg*.018;
+ frag=vec4(mix(col*polish,textureLod(house,uvR,4.).rgb,.24)*(.56+.44*smoothstep(7.,19.,length(P.xz))),1.);return;
  }
  vec3 R=reflect(-v,n);
  float fres=pow(1.-clamp(dot(n,v),0.,1.),4.);
@@ -336,7 +511,22 @@ void ENTRY(){
  vec3 env=vec3(.41,.455,.486)+n.y*.135+vec3(.39,.458,.51)*max(0.,dot(n,L));
  env+=vec3(.46,.395,.296)*max(0.,dot(n,normalize(vec3(.31,.28,1.))));
  env+=amber*heat*(.32+.81*max(0.,dot(normalize(D),n)));
- col*=env*oc;
+ // GGX 微表面镜面项，金属基色决定正入射反射。
+ float metal=m==3.&&col.r>col.g?.78:0.;
+ float rough=clamp(sqrt(2./(shine+2.))+.21,.29,.85);
+ float nv=max(.002,dot(n,v)),nl=max(.002,dot(n,L));
+ vec3 halfV=normalize(v+L);
+ float nh=max(.0,dot(n,halfV)),vh=clamp(dot(halfV,v),0.,1.);
+ float a2=pow(rough,4.),k=(rough+1.)*(rough+1.)*.125;
+ float den=nh*nh*(a2-1.)+1.;
+ vec3 F0=mix(vec3(.04),col,metal);
+ vec3 F=F0+(1.-F0)*pow(1.-vh,5.);
+ vec3 ggx=F*a2*nl/(12.566*den*den*mix(nv,1.,k)*mix(nl,1.,k));
+ col*=env*oc*lightKey*(1.-metal*.33);
+ if(gloss>.028){
+ vec3 scene=textureLod(house,vec2(.5)+R.xy*vec2(.47,-.47),rough*7.).rgb;
+ col+=min(ggx,vec3(.34))*.53+gloss*(scene-.23)*(.46+fres);
+ }
  col+=gloss*(vec3(.82,.93,1.)*(spec+pane*(.53-.31*strip)+.62*fres)+amber*heat*pow(max(dot(R,normalize(D)),0.),18.));
  if(gloss>.025){
  vec3 glint=studioLight(R,clamp(4.1-8.*gloss,1.,4.));
@@ -345,7 +535,7 @@ void ENTRY(){
  }
  vec3 high=max(col-.79,0.);
  col=min(col,vec3(.79))+high/(1.+high*4.8)+.009;
- col=mix(col,vec3(.65,.75,.73),smoothstep(34.,75.,-P.z)*.16);
+ col=mix(col,vec3(.65,.75,.73),smoothstep(13.,54.,length(P.xz))*.24);
  frag=vec4(col*vign,a);
 }`,
   );
@@ -362,6 +552,8 @@ precision highp float;
 in vec3 local,N,P,lit;
 flat in vec4 ink;
 uniform sampler2D signs,reed;
+uniform vec3 dye,lightKey;
+uniform int hallId;
 out vec4 frag;
 void ENTRY(){
  vec3 col=ink.rgb;
@@ -382,18 +574,18 @@ void ENTRY(){
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
  }else if(local.z<-.192){
- col=vec3(.79,.536,.284)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.34,.62),.9).g-.68)*3.8);
+ col=dye*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.34,.62),.9).g-.68)*3.8);
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.125*smoothstep(.395,.49,ed);
 
- }else if(local.z<-.178)col=vec3(.52,.33,.19);
+ }else if(local.z<-.178)col=dye*.52;
  else if(local.z>.485&&m<90.){
  float id=m-10.;
  vec2 offset=vec2(mod(id,8.),floor(id/8.));
  col*=texture(signs,(offset+clamp(vec2(local.x,-local.y)+.5,.006,.994))/8.).rgb;
  }
  }else if(m==3.)col*=.84;
- vec3 radiance=col*min(lit,vec3(1.05));
+ vec3 radiance=col*lightKey*min(lit,vec3(1.05));
  vec3 hot=max(radiance-.81,0.);
  frag=vec4(min(radiance,vec3(.81))+hot/(1.+hot*5.2),1.);
 }`,
@@ -405,6 +597,14 @@ void ENTRY(){
 precision highp float;
 in vec3 P,lit,local;
 flat in vec4 ink;
+uniform sampler2D house;
+uniform vec3 dye,lightKey;
+uniform int hallId;
+vec3 vistaLight(vec3 p){
+ vec2 uv=abs(p.z)>abs(p.x)?p.xy:p.zy;
+ uv=vec2(.5+uv.x/69.,.56-uv.y/39.);
+ return textureLod(house,clamp(uv,.002,.998),1.18).rgb*(.91-.23*abs(uv.x-.5));
+}
 uniform sampler2D shore,wood,wool;
 uniform vec4 framing;
 #ifdef SHOW
@@ -424,6 +624,8 @@ out vec4 frag;
 void ENTRY(){
  float m=ink.w;
  vec3 col=ink.rgb;
+ if(m==5.75){frag=vec4(vistaLight(P),1.);return;}
+ if(m==8.5){frag=vec4(col*(.77+.23*cos(P.z*.71)),1.);return;}
 #ifdef SHOW
  if(m>=10.){
  if(m>=44.&&m<50.){
@@ -432,11 +634,11 @@ void ENTRY(){
  float id=q.z>=max(q.x,q.y)?(local.z>0.?m-10.:83.-m):q.x>=q.y?(local.x>0.?34.:39.):(m==47.?(local.y>0.?35.:38.):(local.y>0.?36.:37.));
  col*=textureLod(signs,(vec2(mod(id,8.),floor(id/8.))+face+.5)/8.,0.).rgb;
  }else if(local.z<-.192){
- col=vec3(.79,.536,.284)*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.34,.62),.9).g-.68)*3.8);
+ col=dye*(1.+(textureLod(reed,vec2(local.y,local.x+local.z*.3)*vec2(.34,.62),.9).g-.68)*3.8);
  float ed=max(abs(local.x),abs(local.y));
  col*=1.-.125*smoothstep(.395,.49,ed);
 
- }else if(local.z<-.178)col=vec3(.52,.33,.19);
+ }else if(local.z<-.178)col=dye*.52;
  else if(local.z>.485&&m<90.){
  float id=m-10.;
  vec2 offset=vec2(mod(id,8.),floor(id/8.));
@@ -513,9 +715,8 @@ void ENTRY(){
     groups.push(g);
     return g;
   }
-  function cube(r = 0, fine = false, engraved = false) {
-    let a = [],
-      dims = [1, 1.35, 0.63];
+  function cube(r = 0, fine = false, engraved = false, dims = [1, 1.35, 0.63]) {
+    let a = [];
     for (let k = 0; k < 3; k++)
       for (let sign of [-1, 1]) {
         const s = r
@@ -585,6 +786,19 @@ void ENTRY(){
   }
   function round(type, U, V) {
     let a = [];
+    if(type===1){
+      // 端面与筒壁共用位置、分离法线，茶面不会折出锥形的室内倒影。
+      const end=(i,y)=>a.push(.5*C(i),y*.5,.5*S(i),0,y,0);
+      const side=(i,y)=>a.push(.5*C(i),y*.5,.5*S(i),C(i),0,S(i));
+      for(let i=0;i<U;i++){
+        const u=i*2*PI/U,v=(i+1)*2*PI/U;
+        a.push(0,-.5,0,0,-1,0);end(v,-1);end(u,-1);
+        a.push(0,.5,0,0,1,0);end(u,1);end(v,1);
+        side(u,-1);side(v,-1);side(u,1);
+        side(v,-1);side(v,1);side(u,1);
+      }
+      return mesh(a);
+    }
     function v(i, j) {
       const u = (i * 2 * PI) / U,
         b = (j * PI) / V - PI / 2;
@@ -592,11 +806,7 @@ void ENTRY(){
         z = S(u),
         y = S(b),
         r = C(b);
-      if (type === 1) {
-        r = j === 0 || j === V ? 0 : 1;
-        y = j < V / 2 ? -1 : 1;
-        a.push((x * r) / 2, y / 2, (z * r) / 2, x * r, y * (1 - r), z * r);
-      } else if (type === 2) {
+      if (type === 2) {
         let f = 2 * b,
           R = 0.466 + 0.034 * C(f);
         a.push(x * R, 0.034 * S(f), z * R, x * C(f), S(f), z * C(f));
@@ -613,16 +823,18 @@ void ENTRY(){
       }
     return mesh(a);
   }
-  function ceramic(profile) {
-    const data = [];
+  function ceramic(profile,pleated=false) {
+    const data = [], slices=pleated?60:32;
     function point(i, j) {
       const [r, y] = profile[j],
         [a, b] = profile[Math.max(0, j - 1)],
         [c, d] = profile[Math.min(profile.length - 1, j + 1)],
-        t = (i * PI) / 16;
-      data.push(r * C(t), y, r * S(t), (d - b) * C(t), a - c, (d - b) * S(t));
+        t = (i * PI*2) / slices;
+      const f=pleated?clip((y-.125)*2.1):0, fold=10*t+5*y;
+      const radius=r*(1-.143*f*(1+C(fold))), angle=t-.74*f*S(fold);
+      data.push(radius*C(t),y,radius*S(t),(d-b)*C(angle),a-c,(d-b)*S(angle));
     }
-    for (let i = 0; i < 32; i++)
+    for (let i = 0; i < slices; i++)
       for (let j = 1; j < profile.length; j++) {
         point(i, j - 1);
         point(i, j);
@@ -633,6 +845,11 @@ void ENTRY(){
       }
     return mesh(data);
   }
+  const vase=ceramic([
+    [0,0],[.48,0],[.49,.055],[.53,.088],[.73,.18],[.91,.32],[1,.47],[.98,.57],[.90,.7],[.74,.81],[.55,.90],[.36,1],[.28,1.11],[.27,1.26],[.32,1.31],[.31,1.34],[.242,1.34],[.22,1.29],[.22,1.11],[0,1.06]
+  ]), bun=ceramic([
+    [0,0],[.31,0],[.43,.065],[.494,.17],[.51,.27],[.48,.39],[.37,.54],[.24,.66],[.177,.71],[.087,.704],[.04,.64],[0,.62]
+  ],true);
   const cup = ceramic([
       [0, -0.43],
       [0.21, -0.43],
@@ -760,10 +977,13 @@ void ENTRY(){
     ]);
   const leaf = round(0, 5, 4),
     block = cube(),
+    rail = cube(.094,true,false,[21.54,.39,.72]),
+    lip = cube(.041,true,false,[15,.108,.15]),
     bone = cube(0.104),
     polished = cube(0.104, true),
     carved = cube(.104,true,true),
-    orb = round(0, 14, 9),
+    orb = round(0, 20, 12),
+    turned = round(1, 40, 3),
     rod = round(1, 10, 3),
     hoop = round(2, 26, 4),
     smallOrb = round(0, 8, 5),
@@ -801,9 +1021,23 @@ void ENTRY(){
     ];
   }
   function put(g, x, y, z, w, h, d, color, m = 0, Y = 0, X = 0, Z = 0) {
+    // 远处由房间反射图承接，保留实物灯具、竹林和壁龛。
+    if (building && (Math.abs(x)>25 || Math.abs(z)>25)) return;
+    // 绕桌缓存要覆盖后续视角。静止时只提交视锥内的陈设，按外接球保守判断。
+    if(building && !moving){
+      const {eye,b,dist,width,height,dx,dy}=view;
+      const X=x-eye[0],Y=y-eye[1],Z=z-eye[2];
+      const depth=-(X*b[6]+Y*b[7]+Z*b[8]);
+      const r=(g===paper || g===vase || g===bun || g===frond || g===lid || g===spout || g===bowl ? 1.15 : .51)*Math.hypot(w,h,d);
+      const u=width/(2*dist), v=height/(2*dist);
+      if(depth+r<0 ||
+        Math.abs(X*b[0]+Y*b[1]+Z*b[2]+depth*dx*u)>depth*u+r*(1+u*(1+Math.abs(dx))) ||
+        Math.abs(X*b[3]+Y*b[4]+Z*b[5]+depth*dy*v)>depth*v+r*(1+v*(1+Math.abs(dy))))return;
+    }
     if (moving) {
       if (g === orb || g === cup || g === lid) g = smallOrb;
       else if (g === hoop) g = smallRing;
+      else if (g === turned) g = rod;
       else if (g === rod || g === leaf || (g === bone && m === 90)) g = block;
     }
     let b = axes(Y, X, Z),
@@ -939,6 +1173,16 @@ void ENTRY(){
     return update;
   }
   let dirty = true;
+ const projectHouse=texture(15,"house",atlas);
+ let projected=-1;
+ const houses=Array.from({length:7},(_,i)=>{
+   const img=new Image();
+   img.onload=()=>{saved="";dirty=true};
+   img.src="room"+i+".webp";return img
+ });
+ const finishes=[0x412b21,0x812f1c,0x273849,0x511c14,0x124039,0xa5743e];
+ const baize=[0x285356,0x496037,0x174572,0x79322b,0x127258,0x69703a];
+ let building=false;
   const upload = texture(0, "signs", atlas);
   [
     "wood",
@@ -1200,6 +1444,33 @@ void ENTRY(){
       }
       p.restore();
     }
+    p.save();
+    p.resetTransform();p.textAlign="center";p.textBaseline="middle";
+    ["風 雅","西 關 茶 樓","国 标 麻 将 公开赛","裁 判 席","01   02   03","清 心","廟 口 茶 館","維 港 雀 館","蓉 城 茶 院"].forEach((text,i)=>{
+      const y=1320+i%6*114; p.save();if(i>=6){p.translate(1350,0);p.scale(.675,1)}
+      p.fillStyle=["#dec99f","#461e12","#97261d","#153d4e","#101e27","#e4c995","#7e2616","#105340","#402615"][i];p.fillRect(0,y,1024,114);
+      p.fillStyle=i===0||i===5?"#292821":"#ffe5a5";
+      p.font="bold 83px serif";p.save();p.translate(512,y+57);p.scale(Math.min(2.25,847/p.measureText(text).width),1);
+      p.fillText(text,0,0);p.restore();p.restore();
+    });
+    // 挂轴的水墨山峦，明暗靠多层干笔叠加。
+    p.translate(1100,1320);
+    p.fillStyle="#e2d1ad";p.fillRect(0,0,240,694);
+    p.fillStyle="#b5412b";p.beginPath();p.arc(156,145,32,0,PI*2);p.fill();
+    for(let j=0;j<5;j++){
+      const brush=p.createLinearGradient(0,198+77*j,0,360+j*77);
+      brush.addColorStop(0,"rgba(27,51,52,"+(.42+.14*j)+")");
+      brush.addColorStop(1,"rgba(59,83,71,0)");
+      p.fillStyle=brush;
+      for(let x=0;x<240;x++){
+        const y=236+j*81+49*S(x*.021+j*4)+13*S(x*.075+j)+3*S(x*1.28);
+        p.fillRect(x,y,1,690-y);
+      }
+    }
+    p.fillStyle="#3e3225";p.font="25px serif";
+    [..."山水清音"].forEach((v,i)=>p.fillText(v,35,43+i*32));
+    p.fillStyle="#ad3824";p.fillRect(26,149,17,22);
+    p.restore();
     // 独立保存刻深。低分辨率和运动时仍沿用烘焙的槽内遮光。
     const pixels = p.getImageData(0, 0, 2048, 2048);
     const rgba = pixels.data, stride = 2048;
@@ -1227,7 +1498,7 @@ void ENTRY(){
     upload(pixels);
     dirty = true;
   }
-  document.fonts.load("60px brush", "云间雀舍").catch(()=>{}).then(() => {
+  document.fonts.load("60px brush", "云雀牌局").catch(()=>{}).then(() => {
     lettering();
     cutTitle();
     if ($("#plaque")) $("#plaque").last = null;
@@ -1242,20 +1513,25 @@ void ENTRY(){
       bowl,
       bone,
       polished, carved,
-      cup,
+      cup, vase, bun,
       lid,
       leaf,
       orb,
+      turned,
       rod,
       hoop,
       smallOrb,
       smallRing,
-      block,
+      block, rail, lip,
       plane,
     ])
       if (g.num) {
-        if (g === block || g === bone || g === polished || g === carved) gl.enable(gl.CULL_FACE);
-        else gl.disable(gl.CULL_FACE);
+        if (g===frond || g===plane || g===splint) gl.disable(gl.CULL_FACE);
+        else {
+          gl.enable(gl.CULL_FACE);
+          // 回转体纬线顺序与陶器坯体、倒角网格的绕序相反。
+          gl.cullFace(g===orb || g===smallOrb || g===hoop || g===smallRing || g===rod || g===turned || g===leaf ? gl.FRONT : gl.BACK);
+        }
         if (g.blend) gl.enable(gl.BLEND);
         else gl.disable(gl.BLEND);
         gl.depthMask(!g.blend);
@@ -1299,15 +1575,373 @@ void ENTRY(){
       : narrow
         ? [2.94, 4.03 - 1.92 * short, -4, 0.62 - 0.17 * short]
         : [7.9, 5.15, -4, 1];
+    if(game && region===2)pos.splice(0,3,10,10.35,-17.4);
+    if(game && region===4)pos.splice(0,3,11,8.1,-14.55);
     gl.uniform3f(loc("lamp"), pos[0], pos[1], pos[2]);
+    gl.uniform3fv(loc("sourceColor"),game ? [
+      [1,.81,.57],[1,.49,.18],[.77,.91,1.13],[1,.39,.12],[.74,1,.96],[1,.86,.54]
+    ][region] : [1,.53,.18]);
     return pos;
   }
   // 相机绕桌时移除靠镜头一面的墙，保留对面的窗格。
   function wallMask() {
     const [x, , z] = view.eye;
-    return (x > 13 ? 1 : x < -13 ? 2 : 0) | (z > 13 ? 4 : z < -10 ? 8 : 0);
+    return (x > 28 ? 1 : x < -28 ? 2 : 0) | (z > 27 ? 4 : z < -27 ? 8 : 0);
+  }
+  function venue(narrow){
+    const japanese=M.san, match=M.chi, mask=wallMask(), floor=japanese?-6:-9;
+    const [lx,ly,lz]=lamps(true,narrow);
+    const beam=(...args)=>box(...args,oak,1);
+    const plaque=(id,x,y,z,w,h)=>{
+      box(x,y,z,w+.42,h+.42,.36,ink,1);
+      box(x,y,z+.2,w+.18,h+.18,.08,gold,3);
+      box(x,y,z+.26,w,h,.06,Math.round(id*25.5)<<16,9.25);
+    };
+    const chair=(x,z,y)=>{
+      shade(x,z,6,5,y+.03,.84);
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const h=b===1?5.8:2.6;
+        box(x+a*1.54,y+h/2,z+b*1.38,.23,h,.25,match?0x697882:oak,match?3:1)
+      }
+      put(bone,x,y+2.62,z,3.65,.51,3.36,match?0x305071:oak,match?9.75:1);
+      if(match){
+        put(bone,x,y+4.74,z+1.56,3.72,2.48,.54,0x142942,9.625,0,.12);
+        put(bone,x,y+4.76,z+1.31,3.42,2.29,.47,0x376082,9.625,0,.12);
+        for(const d of [-1,1]){
+          put(bone,x+d*1.74,y+3.72,z+.11,.39,.29,2.48,0x19293a,3);
+          box(x+d*1.74,y+3.12,z-.72,.13,1.26,.23,0x6e848d,3);
+          box(x+d*1.54,y+.15,z,.42,.22,3.29,0x172438,3);
+        }
+      }
+      else{
+        for(let k=-2;k<=2;k++)beam(x+k*.51,y+4.34,z+1.42,.17,3,.15);
+        beam(x,y+5.85,z+1.42,3.94,.41,.44);
+        box(x,y+5.87,z+1.655,3.42,.062,.018,gold,3);
+      }
+    };
+    box(0,floor-.2,0,75,.4,76,match?0x253954:japanese?0xbba36a:0x306666,match||japanese?9.75:9.5);
+    if(japanese){
+      for(let i=-4;i<=4;i++){
+        box(i*8,floor+.012,0,.28,.02,73,0x313f30);
+        for(let k=-2;k<=2;k++)box(i*8+4,floor+.012,k*16+i%2*8,8,.02,.08,ink);
+      }
+      for(const s of [-1,1])for(const d of [-1,1]){
+        const x=s*14,z=d*7;
+        shade(x,z,9,9,floor+.05);
+        put(bone,x,floor+.6,z,6.4,1.1,6.4,0x344454,9.75);
+        box(x,floor+.67,z,6.45,.05,6.45,0xaa895a,3);
+      }
+    }
+    shade(0,0,32,30,floor+.06,.94);
+    for(const s of [-1,1]){
+      if(!(mask&(s>0?1:2))){
+        box(s*30,6,0,.4,32,62,match?0x2e4358:0xd7b684,match?8.25:4);
+        for(let k=-6;k<=6;k++)beam(s*29.56,6,k*5,.6,32,.52);
+        for(let k=-2;k<=5;k++)beam(s*29.51,k*3,0,.48,.19,62)
+      }
+      if(!(mask&(s>0?4:8))){
+        box(0,6,s*29,61,32,.42,match?0x253d56:japanese?0xe3c88f:0xf2af69,match?8.25:4);
+        for(let i=-5;i<=5;i++){
+          const x=i*5.6;
+          box(x,6,s*28.55,.52,32,.55,match?0x111f32:ink,1);
+          if(!match)for(let j=1;j<5;j++)beam(x+j*1.12,6,s*28.62,.087,32,.14);
+        }
+        for(let k=-4;k<=10;k++)box(0,k*(japanese?2:1.55),s*28.39,60,k%4?.12:.35,.23,match?0x405165:oak,1);
+      }
+      if(!match){
+        const x=s*lx;
+        put(rod,x,ly+6,lz,.077,12,.077,ink);
+        put(japanese?orb:paper,x,ly,lz,japanese?2.82:1.72,japanese?4.25:1.66,japanese?2.82:1.72,japanese?0xefd8a4:0xff5219,4);
+        for(let u of [-1,1]){
+          put(rod,x,ly+u*1.87,lz,1.52,.31,1.52,ink,1);
+          put(rod,x,ly+u*1.76,lz,1.56,.059,1.56,gold,3)
+        }
+        for(let i=-2;i<=2;i++)beam(x+i*.068,ly-2.5,lz,.05,1.15,.05);
+      }
+    }
+    if(mask&8)return;
+    if(japanese){
+      box(0,4,-27,11,20,1,0x8b5d3b,8.25);
+      for(let a of [-1,1])beam(a*5.48,4,-25.8,.76,20,2.84);
+      beam(0,-2.85,-25,11,1,5);
+      box(0,5,-26.2,3.86,12,.18,0x374b3e,2);
+      box(0,5,-26,3.32,10.48,.12,0xe9d4a6,8.75);
+      for(let a of [-1,1])put(rod,0,5+a*6,-26, .27,4.32,.27,ink,1,0,0,1.571);
+      shade(-3,-24,3.6,3.2,-2.34,.86);
+      put(vase,-3,-2.34,-24,1.03,2.18,1.03,0x729f88,7.75);
+      for(let i=0;i<3;i++){
+        let x=-3,y=.17;
+        for(let k=0;k<5;k++){
+          const a=[.81,-.17,-1.12][i]+.29*S(k*1.98+i*23),h=[.81,.83,.69][i],d=.088-k*.013;
+          put(rod,x-S(a)*h/2,y+C(a)*h/2,-24,d,h+.04,d,0x54351d,1,0,0,a);
+          x-=S(a)*h;y+=C(a)*h;
+          if(k<1)continue;
+          const b=a+(k%2?-.85:.87), l=.42+.24*S(i*64+k);
+          put(rod,x-S(b)*l/2,y+C(b)*l/2,-24,.043,l,.043,0x69482d,1,0,0,b);
+          const bx=x-S(b)*l,by=y+C(b)*l;
+          put(frond,x,y,-24,.77,.41,.68,0x4a6a3d,6.7,k*2.7+i,.43,.54);
+          for(let j=0;j<5;j++){
+            const t=j*1.257+i+.43*k;
+            put(smallOrb,bx+.093*S(t),by+.093*C(t),-23.96,.149,.189,.089,i===1?0xf8ded3:0xb42b32,0,0,.39,-t);
+          }
+          put(smallOrb,bx,by,-23.91,.098,.098,.071,0xd68a32);
+        }
+      }
+      for(let s of [-1,1]){
+        for(let i=0;i<6;i++){
+          const x=s*(7+i*3.58),z=-27+i*.34;
+          put(rod,x,5,z,.27,22,.27,0x4d5836,1,0,0,.13*S(i));
+          for(let j=0;j<12;j++){
+            const y=j*1.28-2;
+            put(leaf,x+S(j+i)*1.12-.13*S(i)*(y-5),y,z+.1,2.6,.34,.19,0x55613e,0,0,0,C(j*17+i)*.76)
+          }
+        }
+        for(let x of [10,18])for(let h of [-.25,.4])beam(s*x,h-4,-18,6.7,.5,6.7);
+      }
+    }else if(match){
+      plaque(2,0,8.6,-27,26,3.4);
+      plaque(4,0,4.6,-26,10,2.7);
+      box(0,-1.4,-20,13,5,3,0x173250,9.75);
+      box(0,1.13,-20,13.45,.32,3.4,0xbacbd2,3);
+      plaque(3,0,.55,-18,6,1.36);
+      for(let d of [-1,1]){
+        const X=d*4.76;
+        shade(X,-19.7,2.2,1.58,1.31,.65);
+        put(bone,X,1.406,-19.7,1.32,.218,.9,0x1b2938,3);
+        put(rod,X,2.09,-19.7,.062,1.32,.062,0x29333b,3);
+        put(rod,X-.342*d,2.985,-19.7,.066,.858,.066,0x313b48,3,0,0,d*.96);
+        put(orb,X-.754*d,3.276,-19.7,.295,.61,.295,0x252936,9.625,0,0,d*.96);
+        put(turned,X-.587*d,3.16,-19.7,.145,.066,.145,0xe85328,4,0,0,d*.96);
+        put(bone,X-d*2.56,1.346,-19.84,2.35,.097,2.46,0xf2f0db,8.25,-d*.11);
+        put(rod,X-d*2.06,1.46,-19.63,.092,1.81,.092,0x164379,3,d*.42,0,1.57);
+      }
+      for(const s of [-1,1]){
+        for(let r=0;r<4;r++){
+          const z=-24+r*5.34,y=-.85-r*2.36;
+          box(s*18,y-(y-floor)*.5,z,21,y-floor,5.35,0x24354e,9.75);
+          box(s*18,y-.12,z+2.67,20.96,.19,.05,0x637887,3);
+          for(let i=0;i<5;i++)box(s*(9.52+i*4.17),y-.12,z+2.71,1.52,.09,.04,0xcbe7e3,4);
+          for(let i=0;i<5;i++)chair(s*(9.52+i*4.17),z,y);
+        }
+        for(let j=0;j<4;j++){
+          let x=s*(4+j*6);
+          put(rod,x,11,-18,1.63,1.75,1.63,0x1a2232,3,0,-.73);
+          put(orb,x,10.35,-17.4,1.51,.3,1.51,0xeeffff,4,0,-.73);
+          box(x,10.36,-24,4.6,.23,.53,0xd7f2ff,4)
+        }
+      }
+    }else{
+      plaque(1,0,7.2,-27,15,3.9);
+      for(let i=-3;i<=3;i++){
+        const x=i*7;
+        for(let d of [-1,1])for(let a of [-1,1])box(x+d*1.2,3+a*1.2,-27,.18,3.49,.29,oak,1,0,0,-d*a*.785);
+      }
+      for(let s of [-1,1]){
+        for(let j=0;j<2;j++){
+          let x=s*(10+j*8.5);
+          chair(x,-22,floor);chair(x,-8,floor);
+          shade(x,-15,9,10,floor+.05);
+          put(turned,x,-5.1,-15,1.16,7.8,1.16,oak,1);
+          put(turned,x,-8.79,-15,4.22,.41,4.22,oak,1);
+          put(turned,x,-1.46,-15,5.62,.27,5.62,ink,1);
+          put(turned,x,-1,-15,7.7,.7,7.7,oak,1);
+          shade(x,-15,4.6,4.6,-.637,.76);
+          put(hoop,x,-.91,-15,7.79,.91,7.79,gold,3);
+          for(let i=0;i<3;i++){
+            put(turned,x,-.29+i*.73,-15,3.35,.73,3.35,0xc38442,7.25);
+            put(hoop,x,.09+i*.73,-15,3.49,1,3.49,0x89552a,1)
+          }
+          put(turned,x,1.54,-15,3.08,.04,3.08,0xf7e6b9,7.625);
+          for(let i=0;i<5;i++){
+            const X=x+C(i*1.257),Z=-15+S(i*1.257);
+            shade(X,Z,1.4,1.33,1.568,.8);
+            put(bun,X,1.56,Z,1.04,.93+.057*C(i*23),1.04,0xf9eedb,7.625,i*3.3);
+          }
+          for(let i=0;i<4;i++){
+            let a=i*1.57+.6;
+            shade(x+C(a)*2.7,-15+S(a)*2.7,1.88,1.88,-.632,.74);
+            put(cup,x+C(a)*2.7,-.09,-15+S(a)*2.7,1.42,1.3,1.42,0xd9e2cf,6.75);
+            put(turned,x+C(a)*2.7,.261,-15+S(a)*2.7,1.29,.017,1.29,0x82411b,6.875);
+            put(hoop,x+C(a)*2.7,.23,-15+S(a)*2.7,1.43,.81,1.43,0x285077,3)
+          }
+        }
+      }
+      for(let i=-2;i<=2;i++){
+        put(orb,i*3,5,-22,1.27,1.46,1.27,0xff7744,4);
+        beam(i*3,8,-22,.06,5,.06)
+      }
+    }
+  }
+
+  function teahouse(t,narrow){
+    const tw=game===3,hk=game===4,sc=game===5;
+    const mask=wallMask(),[lx,ly,lz]=lamps(true,narrow),timber=sc?0xb48542:0x673524;
+    const beam=(x,y,z,w,h,d)=>box(x,y,z,w,h,d,timber,1);
+    const cane=(x,y,z,h,d=.26)=>{
+      put(rod,x,y,z,d,h,d,timber,1);
+      if(sc&&d>.2)for(let k=-1;k<2;k++)put(rod,x,y+k*h*.32,z,d*1.16,.085,d*1.16,0x80552c,1);
+    };
+    const lantern=(x,y,z,u)=>{
+      put(rod,x,y+4,z,.08,8,.08,ink);
+      put(paper,x,y,z,u,u,u,0xff4f12,4);
+      for(const s of [-1,1]){
+        put(rod,x,y+s*u*1.06,z,.94*u,.2*u,.94*u,ink,1);
+        put(rod,x,y+s*u,z,u,.045*u,u,gold,3);
+      }
+      for(let i=-2;i<=2;i++)box(x+i*.074,y-u*1.48,z,.06,.79*u,.05,0xc33c17,1,0,0,i*.04)
+    };
+    box(0,-8.26,0,70,.5,70,sc?0x716655:hk?0x326458:0x7e5742,sc?6.5:9.5);
+    shade(0,0,35,35,-7.98,.92);
+    for(let s of [-1,1]){
+      if(!(mask&(s===1?1:2))){
+        box(30*s,6,0,.42,32,61,hk?0x266457:0x633d28,6.5);
+        for(let k=-5;k<=5;k++){
+          beam(29*s,6,k*5.5,.8,30,.95);
+          for(let r=0;r<4;r++)beam(29*s,1+r*2.7,k*5.5,.9,.17,5.5);
+        }
+      }
+      if(!(mask&(s===1?4:8))){
+        box(0,5,s*33,68,33,.5,sc?0xc7c59e:0x13273e,sc?4:0);
+        if(!sc)for(let j=-11;j<=11;j++){
+          const h=10+9*S(j*43+4),x=j*2.76;
+          box(x,h*.5-6,s*32,2.66,h+4,1,j%2?0x253747:0x1d2f38);
+          for(let k=0;k<h;k+=1.32)for(let a=0;a<3;a++)
+            if(C(j*354+k*56+a*9)>.36)box(x-.8+a*.8,k-5,s*31.43,.36,.48,.09,a?0xeac484:0x93b7bd,4);
+        }
+        for(let r=0;r<19;r++)for(let j=-10;j<=10;j++){
+          const x=(j+(!hk&&r%2?.5:0))*3;
+          if(r>=7&&r<15&&Math.abs(x)<(hk?18:13))continue;
+          box(x,r*1.33-7.32,s*27.8,2.94,1.27,.56,hk?(j%2?0x27664d:0x397861):tw?(j%3?0xa2442c:0x853620):0x51574f,hk?3:6.5);
+        }
+        for(let a=-3;a<=3;a++)beam(a*6,5,s*26.8,.45,26,.8);
+        for(let y of [1.38,12.32])beam(0,y,s*26.4,61,.61,.88);
+        if(hk)for(let j=0;j<13;j++)box(0,12-j*.62,s*26,36,.16,.93,oak,1,0,.41);
+      }
+    }
+    if(!(mask&8)){
+      for(let s of [-1,1]){
+        if(!hk){
+          for(let j=0;j<3;j++){
+            const x=s*(15+j*3.4),z=-22+j*9;
+            put(rod,x,3,z,1.45,22,1.45,tw?0x8c3322:oak,1);
+            for(let y of [-7,10,11])box(x,y,z,2.14,.82,2.14,0x463b31,6.5);
+            beam(x,12,z,1.3,1.3,13);
+          }
+          for(let j=0;j<6;j++){
+            const x=s*(11+j*.51)+(sc?s*2:0);
+            put(rod,x,6,-25,.46,17,.53,oak,1,0,0,s*(.7-j*.15));
+            if(tw)beam(x,9,-24.3,.046,6+j*.86,.06);
+          }
+          for(let j=0;j<92;j++){
+            const x=s*(11+7*S(j*183)),y=11+3*C(j*4)+2*S(j*17)+(sc?S(j*2):0);
+            put(frond,x,y,-23+C(j)*2,1.88,.82,2.71,[0x35462c,0x466336,0x939749][j%3],6.7,j,.3,S(j)*.84);
+          }
+          lantern(s*lx,ly,lz,1.56);
+          for(let j=0;j<3;j++)lantern(s*(5+4*j),8.4+S(j),-24,tw?1:.65)
+        }else{
+          for(let k=0;k<2;k++){
+            const x=s*(11+k*9);
+            beam(x,9.72,-15,.055,8,.055);
+            box(x,8.4,-15,7.3,.64,.82,ink,3);
+            put(rod,x,8.1,-14.55,.36,6.92,.36,0xefe6b4,4,0,0,1.57);
+          }
+          const x=s*15;
+          put(rod,x,10,-8,.2,8,.2,ink,3);
+          put(orb,x,6.2,-8,1.6,.86,1.6,0x98a794,3);
+          for(let j=0;j<3;j++){
+            const a=j*2.094+t*1.21;
+            box(x+C(a)*2.4,6.3,-8-S(a)*2.4,4.5,.18,1.36,0xadc2aa,3,a,.22);
+          }
+        }
+      }
+      const y=hk?7.2:8.13,z=hk?-17:-19;
+      box(0,y,z,14,3.89,.54,oak,1);
+      box(0,y,z+.31,13.58,3.51,.17,gold,3);
+      box(0,y,z+.42,13.34,3.24,.09,Math.round((game+3)*25.5)<<16,9.25);
+    }
+    for(const s of [-1,1])for(let j=0;j<3;j++){
+      const x=s*(16.2+j*1.8+(hk?.65:0)),z=-11+j*12,y=-1-(j===1?.8:0);
+      if((s<0&&j===2)||(s>0&&j===1))continue;
+      shade(x,z,12,12,-7.96,.9);
+      for(let a of [-1,1])for(let b of [-1,1])cane(x+a*2.7,(y-8.15)/2,z+b*2.5,8+y-.15,.51);
+      if(sc)for(let k=-10;k<=10;k++){
+        put(rod,x+k*.36,y,z,.39,7,.39,timber,6.6,0,1.57);
+        put(rod,x+k*.36,y,z+S(2*k)*2.37,.418,.089,.418,0x936c31,1,0,1.57);
+      }
+      else box(x,y,z,8,.48,7,hk?0xe4daaf:oak,hk?3:1);
+      beam(x,y-.45,z+3.4,7.9,.72,.29);
+      for(let k of [-1,1]){
+        const cz=z+k*5.7;
+        shade(x,cz,6,6,-7.98);
+        for(let a of [-1,1]){
+          cane(x+a*1.8,-3.9,cz+k*1.65,8.2);
+          cane(x+a*1.8,-6,cz-k*1.65,4);
+        }
+        if(hk){
+          put(bone,x,-4,cz,4.13,.63,3.96,0xa04830,9.625);
+          put(bone,x,-1.65,cz+k*1.65,4.18,3.81,.55,0x802f20,9.625,0,k*.066);
+          for(let j=-2;j<=2;j++)put(bone,x+j*.78,-1.65,cz+k*1.65,.82,3.59,.68,0x9b462b,9.625,0,k*.066);
+        }else if(tw){
+          for(let j=0;j<3;j++)put(bone,x,-.19-j*1.02,cz+k*1.65,4,.57,.39,timber,1);
+          put(bone,x,-4,cz,4,.43,3.72,timber,1);
+        }else{
+          for(let a=-4;a<=4;a++)cane(x+a*.4,-2,cz+k*1.65,4,.19);
+          put(rod,x,.12,cz+k*1.65,.41,4.14,.41,timber,6.6,0,0,1.57);
+          put(bone,x,-4,cz,4,.36,3.72,timber,9.75);
+          for(let a of [-1,1])put(rod,x+a*1.8,-6,cz,.19,3.44,.19,timber,6.6,0,1.57);
+        }
+      }
+      for(let a of [-1,1]){
+        if(j===1&&a===1)continue;
+        const X=x+2.13*a;
+        shade(X,z+1.4,3.3,3,y+.27);
+        put(turned,X,y+.325,z+1.4,2.31,.17,2.31,0xf6e6bf,6.75);
+        shade(X,z+1.4,1.6,1.5,y+.417,.65);
+        if(hk&&a===s){
+          put(orb,X,y+.96,z+1.4,2.19,1.16,2.17,0xd78a31,7.5);
+
+        }else{
+          put(cup,X,y+1.185,z+1.4,1.71,1.81,1.71,0xffedcf,6.75);
+          put(hoop,X,y+1.58,z+1.4,1.69,1,1.69,0x285575,3);
+          put(turned,X,y+1.676,z+1.4,1.53,.02,1.53,hk?0xb96822:0x794324,6.875);
+          if(hk)put(hoop,X+.83*a,y+1.11,z+1.4,1.02,2.36,.91,0xffedcf,6.75,0,1.57);
+          if(tw)for(let k=0;k<2;k++)put(hoop,X-.1,y+.25,z+1.4,2.61+k*.02,.36,2.51+k*.04,0x6e361d,1);
+          if(sc)put(lid,X,y+1.87,z+1.4,1.6,.91,1.6,0xfdecd6,6.75);
+        }
+      }
+      if(sc&&j===0){
+        put(bowl,x,y+.25,z-1,3.65,2.66,3.65,0xa26532,3);
+        put(turned,x,y+1.87,z-1,3.27,.08,3.27,0x9c5420,6.875);
+        for(let a=0;a<6;a++){
+          const p=(t*.36+a*.167)%1;
+          put(plane,x+S(a*2+p*3)*.81,y+2+p*3,z-1,2+p,1,2+p*3,0xc3bca5,8,0,1.57)
+        }
+      }else if(tw&&j!==1){
+        shade(x,z-1,3.9,3.7,y+.25,.89);
+        put(hoop,x-1.32,y+1.57,z-1,1.64,4.62,1.91,0x693220,1,0,1.57);
+        put(orb,x,y+1.38,z-1,2.9,2.26,2.9,0x77402e,1);
+        put(lid,x,y+2.5,z-1,1.88,1.3,1.88,0x633627,3);
+        put(spout,x+1,y+1.2,z-1,2,2.42,2,0x754331,3,0,0,-.89);
+      }
+    }
   }
   function roomModel(t, game, narrow) {
+    if(game){
+      const mask=wallMask();
+      for(let s of [-1,1]){
+       if(!(mask&(s>0?4:8)))box(0,6,s*33,67,42,.32,0xffffff,5.75);
+       if(!(mask&(s>0?1:2))){
+         box(s*33,6,0,.32,42,67,[0xb9a782,0x79331a,0x1d3650,0x893821,0x1a564d,0x64625a][region],8.5);
+         const post=[0x51321c,0x7f3619,0x203753,0x942e18,0x274d44,0x624022][region];
+         for(let j=-4;j<5;j++)box(s*32.47,6,j*7.3,.74,35,.67,post,region===2||region===4?3:1);
+         for(const y of [-5,-4.4,9.8,10.55])box(s*32.23,y,0,.47,.43,66,post,region===2||region===4?3:1);
+       }
+      }
+      building=true;
+      if(region>=3)teahouse(t,narrow);else venue(narrow);
+      building=false;
+      return
+    }
     const mask = game ? wallMask() : 0;
     const quick = moving || program === glide;
     if (mask & 8) lamps(game, narrow);
@@ -1775,10 +2409,11 @@ void ENTRY(){
     box(0, 0, -68, 240, 124, 0.1, 0xffffff, 5);
   }
   function board() {
-    // 一单位约四厘米，桌面距地 75 厘米。
-    box(0, -0.052, 0, 20.2, 0.1, 20.2, M.san?0x175c53:M.chi?0x243d58:0x566338, 2);
+    const oak=finishes[game],gold=[0xb69c72,0xdba652,0xb8cbda,0xd48345,0xe3eace,0xa37227][game];
+    // 榻榻米矮桌与茶馆高桌共用牌河的有效面积。
+    box(0, -0.052, 0, 20.2, 0.1, 20.2, baize[game], 2);
     for(const sign of [-1,1]){
-      const brass=M.chi?0x9bacbf:0xd0ac6c;
+      const brass=gold;if(game!==2&&game!==4)continue;
       for(const j of [-1,1]){
         box(sign*5.22,.018,j*3.24,4.78,.018,.047,brass,3);
         box(sign*2.79,.018,j*2.47,.047,.018,2,brass,3);
@@ -1792,14 +2427,53 @@ void ENTRY(){
       function rim(r, y, w, h, d, c, m) {
         box(S(a) * r, y, C(a) * r, w, h, d, c, m, a);
       }
-      rim(10.4, 0.01, 21.54, 0.39, 0.72, oak, 1);
-      if (moving) {
-        rim(10.09, 0.198, 20.26, 0.045, 0.14, 0xad8244, 3);
-      } else {
-        rim(10.09, 0.198, 20.26, 0.045, 0.065, gold, 3);
-        rim(10.68, 0.199, 21.39, 0.023, 0.032, gold, 3);
-        rim(9.77, 0.003, 19.54, 0.012, 0.059, 0xcca867, 3);
-        rim(9.66, 0.003, 19.33, 0.011, 0.036, 0xcca867, 3);
+      const trim=(along,r,y,w,h,d,tint,m,mesh=block)=>{
+        const [x,z]=place(i,along,r);
+        put(mesh,x,y,z,w,h,d,tint,m,a);
+      };
+      if(game===5){
+        for(let u of [-1,1]){
+          const r=10.37+.19*u;
+          trim(0,r,.09,21.5,.32,.35,oak,1,rail);
+          put(rod,S(a)*r,.11,C(a)*r,.39,21.42,.39,oak,6.6,a,0,1.571);
+          for(let k=-2;k<=2;k++){
+            const [x,z]=place(i,k*3.75+.28*S(k*31+u+i),r);
+            put(rod,x,.11,z,.412,.095,.412,0x704827,1,a,0,1.571);
+          }
+        }
+      }else trim(0,10.4,.01,21.54,.39,.72,oak,1,rail);
+      switch(game){
+        case 0:
+          rim(10.56,.206,20.64,.012,.025,0x180d09,1);
+          for(const s of [-1,1])trim(s*8.42,10.26,.208,1.42,.013,.116,0xae6939,1);
+          break;
+        case 1:
+          for(let k=-1;k<=1;k++)rim(10.41+.215*k,.207,20.43,.011,.046,k?gold:jade,3);
+          for(const s of [-1,1])trim(s*9.63,10.41,.223,.52,.068,.49,jade,3,bone);
+          break;
+        case 2:
+          for(let j=-6;j<=6;j++)rim(10.42+j*.036,.209,20,.012,.022,0x536b83,3);
+          for(let j=-7;j<=7;j++)trim(j*1.16,10.2,.222,.047,.02,j%4?.147:.32,0xd8e5ec,3);
+          break;
+        case 3:
+          for(let j=0;j<3;j++)rim(10.82,-.14-j*.17,21.6,.06,.08,0xb44622,1);
+          for(const s of [-1,1])for(let j=0;j<4;j++){
+            trim(s*(9.53-j*.53),10.4,.223,.36,.035,.314,j%2?0x9a2616:gold,j%2?1:3,bone);
+          }
+          break;
+        case 4:
+          rim(10.78,.07,21.6,.29,.12,0xc6d5db,3);
+          rim(10.42,.206,20.66,.012,.33,0xe8e3bb,6.75);
+          for(let j=-8;j<=8;j++)trim(j*1.21,10.42,.218,.032,.01,.341,0x567160,3);
+          break;
+      }
+      if(game!==5){
+        rim(10.18,.205,20.26,.022,.043,gold,3);
+        if(game===1||game===3)rim(10.62,.206,21.1,.019,.032,gold,3);
+      }
+      if(game===2||game===4){
+        rim(9.77,.003,19.54,.012,.059,gold,3);
+        rim(9.66,.003,19.33,.011,.036,gold,3);
       }
       if (!moving) {
         rim(10.81, -0.24, 21.62, 0.15, 0.14, ink, 1);
@@ -1810,15 +2484,15 @@ void ENTRY(){
       rim(10.87, -0.58, 21.74, 0.15, 0.035, 0xad7242, 3);
       box(
         S(a + 0.785) * 13.75,
-        -9.65,
+        M.san?-3.4:-9.65,
         C(a + 0.785) * 13.75,
         1.28,
-        18.2,
+        M.san?5.7:18.2,
         1.28,
         oak,
         1,
       );
-      for (let k = 0; k < (moving ? 1 : 3); k++)
+      for (let k = 0; k < (game===1?3:game===3?1:0); k++)
         put(
           hoop,
           S(a + 0.785) * 12.88,
@@ -1836,8 +2510,8 @@ void ENTRY(){
     const narrow = ratio < 1,
       span = narrow ? 6.55 : Math.max(17, ratio * 11.5);
     const tilt = narrow ? 0.21 : 0.176;
-    const x = narrow ? 0 : -3.18,
-      u = narrow ? 1.13 : 2.09;
+    const x = 0,
+      u = narrow ? 1.17 : 1.78;
     const sec = window.reel ?? 8;
     function ease(start, len) {
       const k = clip((sec - start) / len);
@@ -1858,8 +2532,8 @@ void ENTRY(){
     const settle=ease(5.65,2.25), focus=1-settle;
     const w=span*settle+focus*(narrow?5.25:14.45);
     camera(
-      narrow ? 0 : 1.35-2.35*focus,
-      narrow ? (-1.1-Math.max(0,(790-innerHeight)*.011))*settle+2.65*focus : 1.72+1.16*focus,
+      -1.0*focus,
+      narrow ? -1.95*settle+2.65*focus : 1.17+1.16*focus,
       0, orbitState.y+S(t*.28)*.027-.115*focus,
       tilt+orbitState.x-.068*focus,w,w/ratio,13/orbitState.zoom,
     );
@@ -1878,7 +2552,7 @@ void ENTRY(){
           ? Math.abs(S(drop * 18)) * Math.exp(-drop * 10) * 0.15
           : 0;
       piece(
-        [31, 18, 32][i + 1],
+        trips[region][4][i+1],
         x + i * ((i < 0 ? 1.25 : 1.15) + lift * 0.9) * u,
         (0.663 + lift * (i?.55:.23) + bounce) * u,
         Math.abs(i) * -0.68,
@@ -1891,6 +2565,34 @@ void ENTRY(){
     }
     for(const z of [1.65,1.75])
       box(0,.017,z,28,.009,.025,0xc79951,3);
+    if(region===1)for(const side of [-1,1]){
+      const x=side*(narrow?3.24:4.35);
+      put(rod,x,1.16,-2,1.44,2.32,1.44,oak,1);
+      for(let k=0;k<4;k++){
+        put(rod,x,2.3+k*.44,-2,1.52,.42,1.52,0xb67832,1);
+        put(hoop,x,2.4+k*.44,-2,1.61,.45,1.61,0xc79752,1);
+      }
+      for(let k=-1;k<=1;k++)put(orb,x+k*.42,4.12,-2,.55,.47,.64,0xf6dca5);
+    }
+    if(region===2)for(const side of [-1,1]){
+      const x=side*(narrow?3.1:4.36);
+      box(x,3.4,-2,1.22,6.8,.19,0x1a385b,2);
+      for(const a of [-1,1])box(x+a*.56,3.4,-1.88,.044,6.8,.05,gold,3);
+      for(let i=0;i<3;i++)box(x,2+i*.38,-1.84,.74,.12,.04,gold,3,0,0,side*.4);
+      put(hoop,x,4.26,-1.78,.93,.72,.93,gold,3,0,1.57);
+    }
+    if(region===3||region===5)for(const a of [-1,1]){
+      const X=a*(narrow?3.37:4.79),Y=narrow?2.95:4.12;
+      put(paper,X,Y,-3,.72,.72,.72,0xff5533,4);
+      box(X,Y+2,-3,.04,3,.04,ink);
+      put(rod,X,Y-.82,-3,.6,.18,.6,ink);
+    }
+    if(region===5)for(const side of [-1,1])for(let k=0;k<3;k++){
+      const X=side*(narrow?3.18:4.21)+k*.23;
+      put(rod,X,3,-2,.18,7,.18,0x5a7439,1,0,0,.053*k);
+      for(let r=0;r<5;r++)put(leaf,X+S(r)*.32,1+r*.76,-1.75,1.04,.21,.12,0x7b983a,0,0,.23,C(r)*.75)
+    }
+    if(region===4)for(let k=0;k<16;k++)box(0,k*.43,-5,15,.096,.53,oak,1,0,.54);
     roomModel(t, false, narrow);
   }
   function place(i, x, z) {
@@ -1921,11 +2623,11 @@ void ENTRY(){
       // 只缓存世界坐标实例，每个角度仍重新投影并做深度测试。
       if (
         !sceneCache ||
-        sceneCache.narrow !== narrow ||
+        sceneCache.mode !== game || sceneCache.narrow !== narrow ||
         sceneCache.mask !== wallMask()
       ) {
         roomModel(0, true, narrow);
-        sceneCache = {
+        sceneCache = {mode:game,
           narrow,
           mask: wallMask(),
           data: groups.map((g) => g.data.slice(0, g.num * 16)),
@@ -1992,18 +2694,18 @@ void ENTRY(){
     const usable = h - handHeight(w,h);
     // 拉远桌面镜头并缩小投影宽度，放大远端牌，同时保留两侧桌角。
     const orbitScale = (1+.31*Math.abs(S(2*y)))/zoom;
-    const width = Math.max(21.35, (narrow ? 17 : 14.85)*w/usable)*orbitScale;
-    const center = usable*(narrow ? .55 : .5);
-    const pitch = clip((narrow ? 1.18 : .735)+x,.17,1.54);
+    const width = Math.max(23.3, (narrow ? 17 : 17.3)*w/usable)*orbitScale;
+    const center = usable*(narrow ? .58 : .572);
+    const pitch = clip((narrow ? .65 : .55)+x,.17,1.54);
     const disc=$(".left");
-    disc.style.top=(center-(narrow?.13:.46)*w/width)+"px";
+    disc.style.top=(center-(narrow?.34:.46)*w/width)+"px";
     disc.style.setProperty("--unit",w/width+"px");
     disc.hidden=!!(Math.abs(x)+Math.abs(y)>.19);
-    if(!disc.hidden)disc.style.transform="scale("+Math.min(1,5.3*w/width/disc.offsetWidth)+")";
+    if(!disc.hidden)disc.style.transform="scale("+Math.min(1,(narrow?4.56:h<460?5.3:4.54)*w/width/disc.offsetWidth)+")";
     let flying;
-    const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,78,0,1-2*(center+dy)/h);
-    const roomWidth = Math.max(28, (narrow ? 24 : 27.4)*w/usable)*orbitScale;
-    camera(0,0,0,y,clip((narrow ? .33 : .321)+x,.17,1.54),roomWidth,roomWidth/ratio,44,0,1-2*(center-(narrow ? 3 : 3.2)*w/roomWidth)/h);
+    const setTableCamera = (dy = recoil) => camera(0,0,0,y,pitch,width,width/ratio,53,0,1-2*(center+dy)/h);
+    const roomWidth = Math.max(28, (narrow ? 24 : 23.6)*w/usable)*orbitScale;
+    camera(0,0,0,y,clip((narrow ? .22 : .145)+x,.17,1.54),roomWidth,roomWidth/ratio,44,0,1-2*(center-(narrow ? 5 : 3.1)*w/roomWidth)/h);
     gl.uniform4f(loc("framing"),1/99,-1/53,.56,.64-7/53);
     if (lightLayer && lightLayer.isConnected) {
       function project(X,Y,Z) {
@@ -2011,7 +2713,7 @@ void ENTRY(){
         const k = w / roomWidth * dist / (dist-b[6]*X-b[7]*Y-b[8]*Z);
         return [w/2+k*(b[0]*X+b[1]*Y+b[2]*Z), h*(1-dy)/2-k*(b[3]*X+b[4]*Y+b[5]*Z),k];
       }
-      lanterns = [-1,1].map(s => narrow ? project(s*10.15,8.8,-15) : project(s*12,9,-13.25));
+      lanterns = M.chi||game===4?[]:[-1,1].map(s => narrow ? project(s*10.15,8.8,-15) : project(s*12,9,-13.25));
     }
     backdrop(
       t,
@@ -2035,6 +2737,7 @@ void ENTRY(){
       program = simple;
       gl.useProgram(program);
       gl.uniform1i(loc("reed"), 5);
+      finishLight();
       gl.uniform1f(loc("time"), t);
       lamps(true, narrow);
       setTableCamera();
@@ -2066,7 +2769,7 @@ void ENTRY(){
         const hand = M.h[i],
           river = M.river[i];
         const left = Math.floor(
-          ((M.mode === "deal" && !deal ? (M.san?108:M.chi?144:136) : M.w.length) + 3 - i) / 4,
+          ((M.mode === "deal" && !deal ? (trips[game][3]) : M.w.length) + 3 - i) / 4,
         );
         // 在各家局部坐标中旋转整圈，右端向桌心偏移。
         const angle = 0, stacks = Math.ceil(left / 2);
@@ -2093,7 +2796,7 @@ void ENTRY(){
         const step = .856, edge = 8.02;
         if (i && (!M.mode.startsWith("deal") || deal)) {
           hand.forEach((_, k) => {
-            const pos = !sets.length ? (k - 6) * step
+            const pos = !sets.length ? (k - (game===3?7.5:6)) * step
               : i === 1 ? edge - (hand.length - k - .5) * step
               : (k + .5) * step - edge;
             let [x, z, a] = place(side, pos, 9.18);
@@ -2228,6 +2931,7 @@ void ENTRY(){
     lastDraw = 0,
     frames = 0;
   function rack(now, w, h, result, extra = 0) {
+    const oak=finishes[game],rowSize=game===3?9:7;
     let tiles = result ? result.faces : M.h[0],
       n = tiles.length;
     const big = !result && orbitState.large && w < 700 && innerHeight > w;
@@ -2242,7 +2946,7 @@ void ENTRY(){
     let span = result
       ? Math.max(5, n * 1.12)
       : big
-        ? Math.max(8.52, w/Math.min(.526*w,canvas.clientHeight*.31)*3.92)*1.51
+        ? Math.max(game===3?10.4:8.52, w/Math.min(.526*w,canvas.clientHeight*.31)*3.92)*1.51
         : Math.max(16.1, w/Math.min(.18*w,canvas.clientHeight*.264)*2.33) * (innerWidth<950 ? 1.52 : 1.71);
     let zoom = result ? result.zoom : clip(orbitState.zoom, 0.91, 1.021);
     let dist = (result ? 39 : big ? 12 : 21) / zoom;
@@ -2260,15 +2964,23 @@ void ENTRY(){
     );
     if (!result) {
       box(0, -0.25, 0, 60, 0.49, 5.2, oak, 1);
-      box(0, -0.01, 0, 60, 0.034, 2.86, 0x15453b, 2);
-      const length=Math.min(big?7:14,n)*1.04+1;
+      box(0, -0.01, 0, 60, 0.034, 2.86, baize[game], 2);
+      const length=Math.min(big?rowSize:17,n)*1.04+1;
       box(0,-.036,.15,length,.082,1.86,oak,1);
-      box(0,.041,1.02,length,.108,.15,oak,1);
-      box(0,.097,1.03,length-.12,.006,.018,gold,3);
-      box(0, 0.018, 1.28, 60, 0.028, 0.035, gold, 3);
-      if (big && n > 7) {
+      if(game===5)put(rod,0,.04,1.02,.18,length,.18,oak,1,0,0,1.571);
+      else put(lip,0,.041,1.02,length,.108,.15,oak,game===2||game===4?3:1);
+      if(game===2)for(let j=1;j<n;j++){
+        const x=(j-n*.5)*1.037;
+        if(Math.abs(x)<length*.48)box(x,.099,1.02,.025,.009,.155,0xc8d2de,3);
+      }
+      if(game===4)box(0,.075,1.116,length,.029,.056,0xeaddb3,6.75);
+      if(game===5)for(let j=-1;j<=1;j++)put(rod,length*j*.331,.04,1.02,.19,.068,.19,0x6d4d29,1,0,0,1.571);
+      if(game===1||game===3)for(let s of [-1,1])put(bone,s*(length/2-.18),.11,.3,.28,.23,1.6,game===1?jade:gold,3);
+      if(game===1||game===3)box(0,.097,1.03,length-.12,.006,.018,gold,3);
+      if(game!==5)box(0,.018,1.28,length,.028,.035,game===0?ink:gold,game===0?1:3);
+      if (big && n > rowSize) {
         box(0, 0.6, -1.46, 11, 1.19, 1.53, oak, 1);
-        box(0, 1.21, -1.46, 11, 0.04, 1.46, 0x215444, 2);
+        box(0, 1.21, -1.46, 11, 0.04, 1.46, baize[game], 2);
       }
       hits = [];
     }
@@ -2286,8 +2998,8 @@ void ENTRY(){
         z = 0;
       let base = 0;
       if (big) {
-        x = ((k % 7) - (Math.min(7, n) - 1) / 2) * 1.045;
-        if (k < 7 && n > 7) {
+        x = ((k % rowSize) - (Math.min(rowSize, n) - 1) / 2) * 1.045;
+        if (k < rowSize && n > rowSize) {
           base = 1.24;
           y += base;
           z = -1.42;
@@ -2432,7 +3144,7 @@ void ENTRY(){
     pen.font = "118px brush,serif";
     pen.textBaseline = "middle";
     pen.textAlign = "center";
-    [..."云间雀舍"].forEach((v, i) => pen.fillText(v, i * 128 + 64, 68, 124));
+    [..."云雀牌局"].forEach((v, i) => pen.fillText(v, i * 128 + 64, 68, 124));
     const raw = pen.getImageData(0, 0, 512, 136).data;
     strokes = [];
     for (let y = 0; y < c.height; y++) {
@@ -2498,12 +3210,31 @@ void ENTRY(){
   // 同一动作内只重画活动牌。底图含牌架，切换视角、选牌或改变牌序后立即失效。
   const frozen = gl.createFramebuffer(), plate = gl.createRenderbuffer();
   let overlay, stamp, previousCue, extent;
+  function finishLight() {
+    gl.uniform1i(loc("hallId"),region);
+    gl.uniform3fv(loc("dye"),[[.71,.56,.37],[.19,.47,.30],[.21,.42,.72],[.74,.22,.12],[.09,.52,.48],[.84,.64,.32]][region]);
+    gl.uniform3fv(loc("lightKey"),[[1,.99,.95],[1.1,.96,.84],[.94,1,1.12],[1.13,.91,.81],[.91,1.06,1],[1.06,1.03,.9]][region]);
+  }
   function render(now) {
+    // 大厅采用不透明的六馆预览，只有赏牌和牌局会透出三维舞台。
+    if (!page && !document.body.classList.contains("inspect") && $(".atlas")) {
+      if(canvas.style.visibility!=="hidden"){
+        canvas.style.visibility="hidden";
+        saved="";
+        previous="";
+        previousCue=null;
+        sceneryTris=0;
+      }
+      tris=0;
+      frames++;
+      return;
+    }
+    if(canvas.style.visibility==="hidden")canvas.style.removeProperty("visibility");
     let w = innerWidth,
       h = canvas.clientHeight,
       ratio = w / h;
     const pose = [orbitState.x, orbitState.y, orbitState.zoom].join();
-    const changed = pose !== previous;
+    const changed = previous !== "" && pose !== previous;
     previous = pose;
     moving = !!page && economy && changed && !modal.open;
     if (moving) {
@@ -2564,12 +3295,17 @@ void ENTRY(){
     tickCues(now);
     paintLight(canvas, handHeight(w,h), software);
     let t = quietView.matches ? 0 : now / 1000;
+    const target=page?region+1:0;
+    if(projected!==target&&houses[target].naturalWidth){projectHouse(houses[target]);projected=target;saved=""}
+    gl.uniform1i(loc("house"),15);
+    finishLight();
     gl.uniform1f(loc("time"), t);
     gl.uniform2f(loc("size"), W, H);
     if (!page && (window.reel ?? 8) > 6 && $("#plaque"))
       plaque($("#plaque"), t, W, H);
     let res = $("#showTiles");
     if (res && modal.open && !modal.matches(".reveal")) {
+      lamps(true,ratio<1);
       let a = res.clientWidth,
         b = res.clientHeight,
         r = Math.min(W / a, H / b, 2);
@@ -2621,6 +3357,7 @@ void ENTRY(){
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
       gl.useProgram(program = simple);
       gl.uniform1i(loc("reed"),5);
+      finishLight();
       lamps(true,ratio<1);
       overlay();
       flush();
@@ -2670,7 +3407,10 @@ void ENTRY(){
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden || window.loadingSet) return;
-    if (software && !dirty && window.reel == null && (!page || (!cues.length && now-lastDraw < 8500))) return;
+    // 全屏画卷盖住牌桌时避免把软件光栅队列占满。
+    if (software && document.getElementById("verse")) { dirty=true; return; }
+    if(!dirty && !page && canvas.style.visibility==="hidden" && frames>=2)return;
+    if (software && !dirty && window.reel == null && !cues.length && now-lastDraw < (page?8500:4200)) return;
     if (software && !frames) economy = true;
     let dt = now - last;
     last = now;
@@ -2694,10 +3434,37 @@ void ENTRY(){
     lastDraw = now;
     dirty = false;
     render(now);
-    if (software) {
+    if (software && tris) {
       pendingFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
       gl.flush();
     }
+  }
+  // 使用与牌桌相同的世界实例，在相邻座位观察陈设。
+  function detail(now=performance.now()) {
+    if(!page || !houses[game+1].naturalWidth) return false;
+    const [x,y,z,yaw,pitch,width,distance] = [
+      [-3, .97,-23.6,-.25,.083, 15.6,16],
+      [10, .6,-15,.21,.46,12.3,13],
+      [3.32,1.94,-19.68,-.28,.37,7.8,8.2],
+      [16.2,.37,-11,-.23,.38,10.6,11],
+      [16.85,.26,-11,-.28,.42,9.6,9],
+      [16.2,.5,-11,.31,.42,10.8,11],
+    ][game];
+    if(projected!==game+1){projectHouse(houses[game+1]);projected=game+1;saved=""}
+    const W = canvas.width, H = canvas.height;
+    gl.useProgram(program=rich);
+    gl.viewport(0,0,W,H);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(loc("size"),W,H);
+    gl.uniform1f(loc("sweep"),99);
+    gl.uniform1f(loc("time"),now/1000);
+    finishLight();
+    moving=false;
+    tris=0;
+    camera(x,y,z,yaw,pitch,width,width*H/W,distance);
+    roomModel(now/1000,true,false);
+    flush();
+    return true;
   }
   function begin() {
     new MutationObserver(() => (dirty = true)).observe(document.body, {
@@ -2720,12 +3487,13 @@ void ENTRY(){
     ok: true,
     begin,
     render,
+    detail,
     ray,
     // 固定按下时的同排牌心，避免被拖起的牌遮住下一格。
     rowCenters(k){
       const {eye,b,w,width,dist}=handView;
-      const large=orbitState.large && w<700 && innerHeight>w;
-      return hits.filter(o=>!large || Math.floor(o.k/7)===Math.floor(k/7)).map(hit=>{
+      const large=orbitState.large && w<700 && innerHeight>w, columns=game===3?9:7;
+      return hits.filter(o=>!large || Math.floor(o.k/columns)===Math.floor(k/columns)).map(hit=>{
         const o=hit.rest||hit, x=o.x-eye[0], y=o.y-eye[1], z=o.z-eye[2];
         const depth=-(x*b[6]+y*b[7]+z*b[8]);
         return {k:o.k,x:w*(.5+(x*b[0]+y*b[1]+z*b[2])*dist/width/depth)};

@@ -15,17 +15,23 @@ function startTable() {
   effect("骰子", null, 835);
   timer = setTimeout(() => {
     effect("发牌");
+    if([3,4].includes(game)&&M.flowers.flat().length){
+      const i=M.flowers.findIndex(f=>f.length);
+      tip(seats[i]+" · 补花 "+M.flowers[i].map(t=>"春夏秋冬梅兰菊竹"[t-34]).join("、"));
+    }
     $(".commands").textContent = "发 牌";
-    timer = setTimeout(() => draw(M.round.dealer), 1020);
+    timer = setTimeout(() => {if(game===5){M.mode="lack";showM()}else draw(M.round.dealer)}, 1020);
   }, 1760);
 }
 function renderTable(cmd, listen, detail="") {
   const { turn, h, open, river, mode, w } = M;
   const deal = mode === "deal";
+  const flowerSeat = M.afterDraw && M.source==="flower-replacement" &&
+    (mode==="play" || mode==="bot") ? turn : -1;
   if(M.san) $(".strip b").textContent="东"+han[M.round.dealer]+" · "+M.round.honba+"本 · 棒"+M.round.pot/1000;
   const bank=i=>{
     const last=M.latest&&M.last?.[0]===i;
-    return '<span class="wind'+(last?' hot':'')+'">'+seats[i][0]+' '+M.round.points[i]+'</span>';
+    return '<span class="wind'+(last?' hot':'')+'">'+seats[i][0]+" "+M.round.points[i]+'</span>';
   };
   const dial='<div>'+(M.san?'东'+han[M.round.dealer]+' · '+M.round.honba+'本':bank(2))+'</div>'+
     '<div>'+bank(M.san?2:3)+(M.san?'':'<strong>余 '+w.length+'</strong>')+bank(1)+'</div>'+
@@ -41,9 +47,9 @@ function renderTable(cmd, listen, detail="") {
           '">' +
           avatar(seats[i]) +
           "<span>" +
-          (seats[i]) +
+          (game===5?seats[i][0]+" · "+(M.out.includes(i)?han[M.out.indexOf(i)]+"胡":!i&&["deal","lack"].includes(mode)?"待定":"缺"+"万筒条"[M.lack[i]]):seats[i]) +
           "<small>" +
-          (M.san?num(M.round.points[i])+"点 · "+h[i].length+"张":h[i].length+"张"+(M.flowers[i].length?" 花×"+M.flowers[i].length:"")) +
+          (i===flowerSeat?'<strong class="petal">补花 · '+"春夏秋冬梅兰菊竹"[M.flowers[i].at(-1)-34]+'</strong> ×'+M.flowers[i].length:M.san?num(M.round.points[i])+"点 · "+h[i].length+"张":h[i].length+"张"+(game===5?" · "+M.round.points[i]+"点":"")+(M.flowers[i].length?" 花×"+M.flowers[i].length:"")) +
           (M.north[i]?" 北×"+M.north[i]:"")+(M.ready[i]?" 立直":"")+
           "</small></span></div>",
       )
@@ -96,7 +102,7 @@ function renderTable(cmd, listen, detail="") {
       if (k != null) pick(+k);
     };
   } else studio.invalidate();
-  if (deal || mode==="reach") {
+  if (deal || mode==="lack" || mode==="reach") {
     $(".tools button:last-child").disabled = true;
     return;
   }
@@ -131,8 +137,9 @@ function renderTable(cmd, listen, detail="") {
 }
 function victory(j, self, caption, onSettle) {
   closeLens(true);
+  
   let faces = j < 0 ? [27, 28, 29, 30] : M.h[j].concat(M.open[j].flat());
-  resultView(faces);
+  resultView(game===5&&j<0?M.h[M.out.at(-1)??0]:faces);
   modal.classList.add("reveal");
   modal.onclose = () => {
     modal.classList.remove("reveal");

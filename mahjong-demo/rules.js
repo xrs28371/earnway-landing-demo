@@ -1,9 +1,9 @@
 const seq = (n) => Array.from({ length: n }, (_, i) => i),
   count = (a, t) => a.filter((x) => x === t).length;
-function win(a) {
+function win(a,pairs=true) {
   if (a.length % 3 !== 2) return 0;
   let c = seq(34).map((t) => count(a, t));
-  if (a.length === 14 && c.every((n) => !(n % 2))) return 4;
+  if (pairs && a.length === 14 && c.every((n) => !(n % 2))) return 4;
   function meld() {
     let i = c.findIndex(Boolean);
     if (i < 0) return true;
@@ -53,8 +53,8 @@ function discard(a) {
   return a.map((t, i) => [score(t), i]).sort((a, b) => a[0] - b[0])[0][1];
 }
 
-const games = ["日式三麻","广东推倒胡","国标麻将"];
-const allowedFace = t => !M.san || t === 0 || t >= 8;
+const games = ["日式三麻","广东推倒胡","国标麻将","台湾麻将","香港麻将","四川麻将"];
+const allowedFace = t => game===5?t<27:!M.san || t === 0 || t >= 8;
 const closedHand = i => M.open[i].every(g => g.closed);
 const jp=t=>t<27?"mps"[Math.floor(t/9)]+(t%9+1):"z"+"1234765"[t-27];
 const cn=t=>t<27?t%9+1+"mps"[Math.floor(t/9)]:"ESWNCFP"[t-27];
@@ -108,6 +108,7 @@ function knittedScore(i,hand,source,lastCopy){
   return {ok:true,qualifying,total:qualifying+n,rows};
 }
 function complete(a){
+  if(game>=3)return win(a,game!==3);
   if(win(a)||M.chi&&knittedPair(a)>=0)return true;
   if(a.length!==14)return false;
   if(M.chi)return Scoring.analyzeMcrHand({concealedTilesBeforeWin:a.slice(0,-1).map(cn),winningTile:cn(a.at(-1)),seatWind:"E",roundWind:"E",event:{source:"discard"}}).ok;
@@ -116,10 +117,11 @@ function complete(a){
 function waits(hand,i=0) {
   if(hand.length%3!==1)return [];
   const seen=hand.concat(M.open[i].flat());
-  return seq(34).filter(t=>allowedFace(t)&&count(seen,t)+(t===30?M.north[i]:0)<4&&complete([...hand,t])&&
+  return seq(34).filter(t=>allowedFace(t)&&!missing(i,t)&&!hand.some(x=>missing(i,x))&&count(seen,t)+(t===30?M.north[i]:0)<4&&complete([...hand,t])&&
     (!M.san||!!Scoring.hule(asHand(i,hand),jp(t)+"+",Scoring.hule_param())));
 }
 function canTake(i,t){
+  if(M.out?.includes(i))return false;
   if(!score(i,[...M.h[i],t],false).ok)return false;
   return !M.san||(!M.passed[i]&&!waits(M.h[i],i).some(x=>M.history[i].includes(x)));
 }
@@ -127,6 +129,7 @@ function indicators(under=false){
   return M.dead.slice(under?5:0,(under?5:0)+1+M.kans);
 }
 function score(i,hand,self){
+  if(game>=3)return regional(i,hand,self);
   const fail={ok:false,total:-1,qualifying:0,rows:[]};
   const a=hand.slice();
   if(self&&hand===M.h[i]&&!i&&M.drawIndex>=0)a.push(a.splice(M.drawIndex,1)[0]);
@@ -205,4 +208,81 @@ function settle(j,self,res){
   if(over&&r.pot){r.points[rank[0]]+=r.pot;r.pot=0}
   M.next=over?null:{...r,dealer:dealer+Number(!repeat),honba:j<0||repeat?r.honba+1:0};
   M.summary={rank,ten,j,self,res,delta:r.points.map((v,i)=>v-M.start[i])};
+}
+
+const suit=t=>Math.floor(t/9), missing=(i,t)=>game===5&&M.lack[i]===suit(t);
+function regional(i,h,self){
+ const groups=M.open[i], all=h.concat(groups.flat()), sc=game===5, tw=game===3;
+ const shape=win(h,!tw);
+ if(!shape||h.length+groups.length*3!==(tw?17:14)||all.some(t=>missing(i,t))||M.out.includes(i))
+   return {ok:false,total:-1,qualifying:0,rows:[]};
+ const rows=[], add=(s,n)=>rows.push([s,n]), suits=new Set(all.filter(x=>x<27).map(suit));
+ const c=seq(34).map(t=>count(h,t));
+ const pong=groups.every(g=>g[0]===g[1])&&c.filter(n=>n===2).length===1&&c.every(n=>!n||n===2||n===3);
+ if(shape===4)add("七对",sc?2:3);
+ else if(pong)add(tw?"碰碰胡":sc?"对对胡":"碰碰胡",tw?4:sc?1:3);
+ if(!suits.size)add("字一色",tw?16:10);
+ if(suits.size===1){
+   if(all.some(t=>t>=27))add("混一色",tw?4:3);
+   else add("清一色",tw?8:sc?2:7);
+ }
+ if(sc){
+   const roots=seq(27).filter(t=>count(all,t)===4);
+   if(!pong&&shape!==4)add("平胡",0);
+   if(roots.length)add("根 × "+roots.length,roots.length);
+ }else{
+   if(closedHand(i))add("门清",1);
+   if(self)add("自摸",1);
+   for(let t=27;t<34;t++)if(count(all,t)>=3&&shape!==4){
+     if(t>=31)add("三元刻 · "+tn(t),1);
+     if(t===27)add("圈风 · 东",1);
+     if(t===27+wind(i))add("门风 · "+tn(t),1);
+   }
+   const flowers=M.flowers[i];
+   if(!tw&&!flowers.length)add("无花",1);
+   for(const f of flowers)if((f-34)%4===wind(i))add("正花 · "+"春夏秋冬梅兰菊竹"[f-34],1);
+   for(const base of [34,38])if(seq(4).every(k=>flowers.includes(base+k)))add(base===34?"四季":"四君子",tw?2:1);
+   if(tw)add("底台",1);
+ }
+ const total=rows.reduce((v,r)=>v+r[1],0);
+ return {ok:game!==4||total>=3,total,qualifying:total,rows};
+}
+function weakSuit(a){
+ return [0,1,2].sort((s,t)=>a.filter(x=>suit(x)===s).length-a.filter(x=>suit(x)===t).length)[0];
+}
+function decide(s){
+ if(M.mode!=="lack")return;
+ M.lack[0]=s;
+ draw(0);
+}
+function nextSeat(i){
+ do{i=(i+1)%M.n}while(M.out.includes(i));
+ return i;
+}
+function transfer(i,from,value,label){
+ const payers=seq(4).filter(j=>i!==j&&!M.out.includes(j)&&(from==null||from===j));
+ for(const j of payers){M.round.points[j]-=value;M.round.points[i]+=value}
+ M.book.push({i,payers,value,label});
+}
+function blood(i,self,r){
+ const from=self?null:M.last[0], value=2**r.total+Number(self);
+ transfer(i,from,value,self?"自摸":"接炮");
+ M.out.push(i);
+ M.results.push({i,self,r,from,value});
+ delete M.rob; M.queue=[]; M.sel=-1; M.afterDraw=false;
+ if(M.out.length===3||!M.w.length)return true;
+ M.mode="watch";M.info=seats[i]+" 已胡 · 继续血战";
+ showM();
+ effect("胡",{faces:M.h[i].concat(M.open[i].flat()),caption:M.info,tile:self?M.newTile:M.h[i].at(-1),seat:i});
+ timer=setTimeout(()=>draw(nextSeat(i)),2200);
+ return false;
+}
+const guides=[
+ "三人，108张。拔北加番，门清听牌可立直。","四人，136张。不吃，可碰杠，四组一对或七对。","四人，144张。花另计，至少8分起和。",
+ "四人144张，起手16张，花牌亮出补足。摸成17张，五组顺子或刻子加一对可胡。可吃上家、碰杠。底1台，门清、自摸、三元刻、门风刻、东风刻、正花各1台，四季或四君子齐另2台，碰碰胡及混一色各4台，清一色8台，字一色16台。",
+ "四人144张，13张手牌，花牌自动补。四组一对或七对，能吃上家、碰杠。至少3番才可胡。门清、自摸、三元刻、门风刻、东风刻、无花、正花、成套花各1番，七对、碰碰胡、混一色各3番，清一色7番，字一色10番。",
+ "四人108张，只有万筒条。选一门定缺，有缺先打，不能碰杠缺门，不能吃。缺门清空才可胡，胡家退出，三家胡或墙空结束。平胡0番，对对胡1番，清一色和七对各2番，四张相同为根，每根1番。2的番数次方计点，自摸每家加付1点。暗杠在局各付2，补杠各1，明杠放杠者付2。"
+];
+function guide(i){
+ return guides[i]+([3,4].includes(i)?" 正花按东南西北对应春夏秋冬与梅兰菊竹。每台或番1点，点炮独付，自摸三家各付。":"")+(i===5?" 不换三张，不查叫、不退税。":"");
 }
