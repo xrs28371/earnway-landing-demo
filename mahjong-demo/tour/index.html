@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>云雀 · 六馆入席</title>
+<style>
+body{margin:0;background:#170e09;color:#ffebc3;font:15px serif}canvas{display:block;touch-action:none}
+header,nav{position:fixed;display:flex;align-items:center;gap:6px}header{top:4%;left:4%;text-shadow:0 2px 5px #000;font-size:24px;letter-spacing:.12em}small{font:12px sans-serif;background:#953421;padding:5px}
+nav{bottom:3%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#190f0bef;border:1px solid #ba905980;border-radius:32px;padding:5px}
+button,select{font:inherit;color:inherit;background:none;border:none;padding:8px 12px;cursor:pointer;border-radius:25px}button:hover,.on{background:#82502c}select,option{background:#37261e}#play{background:#efcc91;color:#29170c}
+@media(max-width:600px){nav{gap:0;font-size:13px}button,select{padding:7px 5px}header{font-size:19px}}
+@media(min-width:880px){nav{top:3%;right:3%;left:auto;bottom:auto;transform:none}} @media(max-width:879px){nav{top:10%;bottom:auto}header{top:2%;font-size:16px}button,select{padding:6px;font-size:12px}}
+#loading{position:fixed;top:49%;width:100%;text-align:center;letter-spacing:.24em;pointer-events:none}
+</style>
+<div id="loading">正在布置茶席…</div><header></header><nav><select aria-label="选馆"></select><button onclick="go(-1)">开场</button><button onclick="go(0)">东</button><button onclick="go(1)">南</button><button onclick="go(2)">西</button><button onclick="go(3)">北</button><button id="play">入席</button><button id="exit">返回</button></nav>
+<script src="three.min.js"></script><script src="glyph.js"></script><script src="hall.js"></script></html>
