@@ -1,11 +1,5 @@
 body #cloud{display:block;background:none;padding:0;animation:none}
 #cloud:before,#cloud:after{display:none}
-#cloud canvas,.approach,.approach div{position:absolute;inset:0}
-.approach{animation:approach 2s ease-in both}
-.approach div{background:radial-gradient(ellipse at 50% 52%,transparent 24%,#00191670),var(--scene) center 49%/cover;clip-path:inset(0 49.4% 0 0);animation:door .82s .83s cubic-bezier(.6,0,.4,1) both}
-.approach div+div{clip-path:inset(0 0 0 50.4%);--dir:1}
-@keyframes door{to{transform:translateX(calc(var(--dir,-1)*52%))}}
-@keyframes approach{from{filter:brightness(.86)}48%{filter:brightness(1.14);transform:scale(1.13)}to{transform:scale(1.78)}}
 body:has(#cloud) :is(header,.lobby nav,.tables,.suite p){animation:welcome .56s 3.2s both}
 body:has(#cloud) h1{animation:welcome .6s 2.58s both}
 @keyframes welcome{from{opacity:0;translate:0 16px}}
@@ -157,3 +151,10 @@ body.inspect .lobby{background:none!important}body.inspect .lobby:after,body.ins
 @media(max-width:960px),(max-height:560px){.felt .strip .lensBtn{display:none}}
 .goldBurst{position:fixed;inset:0;pointer-events:none;z-index:22;overflow:hidden;mix-blend-mode:screen}
 .goldBurst i{position:absolute;left:50%;top:49%;width:2px;height:1.4vmin;opacity:0;border-radius:80%;box-shadow:0 0 6px #ffad36,0 0 14px #ff9323}
+body #cloud{background:#0b161d;overflow:hidden}
+#cloud canvas,#cloud .shade{position:absolute;inset:0;width:100%;height:100%}
+#cloud .shade{background:radial-gradient(ellipse,transparent 35%,#03091888);pointer-events:none}
+#cloud .signature{position:absolute;top:31%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;text-align:center;font:clamp(39px,10vmin,92px) brush,serif;letter-spacing:.12em;color:#ffedbe;text-shadow:0 1px 6px #190b05,0 0 28px #421300}
+.signature small{display:block;font:14px serif;letter-spacing:.55em;margin-top:12px}
+#cloud .signature{top:27%;text-shadow:0 2px 5px #160d07,0 0 18px #211407,0 0 36px #170c06}
+#cloud video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}

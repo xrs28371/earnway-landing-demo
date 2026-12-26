@@ -20,6 +20,7 @@ function unlock(e) {
       limit.attack.value = 0.002;
       limit.release.value = 0.18;
       bus.connect(limit).connect(gate).connect(ctx.destination);
+      ambience(region);
       for (let [ms, p] of [
         [8, -0.57],
         [14, 0.62],
@@ -58,6 +59,7 @@ function mute() {
     vol(gate).value = off ? 0 : 1;
     if (off) {
       hush();
+      if(bed){clearTimeout(bed.timer);bed.g.disconnect();bed=null}
       bus.disconnect();
       bus = null;
     }
@@ -69,13 +71,14 @@ function mute() {
   }
 }
 // 牌边、牌腹、竹背。激励停止后由各个共振峰自行衰减。
-function playCue(word, pos = 0, n = 14, offset = 0) {
+function playCue(word, pos = 0, n = 14, offset = 0, strength = 1) {
   if (!bus || localStorage.mahjongQuiet === "1" || ctx.state !== "running")
     return;
   const start = ctx.currentTime + 0.009 + offset,
     sr = ctx.sampleRate,
     R = Math.random;
   function chip(ms, f, v, p = pos, d = 72, slide = false) {
+    f*=[1,.89,1.12,1.24,.79,.94][region];
     const b = ctx.createBuffer(1, Math.ceil((sr * d) / 1000), sr),
       y = b.getChannelData(0);
     const modes = slide
@@ -133,7 +136,28 @@ function playCue(word, pos = 0, n = 14, offset = 0) {
       ),
     );
   }
+  // 画卷音轨。每个击点标记材质、延时、中心频率和声像。
+  if(word==="画卷"){
+    for(const strike of n.split(" ")){
+      const [ms,f,p]=strike.slice(1).split("/").map(Number);
+      const gain=.62+.38*strength, side=(p||0)/10;
+      switch(strike[0]){
+        case "风":swipe(ms,730,f,.13*gain,side);break;
+        case "潮":swipe(ms,935,f,.21*gain,side);swipe(ms+250,571,f*3.1,.075,-side);break;
+        case "鼓":chip(ms,f,.44*gain,side,475);chip(ms+15,2.15*f,.19,side,220);break;
+        case "竹":row([ms,ms+39,ms+87],f,.2*gain,97,.84,45);break;
+        case "雨":for(let k=0;k<15;k++)chip(ms+R()*450,f*(1+R()),.085*gain,R()*1.6-.8,62);break;
+        case "雷":for(let k=0;k<8;k++)chip(ms+k*38,f*(1+R()),.32*gain/(1+k*.3),side,461);break;
+        case "羽":swipe(ms,172,f,.11,side);swipe(ms+155,210,f*.76,.085,side*.7);break;
+        case "磬":for(const k of [1,1.42,2.37])chip(ms,f*k,.24*gain/k,side,920/k);break;
+        case "铃":chip(ms,f,.19*gain,side,506);chip(ms+79,f*1.18,.14,-side,324);break;
+        case "弦":swipe(ms,185,f,.12,side);chip(ms+159,f,.2*gain,side,690);break;
+      }
+    }
+    return;
+  }
   switch (word) {
+    case "开门": swipe(0,1050,230,.18);chip(105,368,.12,0,465,true);row([860,932,1190,1520],2020,.135,87);break;
     case "翻竹":
       swipe(0, 385, 1620, 0.067, -0.36);
       swipe(315, 390, 2720, 0.05, 0.37);
@@ -270,3 +294,4 @@ function playCue(word, pos = 0, n = 14, offset = 0) {
       chip(0, 3190, 0.12, pos, 34);
   }
 }
+

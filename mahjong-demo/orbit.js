@@ -124,6 +124,7 @@ function mount() {
     root.setPointerCapture(e.pointerId);
     if (points.size > 1) {
       held = start = null;
+      lastTap = null;
       $(".throwZone")?.remove();
       dist = span();
       zoom = state.zoom;
@@ -149,9 +150,10 @@ function mount() {
       dy = e.clientY - start.y;
     if (!start.moved && Math.hypot(dx, dy) < 7) return;
     start.moved = true;
+    lastTap = null;
     if (start.k != null) {
       if(start.window!==$(".commands"))return;
-      if(Math.abs(dy)<28 && Math.abs(dx)>7){
+      if(start.centers.length && Math.abs(dy)<28 && Math.abs(dx)>7){
         const next=start.centers.reduce((a,b)=>Math.abs(a.x-e.clientX)<Math.abs(b.x-e.clientX)?a:b).k;
         if(next!=null && (!M.ready[0]||next===M.drawIndex)){
           start.k=next;start.slide=true;start.x=e.clientX;
@@ -180,6 +182,7 @@ function mount() {
   };
   function finish(e, cancel) {
     if (!points.delete(e.pointerId) || points.size) return;
+    if (cancel) lastTap = null;
     $(".throwZone")?.remove();
     if(!cancel && page && start && start.window===$(".commands") && !M.auto && !modal.open){
       if(M.mode==="ask" && e.pointerType==="touch" && !start.moved && M.options.includes("碰")){

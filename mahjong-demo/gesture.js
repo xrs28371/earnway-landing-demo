@@ -1,4 +1,4 @@
-function inspectTiles(b){b.textContent=document.body.classList.toggle("inspect")?"返回大厅":"赏牌"; studio.invalidate()}
+function inspectTiles(b){prepareRoom();b.textContent=document.body.classList.toggle("inspect")?"返回大厅":"赏牌"; studio.invalidate()}
 
 let lens, pendingDraw;
 function resumeDraw(){

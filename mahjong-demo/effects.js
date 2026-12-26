@@ -24,7 +24,7 @@ let cues = [],
   epoch = 0;
 function clearEffects() {
   epoch++;
-  document.querySelectorAll(".goldBurst").forEach(el=>el.remove());
+  Verse.clear();
   resetLight();
   hush();
   for (const f of cues) f.tag?.remove();
@@ -52,28 +52,7 @@ function effect(word, data, delay = 0, onStart) {
     return handle;
   }
   const f = { word, ms: 0, u: 0, start: performance.now(), ...data };
-  if(!quietView.matches && (word==="胡" || word.endsWith("杠") || word==="碰")){
-    const win=word==="胡", spark=word==="碰";
-    const node=document.createElement("div");
-    node.className="goldBurst";
-    node.setAttribute("aria-hidden","true");
-    document.body.append(node);
-    const count=win?68:spark?26:36;
-    for(let i=0;i<count;i++){
-      const ray=document.createElement("i");
-      const angle=i*360/count+3*Math.sin(i*53);
-      const len=(win?68:spark?21:37)*(.6+.4*Math.sin(i*47)**2);
-      const speed=win?1060:spark?430:680;
-      const unit=win?"vmax":"vmin";
-      ray.style.background=spark?"#ff9252":"#ffdc82";
-      node.append(ray);
-      ray.animate([{transform:"rotate("+angle+"deg) translateY(6vmin)",opacity:0},
-        {opacity:.95,offset:.21},
-        {transform:"rotate("+angle+"deg) translateY("+len+unit+") scaleY("+(win?6:2)+")",opacity:0}],
-        {duration:speed,delay:(win?830:spark?180:310)+i%7*23,easing:"ease-out"});
-    }
-    setTimeout(()=>node.remove(),scores[word]+90);
-  }
+  if(word==="胡"&&!quietView.matches) Verse.play(f);
   if (word === "结算") {
     modal.classList.remove("reveal");
     if (!quietView.matches)
@@ -86,7 +65,7 @@ function effect(word, data, delay = 0, onStart) {
       );
   }
   if (word === "骰子" && $(".commands")) $(".commands").textContent = "骰 子";
-  if (!["摸牌", "打牌", "洗牌", "骰子", "发牌", "结算"].includes(word)) {
+  if (!f.verse && !["摸牌", "打牌", "洗牌", "骰子", "发牌", "结算"].includes(word)) {
     if(["吃","碰","明杠","补杠","暗杠","立直","拔北"].includes(word)){
       const target=$(".seat.s"+f.seat);
       if(target){target.dataset.action=word;setTimeout(()=>{if(target.dataset.action===word)delete target.dataset.action},scores[word])}
@@ -114,18 +93,18 @@ function effect(word, data, delay = 0, onStart) {
     }else (modal.open && !modal.matches(".reveal") ? modal : app).append(tag);
     if (!studio.ok) setTimeout(() => tag.remove(), scores[word]);
   }
-  if(page==="m"&&(accents[word]||word==="发牌")&&bus&&ctx.state==="running"&&localStorage.mahjongQuiet!=="1"){
-    const root=[440,330,392][game],offset=(accents[word]?.[0]||0)/1000;
-    const notes=word==="立直"?[1,.5,2]:word==="拔北"?[1,1.5,3]:[[1,1.5],[1,1.25],[1,2]][game];
+  if(!f.verse&&page==="m"&&(accents[word]||word==="发牌")&&bus&&ctx.state==="running"&&localStorage.mahjongQuiet!=="1"){
+    const root=[440,330,392,294,370,262][game],offset=(accents[word]?.[0]||0)/1000;
+    const notes=word==="立直"?[1,.5,2]:word==="拔北"?[1,1.5,3]:[[1,1.5],[1,1.25],[1,2],[1,1.333,2],[1,1.2,1.5],[1,1.125,1.5]][game];
     notes.forEach((v,i)=>{
       const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+offset+i*.066;
-      o.type=["sine","triangle","sine"][game];o.frequency.value=root*v;
+      o.type=["sine","triangle","sine","triangle","sine","triangle"][game];o.frequency.value=root*v;
       g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.052,t+.012);
       g.gain.exponentialRampToValueAtTime(.0001,t+.36);
       o.connect(g).connect(bus);sources.add(o);o.onended=()=>sources.delete(o);o.start(t);o.stop(t+.38);
     });
   }
-  playCue(word, [0, 0.61, 0.07, -0.61][f.seat] || 0, f.faces?.length);
+  if(!f.verse)playCue(word, [0, 0.61, 0.07, -0.61][f.seat] || 0, f.faces?.length);
   if (studio.ok) {
     if (cues.length >= 8) cues.shift().tag?.remove();
     cues.push(f);
@@ -266,7 +245,23 @@ function worldCue(f, g) {
             tilt -= latch;
           } else x += .82*latch;
         }
-        const surge = S(PI*clip((m-accents[word][0]+120)/320))*settle;
+        // 保留每个动作的撞击点和交牌位置，各馆分别编排进场轨道。
+        const beat=accents[word][0],pre=clip((beat-m)/beat),pulse=S(PI*clip(m/(beat+260)))*settle;
+        switch(game){
+          case 0: // 合扇
+            roll+=side*.37*pre; y+=.4*side**2*pulse; break;
+          case 1: // 沿茶盘打旋
+            z+=2*pre*S(i+5*u); yaw+=1.2*pre; x+=2*pre*C(i+5*u); break;
+          case 2: // 计分槽逐枚向前锁定
+            z-=6*pre**2; tilt-=.54*pre; break;
+          case 3: // 签筒先紧后散
+            x*=1-.68*pre; roll+=side*.34*pulse; y+=1.4*pre+.43*pulse*S(i*2); break;
+          case 4: // 从右到左翻灯
+            yaw+=PI*clip((beat-i*24-m)/beat); x+=5*pre; break;
+          case 5: // 沿竹节弹起
+            y+=pulse*1.38*Math.abs(S(u*8+i*.45)); tilt+=.45*pulse; break;
+        }
+        const surge = S(PI*clip((m-beat+120)/320))*settle;
         const size = 1.55+.42*surge;
         x *= size/1.55;
         if(u<.73) shade(x,z,2*size,2.5*size,.28,.65/(1+Math.abs(y-1.96)));
@@ -291,27 +286,17 @@ function worldCue(f, g) {
       });
       break;
     case "胡": {
-      const rise = clip((m-986)/264);
-      const spread = (1-lift(390,390)**3)*fade;
-      if (rise) {
-        hero(f.tile ?? faces.at(-1),0,3.15+rise*1.2,3,3.34*rise+.55*S(PI*clip((m-1250)/170)),PI*(1-rise),-.36,-.09);
-      }
-      // 胡牌时先展漆木托板，再按手牌顺序翻开两列。
-      box(0,.96,0,13.3*spread,.42,6.5,oak,1);
-      for (const side of sides) {
-        box(0,1.19,side*3.03,12.96*spread,.042,.055,gold,3);
-        box(side*6.36*spread,1.19,0,.055,.042,6.1*spread,gold,3);
-      }
-      const cols = Math.ceil(faces.length/2);
-      faces.forEach((t,i)=>{
-        const r = lift(390+32*i,295), col = i%cols;
-        const x = (col-(cols-1)/2)*Math.min(1.62,12/cols);
-        const z = i<cols ? -1.34 : 1.39;
-        const size = Math.min(1.48,11.5/cols);
-        if (m<95+32*i) return;
-        shade(x,z,2.25,2.7,1.21,.67*(1-r));
-        hero(t,x,1.98+3.4*r*r+.19*wave,z+2*r,size*(1-r),0,-1.04+PI*r);
-      });
+      // 画卷掀起与落下时，实牌从牌桌进入各馆自己的收式。
+      const phase=clip(u*5)+clip((u-.8)*5)-1;
+      const k=clip((u-.72)/.27);
+      const turn=phase*PI;
+      const suit=f.tile??faces.at(-1);
+      if(game===0)hero(suit,0,3.1,2,3.34,turn,-.46);
+      if(game===1)faces.slice(-5).forEach((t,i)=>hero(t,(i-2)*2,2.4+.2*S(turn+i),1,1.75,0,-.5,(i-2)*.16));
+      if(game===2)faces.forEach((t,i)=>hero(t,(i%7-3)*1.65,1.67+(i<7?1.5:0),i<7?-1:1,1.4,0,-.75));
+      if(game===3)faces.forEach((t,i)=>{const a=i*2*PI/faces.length+turn;hero(t,5*C(a),2+1.8*S(a),1,1.04,0,-.7,a)});
+      if(game===4)for(let i=-1;i<2;i++)hero(i?faces.at(i-2):suit,i*2.62,3.26-k*Math.abs(i),2,2.24,i*.42,-.4);
+      if(game===5)hero(suit,3*S(turn),2.9+S(turn*2),2,2.84,0,-.4,turn);
       break;
     }
     case "自摸":
@@ -479,7 +464,7 @@ function paintLight(world,rackH,software){
     p.ellipse(x,y,r,h,0,0,2*PI);
     stroke(p,t,.24,a*.28);stroke(p,t,.064,a);stroke(p,"#fffddd",.025,a);
   }
-  const dim=(win?.72:dark?.64:word==="点炮"?.46:sun?.09:.24)*clip(m/220)*fade;
+  const dim=(win?.57:dark?.64:word==="点炮"?.46:sun?.09:.24)*clip(m/220)*fade;
   c.fillStyle=dark?"#0e042a":"#100a13";c.globalAlpha=dim;c.fillRect(0,0,W,H);
   c.setTransform(res*unit,0,0,res*unit,res*W/2,res*cy);
   c.globalCompositeOperation="lighter";
@@ -575,19 +560,7 @@ function paintLight(world,rackH,software){
       fan(24,14,0,PI,-2,color,blast);
       break;
     case "胡":
-      c.globalCompositeOperation="source-over";
-      for(const s of [-1,1]){
-        for(let j=0;j<26;j++){
-          const p=new Path2D(), reach=(7+9*power+2*S(j*89))*clip(m/940);
-          p.moveTo(s*2,1+j*.04);
-          p.bezierCurveTo(s*8,-5+j*.23,s*9,3-j*.21,s*reach,-6+3*S(u*6+j*.12)+.6*C(j*43));
-          stroke(p,j%4?"#170e18":"#ffc353",j%4?.48:.045,power*.87);
-        }
-      }
-      c.globalCompositeOperation="lighter";
-      fan(64,19,-PI,0,-2,color,.38*power+blast);
-      for(let i=0;i<3;i++) halo(0,.4,6+e*9+i*.55,1+e*3+i*.22,blast);
-      glow(0,-3,10,.17,"#fffed2",blast);
+      glow(0,-3,13,10,["#ffd6bd","#f3d275","#e8fff9","#ffb183","#bcf5d6","#ffd975"][game],power*.52);
       break;
     case "自摸":
       fan(76,23+4*S(PI*u),0,2*PI,-3,"#ffcc58",power*.93);
@@ -604,6 +577,77 @@ function paintLight(world,rackH,software){
       }
       glow(0,-12,10,10,"#fff8c4",power*.61);
       break;
+  }
+
+  // 牌面之外的地域动作层，独立于每张牌的翻转轨迹。
+  if(["吃","碰","明杠","暗杠","补杠"].includes(word)){
+    c.save();
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);c.translate(4.55,-1.9);
+      switch(game){
+        case 0: { // 笔锋由浓到淡，飞白处露出桌毡。
+          c.globalCompositeOperation="source-over";
+          for(let j=0;j<34;j++){
+            const p=new Path2D(),x=(5+S(j*17)*1.3)*build;
+            p.moveTo(-.65,.68-.04*j);
+            p.bezierCurveTo(1,-3.6+.09*j,x,-2-j*.074,x*1.51,-4+j*.04+.47*S(j+u*3));
+            stroke(p,j%8?"#161116":"#d14339",j%8?.16:.07,fade*(.51+.39*C(j*13)));
+          }
+          break;
+        }
+        case 1: { // 青花茶盏涟漪与热气
+          for(let j=0;j<6;j++){
+            const p=new Path2D(),d=1+j*.35;
+            p.moveTo(d,1.6);
+            p.bezierCurveTo(4+j*.36,-.9,-2,-1.4,2.1+C(u*4+j*.4),-6*build);
+            stroke(p,"#ffe8b8",.064,power*.54);
+          }
+          halo(2.3,1.91,2.24+e*1.2,.46+.22*e,power,"#54caaf");break;
+        }
+        case 2: { // 冷白锁定框和计分刻度
+          for(let j=0;j<12;j++){
+            const p=new Path2D(),x=.55+.41*j;
+            p.moveTo(x,1.62);p.lineTo(x,1.62-(j%3?.27:.69)*build);
+            stroke(p,"#7dd5ff",.105,power)
+          }
+          const p=new Path2D();p.moveTo(0,-1.8);p.lineTo(.83,-1.8);p.lineTo(.83,1.8);p.lineTo(-.2,1.8);
+          stroke(p,"#f6fffd",.08,power);break;
+        }
+        case 3: { // 庙口莲灯展开
+          c.translate(2.59,-.93*build);
+          for(let j=0;j<9;j++){
+            const p=new Path2D(),h=(2+.67*blast)*build;
+            p.moveTo(0,0);p.bezierCurveTo(-.68,-.69,-.45,-h,0,-h*1.2);
+            p.bezierCurveTo(.45,-h,.68,-.69,0,0);
+            stroke(p,j%3?"#ff7744":"#ffdc84",.084,power);c.rotate(PI*2/9)
+          }
+          glow(0,0,1.8,1.8,"#ff7623",power);break;
+        }
+        case 4: { // 双线霓虹管逐段点亮
+          for(let j=0;j<3;j++){
+            const p=new Path2D(),x=1.8+.42*j;
+            p.moveTo(.2,1+j*.4);p.lineTo(x,-1);p.lineTo(x+3*build,-1);
+            const col=j===1?"#ee4579":"#78ffcc";
+            stroke(p,col,.38,power*.28);stroke(p,col,.08,power);
+          }
+          break;
+        }
+        case 5: { // 竹枝被撞弯后复位
+          c.globalCompositeOperation="source-over";c.translate(0,2);c.rotate(.23*blast);
+          const p=new Path2D();p.moveTo(0,0);p.quadraticCurveTo(5,-1,4,-7*build);
+          stroke(p,"#89b55b",.16,power);
+          for(let j=0;j<8;j++){
+            const q=new Path2D(),x=1+j*.36,y=-.57*j*build,s=j%2?1:-1;
+            q.moveTo(x,y);q.quadraticCurveTo(x+s*.5,y-1.44,x+s*2.44,y-1.74);
+            q.quadraticCurveTo(x+s*1.25,y-.51,x,y);
+            c.globalAlpha=power;c.fillStyle=j%2?"#b5cb64":"#5da36f";c.fill(q)
+          }
+          break;
+        }
+      }
+      c.restore();
+    }
+    c.restore();
   }
 
   // 在暗场和墨浪里给立起的牌面留一道透光口。
