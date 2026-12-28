@@ -1,0 +1,153 @@
+dialog {
+  box-shadow:
+    inset 0 0 0 4px #15120e7a,
+    inset 0 0 0 5px #dfb76d55,
+    0 34px 90px #000b;
+  background-image: radial-gradient(
+    ellipse at 50% -30%,
+    #f9c57024,
+    transparent 65%
+  );
+}
+dialog::backdrop {
+  background: #060b10b8;
+  backdrop-filter: blur(5px);
+}
+dialog h2 {
+  letter-spacing: 0.08em;
+  color: #ffe5ac;
+}
+button {
+  transition:
+    scale 0.24s cubic-bezier(0.2, 1.85, 0.36, 1),
+    box-shadow 0.2s;
+}
+button:active {
+  scale: 0.94;
+}
+button:focus-visible {
+  outline: 2px solid #ffe4a0;
+  outline-offset: 3px;
+}
+.standing em {
+  background: #ffffff0a;
+  box-shadow: none;
+  display: inline-grid;
+  place-items: center;
+  font: 600 14px Georgia;
+  width: 26px;
+  height: 26px;
+  margin-right: 12px;
+  border-radius: 50%;
+  color: #eddaa6;
+}
+.standing:nth-child(1 of .standing) em {
+  background: linear-gradient(145deg, #fff4b6, #d59944);
+  color: #46240c;
+}
+.standing:nth-child(2 of .standing) em {
+  background: linear-gradient(145deg, #f9fffc, #92a7b3);
+  color: #1c3540;
+}
+.standing:nth-child(3 of .standing) em {
+  background: linear-gradient(145deg, #ffd4a0, #bb724a);
+  color: #36190e;
+}
+.standing.gold {
+  background: linear-gradient(90deg, #eab65025, transparent);
+  border-left: 2px solid #ecc783;
+  padding-left: 6px;
+}
+.standing b,
+#total {
+  font-variant-numeric: tabular-nums;
+  color: #ffdc94;
+}
+dialog .row:not(.fan) {
+  animation: riseRow 0.38s both;
+}
+dialog .row:not(.fan):nth-child(even) {
+  animation-delay: 0.06s;
+}
+@keyframes riseRow {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+.pass {
+  box-shadow:
+    inset 0 1px #fff4ba52,
+    0 8px 16px #0002;
+}
+.variants {
+  display: inline-flex;
+  border-radius: 30px;
+  background: #001e1dd9;
+  border: 1px solid #d3a76377;
+  padding: 3px;
+}
+.variants button {
+  border-radius: 25px;
+  padding: 7px 22px;
+  letter-spacing: 0.13em;
+  color: #ddd6af;
+}
+.variants .chosen {
+  background: linear-gradient(125deg, #ffedba, #d6aa68);
+  color: #321f0e;
+}
+dialog:has(.settle) {
+  width: min(96vw, 610px);
+}
+dialog:has(.victor) {
+  background:
+    radial-gradient(ellipse at 50% -20%, #8e773f88, transparent 59%),
+    linear-gradient(140deg, #19473f, #092724);
+}
+.settle .fan {
+  padding-inline: 10px;
+  border-left: 2px solid #a68c50;
+  background: linear-gradient(90deg, #f7bd5b12, transparent);
+}
+.settle .fan b {
+  color: #ffde9a;
+}
+.settle #total {
+  font: 600 38px Georgia;
+}
+.progression {
+  padding: 14px 16px;
+  border: 1px solid #e2bd794d;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #f6c7781a, #100b0b26);
+}
+.progression strong {
+  font: 22px var(--calligraphy);
+  color: #ffe2a2;
+}
+dialog progress {
+  height: 6px;
+  margin: 8px 0;
+  accent-color: #e0b163;
+}
+dialog progress::-webkit-progress-bar {
+  background: #080a0a77;
+  border-radius: 6px;
+}
+dialog progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #b77939, #ffe3a4);
+  border-radius: 6px;
+}
+dialog .mini:enabled {
+  box-shadow: inset 0 1px #ffe3a629;
+}
+dialog::backdrop {
+  background: #090a0b80;
+  backdrop-filter: blur(2px);
+}
+dialog[open] {
+  background:
+    linear-gradient(130deg, #143431df, #071d1bf7),
+    var(--court) center/cover;
+}
