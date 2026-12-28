@@ -1339,7 +1339,7 @@ void ENTRY(){
   const upload = texture(0, "signs", atlas);
   let arcadeMesh
   if(new URLSearchParams(location.search).get("seat")==="1"){
-    fetch("../room/street.json?v=43").then(r=>r.json()).then(([pos,rgb,idx])=>{
+    Promise.all(['street-0-0','street-0-1','street-0-2','street-1-0','street-1-1','street-2-0','street-2-1'].map(n=>fetch('../room/'+n+'.json?v=43').then(r=>r.json()))).then(p=>{const pos=p[0].concat(p[1],p[2]),rgb=p[3].concat(p[4]),idx=p[5].concat(p[6]);
       const a=[]
       for(const i of idx)a.push(pos[i*3],pos[i*3+1]-128,pos[i*3+2]+134,rgb[i*3]/255,rgb[i*3+1]/255,rgb[i*3+2]/255)
       arcadeMesh=mesh(a);arcadeMesh.fullRoom=true
