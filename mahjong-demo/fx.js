@@ -2165,6 +2165,8 @@ function atmosphere(id,source){
 }
 
 function play(input        ){
+ // Only FX11 (日月三元) is open; every other effect is disabled at the source.
+ if(!input||input.effectId!=='FX11')return {finished:Promise.resolve('disabled'),skip(){},cancel(){},stats:{},speed:1,step(){}}
  if(seen.has(input.eventId))return seen.get(input.eventId)
  current?.cancel()
  let resolve,closed=false,raf,scene,root,box,button,voices=[],resources=[],elapsed=0,last=0
@@ -2406,6 +2408,7 @@ function play(input        ){
  return handle}
  const labels=["云门落子", "雨阁游龙", "江塔传灯", "星河引牌", "金鸡报晓", "竹露鸣翠", "画卷行舟", "旌旗列阵", "九盏莲灯", "花牌入雕", "日月三元", "花影独坐", "翡翠听泉", "四风轮转", "云海初照", "古殿钟鸣", "枫塔映秋", "苍龙逐珠", "墨海归墟", "月下捞牌", "夜行暗阵", "群仙踏浪", "莲灯过港", "孤钩钓月", "雷动牌山", "早茶开局", "茶楼候局"]
  function preview(id){
+  if(id!==11)return {finished:Promise.resolve('disabled'),skip(){},cancel(){},stats:{},speed:1,step(){}}
  const values=({12:[0,1,2,3,4,5,9,10,11,18,19,20,7,7],13:[18,18,19,20,22,23,24,25],10:[34,35,36,37],22:[38,39,40,41],1:[31],2:[0,0,8,8,16,16],5:[18],6:[19,20,21,22,23,24],9:[0,1,2,3,4,5,6,7,8],11:[31,32,33],14:[27,28,29,30],19:[27,28,29,30,31,32],20:[16],21:[],24:[20],26:[31]})[id]||[0,1,2,12,13,14,20,21]
  return play({effectId:'FX'+String(id).padStart(2,'0'),eventId:crypto.randomUUID(),seed:481,quality:innerWidth<600?'low':'high',reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,params:id===21?{next:true,backAnchors:[{x:-.193,y:-.251,count:3},{x:.193,y:-.251,count:3},{x:-.16,y:-.099,count:3},{x:.16,y:-.099,count:3}]}:id===27?{next:true}:id===11?{dragonSlots:values}:{next:true,orderedTiles:values,flowerPairs:values.map((flower,slot)=>({flower,slot,role:['梅','兰','菊','竹'][slot]})),focusTile:values[0],impact:{x:0,y:-.113},intensity:.69,dealerAnchor:{x:-.178,y:-.194},tileAnchors:values.map((n,k)=>({k,x:((k+.5)/values.length-.5)*.776})),pearlGroups:[[0,1],[2,3],[4,5],[6,7]],hero:4,left:0,right:values.length-1,winTileId:values[Math.floor(values.length/2)],waterPoint:{x:.22,y:-.145},target:{x:.29,y:-.27},rowSlots:{back:[0,1,2,3],front:[4,5,6,7],hero:5},bellAnchor:{x:.356,y:.437},groupAnchors:[{x:-.13,y:-.087,indices:[0,1,2,3]},{x:.12,y:-.28,indices:[4,5,6,7]}],focusIndex:values.length-1,tileIndices:[0,2,3,5,7],windMap:{East:27,South:28,West:29,North:30},winningIndex:Math.floor(values.length/2)}})
  }
