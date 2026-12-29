@@ -15,7 +15,7 @@ function resetTea(){
  if(ambient&&FxService.active===ambient)ambient.cancel()
  if(active===0&&!document.hidden&&!document.body.classList.contains('focus'))waitingTea=setTimeout(teaLoop,8000)
 }
-function teaLoop(){
+function teaLoop(){return
  if(active!==0||active===0&&document.body.classList.contains("focus")||document.hidden||matchMedia('(prefers-reduced-motion:reduce)').matches||navigator.connection?.saveData)return
  if(FxService.active){FxService.active.finished.then(teaLoop);return}
  ambient=FxService.play({effectId:'FX27',eventId:'tea'+performance.now(),quality:'low',seed:27,reducedMotion:false,params:active===0?{next:true,mini:true}:{mini:true,orderedTiles:[0],winningIndex:0}})
