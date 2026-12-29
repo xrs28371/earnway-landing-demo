@@ -77,17 +77,17 @@ button,select{touch-action:manipulation}
 #dragonHint{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#ffe6b8;background:#1b100a99;padding:6px 14px;border-radius:3px;font:14px serif;letter-spacing:.14em;pointer-events:none;white-space:nowrap}
 </style>
 <div id="dragonOverlay" role="dialog" aria-label="雨阁游龙视频特效">
-<video id="dragonVideo" playsinline preload="none"></video>
+<video id="dragonVideo" playsinline preload="auto" controls muted loop></video>
 <button id="dragonClose" onclick="closeDragonVideo()">关闭 ✕</button>
-<div id="dragonHint">雨阁游龙 · 龙七对　点击画面重播</div>
+<div id="dragonHint">雨阁游龙 · 龙七对　点击画面开声</div>
 </div>
 <script>
 const dragonOverlay=document.getElementById('dragonOverlay'),dragonVideo=document.getElementById('dragonVideo')
 let dragonReady=null
 function loadDragonVideo(){if(dragonReady)return dragonReady;dragonReady=(async()=>{for(let i=1;i<=6;i++){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='fx02-video-'+i+'.js';s.onload=res;s.onerror=rej;document.head.append(s)})}const bin=atob(window.__fx02),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);dragonVideo.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}))})();return dragonReady}
-async function playDragonVideo(){dragonOverlay.classList.add('open');await loadDragonVideo();dragonVideo.currentTime=0;dragonVideo.play().catch(()=>{})}
+async function playDragonVideo(auto){dragonOverlay.classList.add('open');dragonVideo.muted=!!auto;await loadDragonVideo();try{dragonVideo.currentTime=0;await dragonVideo.play()}catch(e){dragonVideo.muted=true;dragonVideo.play().catch(()=>{})}}
 function closeDragonVideo(){dragonVideo.pause();dragonOverlay.classList.remove('open')}
-dragonVideo.addEventListener('click',()=>{dragonVideo.currentTime=0;dragonVideo.play().catch(()=>{})})
+dragonVideo.addEventListener('click',()=>{if(dragonVideo.muted)dragonVideo.muted=false})
 addEventListener('keydown',e=>{if(e.key==='Escape'&&dragonOverlay.classList.contains('open'))closeDragonVideo()})
-if(location.hash==='#yuge-youlong')addEventListener('load',()=>setTimeout(playDragonVideo,300))
+if(location.hash==='#yuge-youlong')addEventListener('load',()=>setTimeout(()=>playDragonVideo(true),300))
 </script></html>
