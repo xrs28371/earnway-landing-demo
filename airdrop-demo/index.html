@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chayut — Airdrop Intelligence</title>
+<link rel=stylesheet href="site.css">
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="plane" viewBox="0 0 24 24"><path fill="currentColor" d="M2 11Q0 10 3 9L21 2Q23 1 22 5L19 21Q18 23 16 21L10 16Q9 15 11 13L18 6 8 13Z"/></symbol><symbol id="mark" viewBox="0 0 40 40"><path fill="currentColor" d="M1 33 18 5h8L9 33zm12 0 15-25 4 7-11 18zm12 0 9-15 5 8-5 7z"/></symbol></svg>
+<section id=hero>
+<header><a href="./" class=brand><svg><use href="#mark"/></svg>Chayut</a>
+<nav><a href="#trends">Trending</a><a href="#project">Project</a><button onclick="menu()">Subscription</button></nav>
+<button class=dark onclick="menu()">Launch bot <span>↗</span></button></header>
+<article><small><i></i> AIRDROP INTELLIGENCE</small>
+<h1>Airdrop<br>signals<span>.</span></h1>
+<p>Track rising searches and get project updates<br>delivered straight to Telegram.</p>
+<div class=actions><button class=blue onclick="menu()"><svg><use href="#plane"/></svg>Open Telegram bot</button><a href="#project">View project　↗</a></div></article>
+<div id=stage><canvas id=art aria-label="Drag to rotate sculpture"></canvas>
+<div id=controls><button id=spin aria-label="Pause rotation">Ⅱ</button><small>DRAG TO ROTATE</small><button id=split aria-label="Expand sculpture">⤢</button></div></div>
+</section>
+<main id=trends><div class=line><h2>Trending searches</h2><button class=outline onclick="sync()">⟳　Simulate update</button></div>
+<div class="row labels"><div>Rank</div><div>Keyword</div><div>Project</div><div>7D trend</div><div>SEO score</div></div>
+<div id=rows></div>
+<footer class=line><small>CHAYUT　/　LOCAL DEMO</small><button onclick="resetDemo()">Reset demo ↺</button></footer></main>
+<dialog id=drawer aria-labelledby=title></dialog>
+<script src="bot.js"></script><script type=module src="art.js"></script>
