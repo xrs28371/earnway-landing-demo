@@ -1,22 +1,11 @@
-<!doctype html>
-<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chayut — Airdrop Intelligence</title>
-<link rel=stylesheet href="site.css">
-<body>
-<svg width="0" height="0" style="position:absolute"><symbol id="plane" viewBox="0 0 24 24"><path fill="currentColor" d="M2 11Q0 10 3 9L21 2Q23 1 22 5L19 21Q18 23 16 21L10 16Q9 15 11 13L18 6 8 13Z"/></symbol><symbol id="mark" viewBox="0 0 40 40"><path fill="currentColor" d="M1 33 18 5h8L9 33zm12 0 15-25 4 7-11 18zm12 0 9-15 5 8-5 7z"/></symbol></svg>
-<section id=hero>
-<header><a href="./" class=brand><svg><use href="#mark"/></svg>Chayut</a>
-<nav><a href="#trends">Trending</a><a href="#project">Project</a><button onclick="menu()">Subscription</button></nav>
-<button class=dark onclick="menu()">Launch bot <span>↗</span></button></header>
-<article><small><i></i> AIRDROP INTELLIGENCE</small>
-<h1>Airdrop<br>signals<span>.</span></h1>
-<p>Track rising searches and get project updates<br>delivered straight to Telegram.</p>
-<div class=actions><button class=blue onclick="menu()"><svg><use href="#plane"/></svg>Open Telegram bot</button><a href="#project">View project　↗</a></div></article>
-<div id=stage><canvas id=art aria-label="Drag to rotate sculpture"></canvas>
-<div id=controls><button id=spin aria-label="Pause rotation">Ⅱ</button><small>DRAG TO ROTATE</small><button id=split aria-label="Expand sculpture">⤢</button></div></div>
-</section>
-<main id=trends><div class=line><h2>Trending searches</h2><button class=outline onclick="sync()">⟳　Simulate update</button></div>
-<div class="row labels"><div>Rank</div><div>Keyword</div><div>Project</div><div>7D trend</div><div>SEO score</div></div>
-<div id=rows></div>
-<footer class=line><small>CHAYUT　/　LOCAL DEMO</small><button onclick="resetDemo()">Reset demo ↺</button></footer></main>
-<dialog id=drawer aria-labelledby=title></dialog>
-<script src="bot.js"></script><script type=module src="art.js"></script>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strata · 站点运营系统</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 72% 38%,white,transparent 55%),linear-gradient(120deg,#fafafa,#efeff6 58%,#d7d7e7);color:#191926;font:15px Arial,"PingFang SC","Noto Sans SC",sans-serif;padding:0 5vw 4vh;min-height:100svh;display:flex;flex-direction:column}button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}button:focus-visible{outline:3px solid #6742ed}header,header div,button,aside{display:flex;align-items:center;gap:12px}header{height:12vh;min-height:72px;justify-content:space-between}strong{font-size:30px;letter-spacing:-1.7px}header span{margin-left:10px;border-left:1px solid #ccc;padding-left:20px;color:#565665;letter-spacing:2px}svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}header button{font-size:14px}header button:hover,aside button:hover{color:#6742ed}main{flex:1;position:relative;display:flex;align-items:center;min-height:480px}section{width:44%;padding-left:3vw;position:relative;pointer-events:none}section button{pointer-events:auto}figure{position:absolute;inset:-4% -4% 0 39%;margin:0}canvas{width:100%;height:100%;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}figcaption{position:absolute;bottom:4%;width:100%;text-align:center;font-size:13px;color:#656576;pointer-events:none}small{font:16px monospace;color:#6742ed}em{font:inherit;color:#79798a}h1{font-size:min(5.35vw,86px);letter-spacing:-.045em;margin:18px 0;font-weight:600;line-height:1.25}p{line-height:1.9;font-size:clamp(16px,1.32vw,21px);color:#565666;max-width:23em;margin:0 0 32px}#flow{background:#191926;color:white;border-radius:40px;padding:15px 24px;gap:28px}#flow:hover{background:#6742ed}aside{margin-top:6vh}aside button,dialog button{border:1px solid #bdbdc9;padding:11px;border-radius:50%}nav{display:grid;grid-template-columns:repeat(9,1fr);background:#ffffff92;padding:7px;border-radius:24px;box-shadow:0 12px 38px #24224a0c,inset 0 0 0 1px white}nav button{justify-content:center;flex-direction:column;font-size:clamp(12px,1.05vw,17px);border-radius:18px;height:clamp(88px,12vh,126px)}nav button:hover{background:white}nav button[aria-pressed=true]{background:#6742ed;color:white;box-shadow:0 6px 18px #532fad36}nav svg{width:26px;height:26px}dialog{border:none;border-radius:24px;padding:36px;width:min(90vw,490px);color:inherit}dialog::backdrop{background:#17153555;backdrop-filter:blur(9px)}dialog button{float:right}li{padding:12px 6px;line-height:1.7}li::marker{color:#6742ed}
+@media(max-width:850px){body{padding-bottom:16px}header{height:68px;min-height:0}header span,aside{display:none}main{flex-direction:column}figure{position:relative;inset:auto;width:100%;height:clamp(270px,39svh,490px)}figcaption{bottom:0}section{width:100%;padding:16px 0 20px}h1{font-size:34px;margin:6px 0 12px}p{font-size:15px;margin:0;max-width:none}#flow{position:absolute;right:0;top:41px;padding:8px 13px;font-size:13px;gap:6px}nav{grid-template-columns:repeat(3,1fr);border-radius:16px}nav button{height:59px;gap:4px;border-radius:12px}nav svg{width:19px;height:19px}}
+@media(max-width:520px){#flow{top:8px;background:transparent;color:#6742ed;padding:3px}#flow:hover{background:white}}
+</style>
+<header><div><svg style="width:36px;height:36px;fill:currentColor;stroke:none" viewBox="0 0 36 36"><path d="M1 11L12 2H35L24 11ZM1 22L12 13H35L24 22ZM1 33L12 24H35L24 33Z"/></svg><strong>Strata</strong><span>站点运营系统</span></div><button id="play">重播开场</button></header>
+<main><figure><canvas aria-label="可拖动旋转的九层雕塑"></canvas><figcaption>↔　左右拖动旋转</figcaption></figure>
+<section><article aria-live="polite"><small></small><h1></h1><p></p></article><button id="flow">查看流程</button><aside><button aria-label="上一项"></button><button aria-label="下一项"></button></aside></section></main><nav aria-label="功能索引"></nav>
+<dialog><button aria-label="关闭"></button><h2></h2><ol></ol><footer>流程演示 · 未连接业务服务</footer></dialog>
+<script src="app.js"></script></html>
