@@ -1301,15 +1301,15 @@ function workshop(canvas) {
     const ms = now - lastFrame;
     lastFrame = now;
     if (document.hidden || devicePixelRatio < 1) return;
-    if (ms > 58) {
+    if (ms > 35) {
       fast = 0;
       slow++;
     } else {
       slow = 0;
       fast = ms < 22 ? fast + 1 : 0;
     }
-    if (slow >= 12) {
-      quality = Math.max(0.79, quality - 0.16);
+    if (slow >= 6) {
+      quality = Math.max(0.64, quality - 0.16);
       slow = 0;
     }
     if (fast >= 120) {
@@ -1319,7 +1319,7 @@ function workshop(canvas) {
   }
   function begin(cam, w, h, t, flash = [0, 0, 0], accent = [0, 0, 0]) {
     let ratio =
-      Math.min(devicePixelRatio>=1?Math.max(devicePixelRatio,1.35):devicePixelRatio, 3, Math.sqrt(4400000 / (w * h))) * (carried||window.turning ? quality*.72 : quality);
+      Math.min(devicePixelRatio>=1?Math.max(devicePixelRatio,1.35):devicePixelRatio, 3, Math.sqrt((film ? 1750000 : 3200000) / (w * h))) * (carried||window.turning ? quality*.72 : quality);
     if (
       canvas.width !== Math.round(w * ratio) ||
       canvas.height !== Math.round(h * ratio)

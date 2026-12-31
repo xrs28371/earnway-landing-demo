@@ -235,14 +235,6 @@ progress {
     #142b2d42
   );
 }
-#opening button {
-  position: absolute;
-  right: 4%;
-  top: 5%;
-  background: #122e2dcc;
-  border-radius: 30px;
-  padding: 9px 16px;
-}
 #opening div {
   position: absolute;
   left: 0;
@@ -609,3 +601,7 @@ dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
   .stage .rival { left:auto; right:10px; top:6px; padding:4px 9px }
   .stage { min-height:calc(108vw + 205px) }
 }
+.strength{display:flex;align-items:center;gap:4px;margin:10px auto;color:#f4dfae;background:#0c302dec;padding:6px;border-radius:12px}
+.strength b{font-size:14px;padding:0 5px}
+.strength button{flex:1;padding:0;min-width:0;height:42px;font-size:14px;border-radius:8px;color:#fff2cf;background:transparent}
+.strength button[aria-pressed=true]{background:linear-gradient(#ffe5aa,#deb577);color:#32210f;font-weight:bold}

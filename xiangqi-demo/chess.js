@@ -2,7 +2,27 @@ const han = "一二三四五六七八九";
 const glyphs = "车马象士将砲卒车马相仕帅炮兵",
   glyph = (p) => glyphs["rheakcpRHEAKCP".indexOf(p)];
 let C,
-  normal = true;
+  difficulty = [1,2,3,4,5].includes(+localStorage.xqStrength) ? +localStorage.xqStrength : 3;
+const strengths = ["入门","初级","中级","高级","大师"];
+function setStrength(n) {
+  difficulty = n;
+  localStorage.xqStrength = n;
+  document.querySelectorAll(".strength button").forEach((b,i)=>b.setAttribute("aria-pressed",i+1===n));
+}
+function replyMove(c) {
+  const board = c.b;
+  const done = move => {
+    c.worker?.terminate();
+    c.worker = null;
+    if (C===c && c.b===board && page==="c" && c.s===-1 && !c.end) play(...move);
+  };
+  try {
+    const w = c.worker = new Worker("opponent.js?v=1231r14");
+    w.onmessage = e=>done(e.data);
+    w.onerror = ()=>done(best(board,-1,c.strength));
+    w.postMessage([board,c.strength]);
+  } catch { done(best(board,-1,c.strength)); }
+}
 function crules() {
   pop(
     "象棋规则",
@@ -14,6 +34,7 @@ function chess(puzzle = null) {
   enter("c");
   C = {
     puzzle,
+    strength: puzzle == null ? difficulty : 4,
     r: room[1],
     b:
       puzzle == null
@@ -33,7 +54,7 @@ function chess(puzzle = null) {
   app.innerHTML =
     gameBar("中国象棋 · 3D", "crules", "chess") +
     `<div class="arena"><div class="stage"><div class="rival"><b>將</b><span>黑方</span></div></div>
- <aside class="side"><div class="seal">${puzzle == null ? rooms[C.r] + " · ×" + multi[C.r] + "　" + level(1) : "第" + han[puzzle] + "关 · " + puzzles[puzzle][0]}</div><div id="clock"></div><div id="review"></div>${puzzle != null ? btn("切换关卡", "levels()", "mini") : `<div class="row"><span>对手难度</span><select onchange="sound('难度');normal=this.value==='普通'"><option>简单</option><option ${normal ? "selected" : ""}>普通</option></select></div><div>${btn("残局闯关", "levels()", "link")}${btn("限时对战", "timing()", "link")}</div>`}
+ <aside class="side"><div class="seal">${puzzle == null ? rooms[C.r] + " · ×" + multi[C.r] + "　" + level(1) : "第" + han[puzzle] + "关 · " + puzzles[puzzle][0]}</div><div id="clock"></div><div id="review"></div>${puzzle != null ? btn("切换关卡", "levels()", "mini") : `<div class="row"><span>对手难度</span><select aria-label="对手难度" onchange="sound('难度');setStrength(+this.value);C.strength=difficulty;renderInfo()">${strengths.map((n,i)=>`<option value="${i+1}" ${C.strength===i+1?"selected":""}>${n}</option>`).join("")}</select></div><div>${btn("残局闯关", "levels()", "link")}${btn("限时对战", "timing()", "link")}</div>`}
  <div id="status"></div><div id="losses"></div><h3>棋谱<small id="turns"></small></h3><div id="record"></div>
  <div class="controls">${btn("↶ 悔棋", "undo()", "mini")}</div><small>点按或拖子 · 3D 模式可拖空处旋转、双指或滚轮缩放</small></aside></div>`;
   $(".gamebar button:last-child").onclick = () => chess(puzzle);
@@ -58,7 +79,7 @@ function renderInfo() {
     spots = sel < 0 ? [] : moves(b, s, sel).map((a) => a[1]),
     danger = check(b, s);
   C.spots = spots;
-  $(".rival span").textContent = s === -1 && !end ? "思考中" : "黑方";
+  $(".rival span").textContent = s === -1 && !end ? "思考中" : "黑方 · " + strengths[C.strength-1];
   $(".rival").classList.toggle("thinking", s === -1 && !end);
   $("#status").innerHTML =
     end ||
@@ -166,7 +187,7 @@ function play(i, j, dragged = false) {
     if (check(c.b, c.s)) effect("将军", null, lead);
     if (c.s === -1)
       timer = setTimeout(
-        () => play(...best(c.b, -1, normal)),
+        () => replyMove(c),
         check(c.b, c.s) ? lead + 1050 : Math.max(450, lead - 200),
       );
   }, 330);
@@ -175,6 +196,7 @@ function undo() {
   let c = C;
   if (c.ms || c.end || !c.hist.length)
     return (sound("非法"), tip("当前无法悔棋"));
+  c.worker?.terminate();
   clearTimeout(timer);
   c.flight = null;
   clearEffects();
@@ -246,6 +268,7 @@ function settle() {
   c.settled = true;
   c.sel = -1;
   clearInterval(clockId);
+  c.worker?.terminate();
   clearTimeout(timer);
   const before = level(1).split(" ")[0];
   let ok = c.end.startsWith("红"),

@@ -64,6 +64,7 @@ function head() {
     `<div class="bar"><button class="brand" onclick="home()"><svg width="38" height="38" viewBox="0 0 40 40" stroke="currentColor" stroke-width="1.7" fill="none"><circle cx="20" cy="20" r="18"/><path d="M10 10H30V30H10ZM10 10L30 30M10 30L30 10M20 5V35M5 20H35"/></svg>楚汉棋院</button>${btn("游戏大厅", "home()", page ? "" : "active")}${btn("会员中心", "member()")}<span class="grow"></span>${btn(localStorage.xiangqiQuiet === "1" ? "静音" : "♫ 音效", "mute()", "sound")}${btn(coin + num(user.points), "ledger()", "gold")}${btn(avatar() + nameKey, "member()", "profile")}</div>`;
 }
 function enter(p) {
+  C?.worker?.terminate();
   clearEffects();
   clearTimeout(tipTimer);
   $("#toast").className = "";
@@ -213,7 +214,7 @@ function home() {
   enter("");
   room = room.map((r) => (fees[r] > user.points ? 0 : r));
   app.innerHTML = `<div class="lobby">
- <section class="games">${cards()}</section>
+ <section class="games">${cards()}<div class="strength" role="group" aria-label="人机难度"><b>难度</b>${strengths.map((name,i)=>`<button aria-pressed="${difficulty===i+1}" onclick="setStrength(${i+1})">${name}</button>`).join("")}</div></section>
  <nav>${btn("福　每日福利", "welfare()")}${btn("令　赏金令 · Lv." + (1 + Math.floor(user.xp / 100)), "missions()")}${btn("局　残局闯关", "levels()")}${btn("时　" + (limit ? limit + " 秒赛" : "限时对战"), "timing()")}</nav>
  <section class="panels"><article><h3>会员名片${btn("登录 / 注册 ›", "login()")}</h3><div class="row identity">${avatar()}<div class="grow">${nameKey}<small>本地模拟榜 · 第 ${ranks().findIndex((r) => r[2]) + 1} 名</small></div>${sign()}</div><div class="row"><span>${coin}<big>${num(user.points)}</big></span>${btn("积分流水 ›", "ledger()")}</div></article><article><h3>每日任务<small>${user.done.filter(Boolean).length} / 3</small></h3>${taskList()}</article><article><h3>本地模拟榜${btn("查看全部 ›", "ranking()")}</h3>${rankList(true)}</article></section></div>`;
   gallery();

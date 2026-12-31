@@ -7,8 +7,8 @@
 <iframe title="拖动环视 · 滚轮缩放" id="view"></iframe><canvas id="GameCanvas"></canvas><header><b>云雀牌局 <i>六館</i></b><small>茶 叙　／　六 城</small><div id="visit"><button id="streetFull" hidden onclick="let w=document.querySelector('#view').contentWindow;w.shot=[-50,138,-204,-54,119,-655,58];w.draw()">骑楼全景</button><button id="back" hidden>退出赏玩</button><button id="tour">近赏茶楼　↗</button></div></header><main><small id="place"></small><h1></h1><p></p><button id="go">入席开局　→</button><div class="preview"><button onclick="openBook()">演出鉴赏 · 31</button><button onclick="location.href='chess/index.html'">楚汉棋院 ↗</button></div>
 <div id="settingsMJ"><select aria-label="难度" id="rankMJ"></select> <select aria-label="演出主题" id="themeMJ"><option value="plain">本色</option><option value="rain">雨阁 · 七对</option><option value="bell">古寺 · 碰碰胡</option></select></div></main>
  <style>.preview{margin-top:3.6vh;display:flex;gap:22px}.preview button{pointer-events:auto;letter-spacing:.14em;font-size:14px;color:#f5dfb7;border-bottom:1px solid #f5dfb76b;padding:5px 0}.preview button:hover{color:white}@media(max-height:480px){main{top:21%}h1{font-size:43px;margin:1vh 0}p{margin-bottom:3vh}#go{font-size:16px;padding:10px 22px}.preview{margin-top:2vh}nav{bottom:2%}nav button{font-size:16px}}</style>
- <script>function show29(){FxService.play({eventId:String(performance.now()),effectId:'FX11',seed:481,quality:innerWidth<600?'low':'high',reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,params:{dragonSlots:[33,32,31]}})}</script><nav></nav>
-<script src="cc.js"></script><script src="room/three.min.js"></script><script src="room/glyph.js"></script><script src="fx.js?v=44"></script><script src="hall.js?v=3802"></script><style>.preview{gap:clamp(9px,2vw,22px);align-items:center}.preview button{letter-spacing:.05em}</style>
+ <nav></nav>
+<script src="hall.js?v=perf1"></script><style>.preview{gap:clamp(9px,2vw,22px);align-items:center}.preview button{letter-spacing:.05em}</style>
 <script>
 let ambient,waitingTea
 function resetTea(){
@@ -64,15 +64,23 @@ button,select{touch-action:manipulation}
 @media(max-height:620px){main{top:15%;transform:scale(.79);transform-origin:top left}main h1{font-size:36px;margin:5px 0}main p,.preview{margin:6px 0}#settingsMJ{margin-top:3px}}
 </style>
 <dialog id="book"><section><strong>云雀 · 演出鉴赏</strong><button onclick="book.close()">返回六馆</button></section><div id="gridMJ"></div></dialog>
-<script src="manifest.js"></script><script src="gate.js"></script><script src="final.js"></script>
+<script src="manifest.js?v=perf1"></script><script src="gate.js?v=perf1"></script><script src="final.js?v=perf1"></script>
 <script>
 rankMJ.innerHTML=ranksMJ.map((v,i)=>'<option value="'+i+'">难度 · '+v+'</option>').join('')
 rankMJ.value=difficultyMJ;rankMJ.onchange=()=>localStorage.mjRank=rankMJ.value
 themeMJ.value=localStorage.mjTheme||'plain';themeMJ.onchange=()=>localStorage.mjTheme=themeMJ.value
-function openBook(){book.showModal()}
+function openBook(){
+ book.showModal()
+ warmMJ(clips[0].src)
+}
+book.addEventListener('close',clearWarmMJ)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearWarmMJ()})
 for(const c of clips){
  const b=document.createElement('button')
  b.innerHTML=c.name+'<small>'+c.call+' · '+c.seconds+' 秒</small>'
+ const warm=()=>{if(book.open&&!book.querySelector('video'))warmMJ(c.src)}
+ b.addEventListener('pointerdown',warm)
+ b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')warm()})
  b.onclick=()=>showMJ({eventId:String(++serialMJ),host:book,src:c.src,seconds:c.seconds,clip:c,current:()=>book.open,settle:()=>b.focus()})
  gridMJ.append(b)
 }

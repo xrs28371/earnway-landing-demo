@@ -1,3 +1,29 @@
+// Keep at most one speculative media element. Reuse it for playback.
+let warmVideoMJ
+function clearWarmMJ(){
+ if(!warmVideoMJ)return
+ warmVideoMJ.removeAttribute('src')
+ warmVideoMJ.load()
+ warmVideoMJ=null
+}
+function warmMJ(src){
+ const net=navigator.connection
+ if(document.hidden||net?.saveData||/2g/.test(net?.effectiveType)||warmVideoMJ?.getAttribute('src')===src)return
+ clearWarmMJ()
+ const v=warmVideoMJ=document.createElement('video')
+ v.playsInline=true
+ v.preload='auto'
+ v.src=src
+}
+function takeMJ(src){
+ const v=warmVideoMJ
+ if(v&&!v.error&&v.getAttribute('src')===src){
+   warmVideoMJ=null
+   return v
+ }
+ clearWarmMJ()
+ return document.createElement('video')
+}
 // 同一牌桌复用一个实例。eventId 必须包含房间、局号和结果序号。
 function createVictoryGate() {
   const events = new Map()
@@ -14,7 +40,7 @@ function createVictoryGate() {
     const ctrl=new AbortController()
     const layer=document.createElement('div')
     layer.style.cssText='position:fixed;inset:0;background:#0b1216;z-index:2147483647;display:grid;place-items:center;touch-action:none;overflow:hidden'
-    const video=document.createElement('video')
+    const video=takeMJ(src)
     video.playsInline=true
     video.disablePictureInPicture=true
     video.disableRemotePlayback=true
@@ -84,7 +110,7 @@ function createVictoryGate() {
       invalid=false
       seen=false
       video.playbackRate=1
-      video.src=src
+      if(generation>1||video.getAttribute('src')!==src)video.src=src
       play()
     }
     on(retry,'click',()=>invalid?start():play())

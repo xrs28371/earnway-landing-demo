@@ -30,26 +30,4 @@ venues.forEach(([city,title],i)=>{
 })
 select(+location.hash.slice(1) in venues?+location.hash.slice(1):0)
 onkeydown=e=>{if(e.target.matches('button,select'))return;if(e.key==='Enter')$('#go').click();if(['ArrowRight','ArrowLeft'].includes(e.key)) select((active+(e.key==='ArrowRight'?1:5))%6)}
-const canvas=$('canvas'),gl=canvas.getContext('webgl2',{alpha:true});if(gl){const program=gl.createProgram()
-function shader(type,src){
- let s=gl.createShader(type)
- gl.shaderSource(s,'#version 300 es\n'+src)
- gl.compileShader(s)
- if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
- gl.attachShader(program,s)
-}
-shader(gl.VERTEX_SHADER,'layout(location=0) in vec3 pos;void main(){gl_Position=vec4(pos.xy,0.,1.);gl_PointSize=pos.z;}')
-shader(gl.FRAGMENT_SHADER,'precision highp float;out vec4 frag;void main(){float d=length(gl_PointCoord-.5);frag=vec4(1.,.82,.42,.32*(1.-smoothstep(.0,.5,d)));}')
-gl.linkProgram(program);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0)
-const root=new ccm.Node('浮光'),points=new Float32Array(240)
-for(let i=0;i<80;i++)root.addChild(new ccm.Node('光尘'+i))
-function frame(t){
- if(canvas.width!==innerWidth||canvas.height!==innerHeight){canvas.width=innerWidth;canvas.height=innerHeight;gl.viewport(0,0,innerWidth,innerHeight)}
- root.setPosition(.03*Math.sin(t*.0004),0,0)
- root.children.forEach((n,i)=>{
- n.setPosition(Math.sin(i*134)+.04*Math.sin(i+t*.0007),(i*17.73+t*.00004)%2-1,0)
- let p=n.worldPosition;points.set([p.x,p.y,1+(i%3)*(1+Math.sin(i+t*.001))],3*i)
- })
- gl.clear(gl.COLOR_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,points,gl.DYNAMIC_DRAW);gl.drawArrays(gl.POINTS,0,active===0?18:80);setTimeout(()=>requestAnimationFrame(frame),55)
-}
-}canvas.hidden=true
+$('#GameCanvas').hidden=true

@@ -100,11 +100,10 @@ function connectBoard() {
 const beat = (i) =>
   2340 + army.slice(0, i).filter((p) => p !== ".").length * 53;
 function opening() {
-  if (quietView.matches) return;
   const root = document.createElement("div");
   root.id = "opening";
   root.innerHTML =
-    "<div>弈 隐 山 河<strong>楚汉棋院</strong><small>点按画面开启声音</small></div><button>跳过　›</button>";
+    "<div>弈 隐 山 河<strong>楚汉棋院</strong><small>点按画面开启声音</small></div>";
   document.body.append(root);
   app.inert = $("header").inert = true;
   if (localStorage.xiangqiQuiet === "1")
@@ -119,10 +118,8 @@ function opening() {
       stopSound();
     },
   };
-  root.querySelector("button").onclick = film.end;
   root.onpointerdown = (e) => {
     if (
-      e.target.closest("button") ||
       film.audio ||
       (localStorage.xiangqiQuiet === "1" && !e.target.matches("small"))
     )
@@ -168,6 +165,7 @@ function frame(now) {
     film.end();
     return frame(now);
   }
+  if (film && quietView.matches) ms = 4900;
   if (game) {
     let a = C.rot,
       d = 20,

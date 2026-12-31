@@ -2,7 +2,7 @@ const ranksMJ=['入门','普通','高手','大师','世界冠军']
 const difficultyMJ=Math.max(0,Math.min(4,parseInt(localStorage.mjRank??'2')||0))
 const calls='胡牌 七对 连六 十三幺 单钓一索 清一色 一条龙 碰碰胡 九莲宝灯 花胡 大三元 单钓将 绿一色 大四喜 七对 碰碰胡 混一色 清一色 字一色 海底捞月 四暗刻 八仙过海 平胡 金钩钓 杠上开花 天胡 地胡'.split(' ')
 clips.forEach((c,k)=>{
- c.key=c.src.slice(7,-4)
+ c.key=c.src.split('/').pop().slice(0,-4)
  c.call=c.key.split('-')[1]||calls[+c.id.slice(2)-1]
  c.delay=c.id==='FX02'?4.7:Math.min(.72,c.seconds*.21)
  c.pitch=[1,.95,1.05,.91,1.08][k%5]
@@ -46,6 +46,7 @@ function finaleMJ(m,j,self,res,done){
  if(!winners.length||game!==5&&j<0)return done()
  const picks=winners.map(w=>({w,c:sceneMJ(w,m)})).sort((a,b)=>priorityMJ.indexOf(+a.c.id.slice(2))-priorityMJ.indexOf(+b.c.id.slice(2)))
  const {w,c}=picks[0]
+ warmMJ('../'+c.src)
  closeLens(true)
  if(modal.open)modal.close()
  const d=document.createElement('dialog')

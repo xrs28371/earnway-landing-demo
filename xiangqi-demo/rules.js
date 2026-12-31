@@ -63,18 +63,18 @@ const value = (p) =>
   ({ k: 9999, r: 90, h: 42, c: 46, e: 20, a: 20, p: 12, ".": 0 })[
     p.toLowerCase()
   ];
-function best(b, s, normal = true) {
+function best(b, s, normal = 3) {
   let max = -Infinity,
     m;
   for (let [i, j] of moves(b, s)) {
     let c = moved(b, i, j),
       v =
         value(b[j]) +
-        Math.random() * (normal ? 3 : 10) +
+        Math.random() * ([0,130,24,5,1,0.1][normal]) +
         0.35 * (Math.abs(X(i) - 4) - Math.abs(X(j) - 4)) +
         (Y(i) - Y(j)) * s * 0.45 +
         (check(c, -s) ? 4 : 0);
-    if (normal) {
+    if (normal >= 3) {
       let replies = moves(c, -s),
         loss = 0;
       if (!replies.length) v += 20000;
@@ -91,7 +91,7 @@ function best(b, s, normal = true) {
             cost -= value(c[u]) * 0.85;
           loss = Math.max(loss, cost);
         }
-      v -= loss;
+      v -= loss * [0,0,0,.52,.9,1][normal];
     }
     if (v > max) {
       max = v;
