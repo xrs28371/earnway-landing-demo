@@ -4,7 +4,8 @@
 *{box-sizing:border-box}body{margin:0;background:#15130e;color:#fff3da;font:15px serif;overflow:hidden}#view,canvas,body:after{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}#view{animation:pan 17s ease-out forwards}@keyframes pan{from{transform:scale(1.09)}to{transform:scale(1)}}body:after{content:'';background:linear-gradient(90deg,#0e0b07cb,transparent 53%),linear-gradient(#110b0770,transparent 23%,transparent 58%,#100d08a3 83%,#100d08ff);z-index:1}main,header,nav{position:absolute;z-index:2;left:5%;right:5%;display:flex;align-items:center}header{top:5%;justify-content:space-between;letter-spacing:.22em}b{font:clamp(24px,3vw,43px) seal,serif}small{color:#f6dba6;letter-spacing:.24em}main{top:27%;display:block;pointer-events:none}h1{font:clamp(52px,6.2vw,110px) seal,serif;letter-spacing:.07em;margin:2vh 0;text-shadow:0 3px 18px #251207}p{letter-spacing:.16em;margin:0 0 5vh}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;pointer-events:auto}#go{background:#efcf95;color:#301e0e;padding:14px 32px;letter-spacing:.25em;outline:1px solid #f6d297;outline-offset:4px}#go:hover{background:#fff2cf}nav{bottom:5%;gap:2vw}nav button{flex:1;text-align:left;padding:14px 0;border-top:1px solid #fff6;font-size:18px;letter-spacing:.15em;opacity:.94}nav button.active,nav button:hover{border-color:#ffd897;opacity:1;color:#ffdda3;box-shadow:0 -2px #ffda91}nav small{font:12px Georgia;display:block;margin-bottom:7px}i{background:#962e21;padding:6px 4px;font:14px serif;vertical-align:middle}
 @media(max-width:640px){nav{display:grid;grid-template-columns:repeat(3,1fr);bottom:2%}nav button{font-size:15px;padding:8px 0}main{top:24%}p{font-size:13px}header small{font-size:10px}}
 #view{border:0;animation:none;pointer-events:auto}main{right:auto}header small{display:none}</style>
-<iframe title="拖动环视 · 滚轮缩放" id="view"></iframe><canvas id="GameCanvas"></canvas><header><b>云雀牌局 <i>六館</i></b><small>茶 叙　／　六 城</small><div id="visit"><button id="streetFull" hidden onclick="let w=document.querySelector('#view').contentWindow;w.shot=[-50,138,-204,-54,119,-655,58];w.draw()">骑楼全景</button><button id="back" hidden>退出赏玩</button><button id="tour">近赏茶楼　↗</button></div></header><main><small id="place"></small><h1></h1><p></p><button id="go">入席开局　→</button><div class="preview"><button id="dragonVideoBtn" onclick="playDragonVideo()">雨阁游龙 · 视频版</button><button onclick="show29()">日月三元</button></div></main>
+<iframe title="拖动环视 · 滚轮缩放" id="view"></iframe><canvas id="GameCanvas"></canvas><header><b>云雀牌局 <i>六館</i></b><small>茶 叙　／　六 城</small><div id="visit"><button id="streetFull" hidden onclick="let w=document.querySelector('#view').contentWindow;w.shot=[-50,138,-204,-54,119,-655,58];w.draw()">骑楼全景</button><button id="back" hidden>退出赏玩</button><button id="tour">近赏茶楼　↗</button></div></header><main><small id="place"></small><h1></h1><p></p><button id="go">入席开局　→</button><div class="preview"><button onclick="openBook()">演出鉴赏 · 31</button><button onclick="location.href='chess/index.html'">楚汉棋院 ↗</button></div>
+<div id="settingsMJ"><select aria-label="难度" id="rankMJ"></select> <select aria-label="演出主题" id="themeMJ"><option value="plain">本色</option><option value="rain">雨阁 · 七对</option><option value="bell">古寺 · 碰碰胡</option></select></div></main>
  <style>.preview{margin-top:3.6vh;display:flex;gap:22px}.preview button{pointer-events:auto;letter-spacing:.14em;font-size:14px;color:#f5dfb7;border-bottom:1px solid #f5dfb76b;padding:5px 0}.preview button:hover{color:white}@media(max-height:480px){main{top:21%}h1{font-size:43px;margin:1vh 0}p{margin-bottom:3vh}#go{font-size:16px;padding:10px 22px}.preview{margin-top:2vh}nav{bottom:2%}nav button{font-size:16px}}</style>
  <script>function show29(){FxService.play({eventId:String(performance.now()),effectId:'FX11',seed:481,quality:innerWidth<600?'low':'high',reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches,params:{dragonSlots:[33,32,31]}})}</script><nav></nav>
 <script src="cc.js"></script><script src="room/three.min.js"></script><script src="room/glyph.js"></script><script src="fx.js?v=44"></script><script src="hall.js?v=3802"></script><style>.preview{gap:clamp(9px,2vw,22px);align-items:center}.preview button{letter-spacing:.05em}</style>
@@ -52,28 +53,28 @@ button,select{touch-action:manipulation}
 @media(orientation:portrait) and (max-width:640px){
  header{top:max(16px,env(safe-area-inset-top))}main{top:19%;text-shadow:0 2px 6px #120801}
  h1{font-size:46px}p{margin-bottom:3.5vh}.preview{gap:12px;margin-top:3vh;background:#1d100acc;border-radius:4px;padding:4px 8px}
+ body:has(nav button:first-child.active) main:before{content:"";position:absolute;inset:-1vh -5vw 55%;background:linear-gradient(90deg,#190d07f5,#190d07c9 76%,transparent);z-index:-1;pointer-events:none}
  .preview button,#visit button{min-height:44px}nav{bottom:max(14px,env(safe-area-inset-bottom))}
  body:after{background:linear-gradient(100deg,#130b07b0,transparent 70%),linear-gradient(transparent 67%,#120a05ed)}
 }
-#dragonVideoBtn{color:#ffd98a;border-bottom-color:#ffd98a;font-weight:700}
-#dragonOverlay{position:fixed;inset:0;z-index:99;background:#000;display:none;align-items:center;justify-content:center}
-#dragonOverlay.open{display:flex}
-#dragonOverlay video{width:100%;height:100%;object-fit:contain;background:#000}
-#dragonClose{position:absolute;top:max(16px,env(safe-area-inset-top));right:18px;z-index:2;color:#ffe6b8;background:#1b100acc;border:1px solid #f5cd8677;border-radius:3px;padding:10px 16px;font:16px serif;letter-spacing:.12em;cursor:pointer}
-#dragonHint{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#ffe6b8;background:#1b100a99;padding:6px 14px;border-radius:3px;font:14px serif;letter-spacing:.14em;pointer-events:none;white-space:nowrap}
+#settingsMJ{pointer-events:auto;margin-top:10px}select,#book button{background:#20180ee6;color:#fce5b9;border:1px solid #bc915f80;font:15px serif;padding:9px;border-radius:5px}
+#book{width:min(730px,94vw);height:84dvh;background:#171812;color:#ffedc6;border:1px solid #a78353;padding:0 16px 20px}#book::backdrop{background:#080804b0}
+#book section{position:sticky;top:0;background:#171812;padding:14px 0;display:flex;align-items:center;justify-content:space-between}
+#gridMJ{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}#gridMJ button{text-align:left;background:#2b291e;line-height:1.7}#gridMJ button:hover{background:#624320}#gridMJ small{display:block;color:#d4ad78}
+@media(max-height:620px){main{top:15%;transform:scale(.79);transform-origin:top left}main h1{font-size:36px;margin:5px 0}main p,.preview{margin:6px 0}#settingsMJ{margin-top:3px}}
 </style>
-<div id="dragonOverlay" role="dialog" aria-label="雨阁游龙视频特效">
-<video id="dragonVideo" playsinline preload="auto" controls muted loop></video>
-<button id="dragonClose" onclick="closeDragonVideo()">关闭 ✕</button>
-<div id="dragonHint">雨阁游龙 · 龙七对　点击画面开声</div>
-</div>
+<dialog id="book"><section><strong>云雀 · 演出鉴赏</strong><button onclick="book.close()">返回六馆</button></section><div id="gridMJ"></div></dialog>
+<script src="manifest.js"></script><script src="gate.js"></script><script src="final.js"></script>
 <script>
-const dragonOverlay=document.getElementById('dragonOverlay'),dragonVideo=document.getElementById('dragonVideo')
-let dragonReady=null
-function loadDragonVideo(){if(dragonReady)return dragonReady;dragonReady=(async()=>{for(let i=1;i<=6;i++){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='fx02-video-'+i+'.js';s.onload=res;s.onerror=rej;document.head.append(s)})}const bin=atob(window.__fx02),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);dragonVideo.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}))})();return dragonReady}
-async function playDragonVideo(auto){dragonOverlay.classList.add('open');dragonVideo.muted=!!auto;await loadDragonVideo();try{dragonVideo.currentTime=0;await dragonVideo.play()}catch(e){dragonVideo.muted=true;dragonVideo.play().catch(()=>{})}}
-function closeDragonVideo(){dragonVideo.pause();dragonOverlay.classList.remove('open')}
-dragonVideo.addEventListener('click',()=>{if(dragonVideo.muted)dragonVideo.muted=false})
-addEventListener('keydown',e=>{if(e.key==='Escape'&&dragonOverlay.classList.contains('open'))closeDragonVideo()})
-if(location.hash==='#yuge-youlong')addEventListener('load',()=>setTimeout(()=>playDragonVideo(true),300))
+rankMJ.innerHTML=ranksMJ.map((v,i)=>'<option value="'+i+'">难度 · '+v+'</option>').join('')
+rankMJ.value=difficultyMJ;rankMJ.onchange=()=>localStorage.mjRank=rankMJ.value
+themeMJ.value=localStorage.mjTheme||'plain';themeMJ.onchange=()=>localStorage.mjTheme=themeMJ.value
+function openBook(){book.showModal()}
+for(const c of clips){
+ const b=document.createElement('button')
+ b.innerHTML=c.name+'<small>'+c.call+' · '+c.seconds+' 秒</small>'
+ b.onclick=()=>showMJ({eventId:String(++serialMJ),host:book,src:c.src,seconds:c.seconds,clip:c,current:()=>book.open,settle:()=>b.focus()})
+ gridMJ.append(b)
+}
+if(location.hash==='#yuge-youlong'){openBook();gridMJ.children[1].click()}
 </script></html>

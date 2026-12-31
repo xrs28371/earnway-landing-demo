@@ -1,0 +1,611 @@
+body {
+  background: #0c201f;
+  --gold: #efcd91;
+  --line: #dfc08430;
+}
+#vista {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+header,
+.gamebar,
+.lobby {
+  position: relative;
+}
+header {
+  background: #0b211fe6;
+}
+.bar,
+.gamebar,
+.lobby {
+  width: min(1240px, 93%);
+}
+.game {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: clamp(390px, 52vh, 660px);
+  text-align: left;
+  align-items: center;
+  touch-action: none;
+}
+.copy {
+  padding-left: 5%;
+  color: #fff5d9;
+  text-shadow: 0 2px 10px #001711;
+}
+h1 {
+  font: clamp(52px, 6.4vw, 96px) var(--calligraphy);
+  margin: 14px 0;
+  letter-spacing: 0.02em;
+}
+h1 i {
+  font-style: normal;
+  display: inline-block;
+  animation: rise 0.8s both;
+}
+h1 span,
+.stamp {
+  font: 18px var(--calligraphy);
+  writing-mode: vertical-rl;
+  background: #9a3423;
+  padding: 6px 4px;
+  vertical-align: middle;
+  border: 3px double #ffdca5;
+  color: #fff1cd;
+  rotate: 5deg;
+}
+.copy small {
+  color: #ffedc7;
+  font-size: 16px;
+  letter-spacing: 0.16em;
+}
+.copy label,
+.primary {
+  display: inline-block;
+  background: linear-gradient(110deg, #ffe4ab, #d9a360);
+  color: #342211;
+  text-shadow: none;
+  padding: 12px 26px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.copy label {
+  margin-top: 30px;
+  letter-spacing: 0.2em;
+}
+.tabs,
+nav,
+.panels {
+  display: grid;
+  gap: 14px;
+}
+.tabs {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  background: #102723f5;
+  border: 1px solid #cfb58066;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.tabs button {
+  padding: 13px 2px;
+  letter-spacing: 0.08em;
+  border-right: 1px solid var(--line);
+}
+.tabs small {
+  margin-top: 4px;
+}
+.chosen {
+  background: linear-gradient(110deg, #e2b576, #ffe9af);
+  color: #312415 !important;
+  font-weight: bold;
+}
+.chosen small {
+  color: #694728;
+}
+nav {
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 18px;
+}
+nav button,
+article,
+.side,
+dialog {
+  border: 1px solid #d2c98e38;
+  border-radius: 8px;
+  background: linear-gradient(140deg, #203934fa, #0f2321fa);
+}
+nav button {
+  padding: 14px;
+  color: #efcd91;
+}
+progress {
+  accent-color: #dbb473;
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+}
+.progression,
+.pass {
+  margin: 14px 0;
+}
+.arena {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  margin: 0 auto;
+  position: relative;
+  padding-right: 2%;
+}
+.stage {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  height: calc(100dvh - 150px);
+  min-height: 490px;
+}
+.stage:active {
+  cursor: grabbing;
+}
+.lens,
+.rival {
+  position: absolute;
+  bottom: 12px;
+  left: 18px;
+  background: #0b201fd9;
+  padding: 3px 10px;
+  border-radius: 30px;
+  color: #fff4d6;
+  font-size: 13px;
+}
+.rival {
+  top: 12px;
+  bottom: auto;
+  padding: 8px 16px;
+}
+.rival b {
+  margin-right: 10px;
+}
+.side {
+  align-self: center;
+  box-shadow: 0 18px 50px #00161166;
+  padding: 20px;
+}
+.seal,
+#status,
+#clock {
+  color: #ffdb99;
+}
+#status {
+  margin: 14px 0;
+  padding: 10px;
+  text-align: center;
+  background: #6e301dd9;
+  border: 1px solid #cf9f66;
+  border-radius: 4px;
+}
+#record,
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#record {
+  max-height: 18vh;
+  overflow: auto;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+#record small {
+  grid-column: span 2;
+}
+.controls {
+  grid-template-columns: auto 1fr 1fr auto;
+  margin: 12px 0;
+  gap: 2px;
+}
+.controls button {
+  padding: 7px;
+}
+#losses {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+#losses b {
+  margin: 0 10px;
+}
+.urgent {
+  color: #ff835c !important;
+}
+#opening {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  color: #fff3ca;
+  text-shadow: 0 2px 15px #062420;
+  background: linear-gradient(
+    0deg,
+    #021d20bf,
+    transparent 30%,
+    transparent 76%,
+    #142b2d42
+  );
+}
+#opening button {
+  position: absolute;
+  right: 4%;
+  top: 5%;
+  background: #122e2dcc;
+  border-radius: 30px;
+  padding: 9px 16px;
+}
+#opening div {
+  position: absolute;
+  left: 0;
+  bottom: 6%;
+  width: 100%;
+  text-align: center;
+  letter-spacing: 0.36em;
+}
+#opening strong {
+  font: clamp(38px, 6vw, 88px) var(--calligraphy);
+  display: block;
+  margin: 12px;
+}
+#opening small {
+  color: #fff;
+}
+.spectacle {
+  position: fixed;
+  pointer-events: none;
+  inset: 17% auto auto 50%;
+  translate: -50%;
+  font: clamp(28px, 4vw, 62px) var(--calligraphy);
+  padding: 0.2em 0.42em;
+  background: #762812ed;
+  color: #ffe6a5;
+  border: 4px double;
+  border-radius: 4px;
+  box-shadow: 0 6px 26px #07191155;
+  margin: 0;
+}
+.spectacle small {
+  text-align: center;
+  color: inherit;
+}
+.spectacle:is(
+  [data-action="应将"],
+  [data-action="悔棋"],
+  [data-action="困毙"]
+) {
+  background: #153a37;
+  color: #def3db;
+}
+.spectacle:is(
+  [data-action="任务完成"],
+  [data-action="签到"],
+  [data-action="晋级"],
+  [data-action="残局通关"]
+) {
+  background: #ffdf99;
+  color: #48240e;
+  inset: 9% auto auto 50%;
+}
+dialog:has(#total) {
+  text-align: center;
+  animation: unfold 0.52s var(--lag) both;
+}
+dialog:has(#total)::backdrop {
+  animation: unfold 0.52s var(--lag) both;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.scorecard {
+  padding: 10px;
+  margin-bottom: 25px;
+  border-block: 1px solid var(--line);
+}
+#total {
+  display: block;
+  font: 52px Georgia;
+  color: #ffe1a1;
+}
+.trophy {
+  height: 136px;
+  touch-action: none;
+  cursor: grab;
+}
+.trophy canvas {
+  width: 100%;
+  height: 100%;
+}
+#toast {
+  z-index: 6;
+}
+@media (max-width: 800px) {
+  .arena {
+    display: block;
+    padding: 0;
+  }
+  .stage {
+    height: min(147vw, max(130vw, calc(100dvh - 250px)));
+    min-height: 350px;
+  }
+  .side {
+    width: 96%;
+    margin: auto;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .side > * {
+    grid-column: 1/-1;
+  }
+  .side .row,
+  .side .row + div {
+    grid-column: span 1;
+    font-size: 12px;
+    gap: 0;
+  }
+  .side .row + div {
+    align-self: center;
+    justify-self: end;
+  }
+  .side .row + div button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .controls {
+    grid-row: 2;
+    margin: 0;
+  }
+  #status {
+    grid-row: 3;
+    margin: 0;
+    padding: 5px;
+  }
+  #losses {
+    display: flex;
+    margin: 0;
+  }
+  .lens,
+  .rival {
+    font-size: 11px;
+    left: 6px;
+    bottom: 3px;
+    padding: 0 8px;
+  }
+  .rival {
+    top: 2px;
+    bottom: auto;
+    padding: 4px 10px;
+  }
+  .panels {
+    grid-template-columns: 1fr;
+  }
+  nav {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .game {
+    align-items: start;
+    height: clamp(380px, 53dvh, 570px);
+  }
+  .copy {
+    padding: 26px 0 0 2%;
+  }
+  .copy small {
+    font-size: 12px;
+  }
+  h1 {
+    font-size: 12vw;
+    margin: 8px 0;
+  }
+  h1 span {
+    font-size: 13px;
+  }
+  .copy label {
+    margin-top: 15px;
+    padding: 9px 15px;
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+  .bar {
+    font-size: 13px;
+  }
+  .bar button {
+    padding: 4px;
+  }
+}
+@media (max-width: 370px) {
+  .brand {
+    font-size: 17px;
+  }
+  .bar svg {
+    display: none;
+  }
+  .gamebar h2 {
+    font-size: 17px;
+  }
+  .side {
+    padding: 10px;
+  }
+  .side .row + div button {
+    padding: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001s !important;
+    transition: none !important;
+  }
+}
+#vista {
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+body:has(#opening) #vista {
+  position: fixed;
+  z-index: 4;
+  mask-image: none;
+}
+#app:has(.lobby) {
+  background: linear-gradient(90deg, #041e1deb, transparent 53%);
+}
+#app {
+  position: relative;
+}
+body:has(.arena) header,
+.gamebar {
+  background: #0c211fdb;
+}
+body:has(.arena) #vista {
+  mask-image: none;
+}
+@media (max-width: 800px) {
+  #app:has(.lobby) {
+    background: linear-gradient(140deg, #041e1de8, transparent 32%);
+  }
+}
+.trophy canvas {
+  width: 136px;
+  border-radius: 50%;
+}
+.trophy canvas {
+  border: 1px solid #d4b37275;
+  box-shadow: 0 8px 18px #03141077;
+}
+dialog:has(.won) .trophy canvas {
+  box-shadow:
+    0 0 30px #ebb35a33,
+    0 8px 18px #03141077;
+}
+body:has(#opening) {
+  overflow: hidden;
+}
+.spectacle.brush {
+  translate:-50% -50%;
+  overflow:visible;
+  width:max-content;
+  max-width:96vw;
+  border:none;
+  padding:0;
+  background:none;
+  box-shadow:none;
+  line-height:1;
+  font-size:clamp(52px,9vw,136px);
+  color:#ffedb2;
+  text-shadow:0 3px #84230c,0 5px 7px #260e04,0 0 32px #e33a00;
+}
+.brush::before {
+  content:"";
+  position:absolute;
+  inset:-8% -36%;
+  z-index:-1;
+  transform:rotate(-8deg);
+  background:linear-gradient(170deg,#35120bd9,#991d0afa 53%,#1c0b07ed);
+  clip-path:polygon(1% 11%,38% 8%,23% 4%,96% 1%,83% 10%,98% 9%,90% 21%,95% 23%,88% 40%,100% 38%,86% 52%,96% 56%,88% 73%,100% 84%,66% 86%,86% 90%,6% 98%,21% 88%,3% 86%,12% 73%,0 76%,9% 52%,3% 48%,15% 35%,2% 35%,11% 26%);
+}
+.brush b{display:inline-block;font-weight:400}
+.brush small{
+  margin: .2em auto 0;
+  padding:.2em .6em;
+  background:#42180ef2;
+  font: clamp(15px,2vw,25px) var(--calligraphy);
+  color:#ffdc8c;
+  border-block:1px solid;
+  width:max-content;
+}
+.brush:is([data-action="应将"],[data-action="悔棋"],[data-action="困毙"])::before{
+  background:linear-gradient(130deg,#0f4147e0,#061a1bfa);
+}
+.brush:is([data-action="应将"],[data-action="悔棋"],[data-action="困毙"]){
+  font-size:clamp(38px,6vw,86px);
+  text-shadow:0 3px 5px #00231e,0 0 26px #48fadc;
+}
+.brush[data-action="悔棋"]{font-size:clamp(27px,4vw,55px)}
+.brush[data-action="将死"]::before{background:#240e0bef;transform:rotate(4deg)}
+.brush[data-action="困毙"]{letter-spacing:.13em;text-shadow:0 4px 8px #000}
+dialog:has(.won){background:radial-gradient(ellipse at top,#534022,#112c29 65%);border:3px double #bc9250}
+dialog:has(.lost){animation-name:sink;background:linear-gradient(#2e3839,#101b20)}
+dialog:has(.draw){animation-name:still;background:linear-gradient(130deg,#245854,#102627)}
+@keyframes sink{from{opacity:0;transform:translateY(-42px)}}
+@keyframes still{from{opacity:0}}
+.brush b{font:inherit;color:inherit}
+.spectacle.brush::before{clip-path:none;mask:var(--stroke) center/100% 100% no-repeat;inset:-9% -37%}
+.spectacle.brush small{display:block}
+dialog:has(#total.pending),dialog:has(#total.pending)::backdrop{
+  animation:none;opacity:0;backdrop-filter:none;pointer-events:none
+}
+@media(max-width:490px){
+  dialog:has(#total){padding:18px 12px}
+  dialog:has(#total) h2{font-size:clamp(19px,5.9vw,27px);text-wrap:balance;line-height:1.45}
+  dialog:has(#total) .close{padding:2px 6px}
+}
+.spectacle.brush:is([data-action="将军"],[data-action="应将"],[data-action="吃子"]) {
+  font-size:clamp(22px,3vw,32px);
+  white-space:nowrap;
+}
+.brush[data-action="吃子"] small {
+  display:inline-block;
+  margin:0 0 0 .4em;
+  font-size:14px;
+}
+@media(max-width:800px){
+  .stage {height:min(162vw,max(115vw,calc(100dvh - 179px)))}
+  #losses {flex-wrap:wrap}
+  .side {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 小屏结算用遮罩，避免对仍在绘制的整张画布逐帧模糊。 */
+@media (max-width: 800px) {
+  dialog:has(#total)::backdrop { backdrop-filter: none; }
+}
+.stage .lens {
+  display:flex; bottom:3px; left:50%; translate:-50%;
+  padding:2px; border:1px solid #c59c59; z-index:2;
+}
+.stage .lens button {
+  min-width:104px; height:44px; padding:0 12px; font-size:14px;
+  border-radius:24px; color:#fff3cf; background:none;
+}
+.stage .lens button[aria-pressed=true] {
+  background:linear-gradient(#ffe8b4,#dfad61); color:#38200c; font-weight:bold;
+}
+.stage:not(:has(.lens button:last-child[aria-pressed=true])) {cursor:default}
+@media(min-width:801px) and (max-aspect-ratio: 3/2) {
+  .stage .rival {display:none}
+}
+@media(max-width:800px){
+  .side .controls {grid-column:1; grid-row:2; width:74px; z-index:1}
+  .side #status {grid-row:2; margin-left:78px; align-self:center}
+}
+.stage.stacked {height:max(644px,calc(100dvh + 4px))}
+
+/* 压紧对局标题，腾出石台上下的水面。 */
+@media (min-width:801px) {
+  body:has(.arena) .bar {height:54px}
+  .gamebar {height:46px}
+  .stage:not(.stacked) {height:calc(100dvh - 101px)}
+  .stage:not(.stacked) .lens {left:12px;translate:0;bottom:12px}
+}
+
+/* 石桥下留出一段溪谷，长棋谱仍限于原有滚动区。 */
+@media (min-width: 801px) {
+  .arena:has(.stage:not(.stacked)) .side {
+    align-self: end;
+    margin-bottom: 3vh;
+  }
+}
+@media (max-width: 800px) {
+  .stage .rival { left:auto; right:10px; top:6px; padding:4px 9px }
+  .stage { min-height:calc(108vw + 205px) }
+}

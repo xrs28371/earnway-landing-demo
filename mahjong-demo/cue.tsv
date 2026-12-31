@@ -1,0 +1,27 @@
+FX01	云门落子	0.000 wind@2	0.220 D2@0	0.870 fx1_short_r01@0	1.650 slitdrum0_ff_1@0	0.100 birds@23
+FX02	雨阁游龙	0.000 rain@12	0.600 bdrum3_mp_1@0	2.350 gong_hit_mp-mf@0	4.530 bdrum_ff_1@0	6.100 gong_hit_f@0	2.300 storm@3
+FX03	江塔传灯	0.000 boat@4	0.200 G3@0	0.420 G3@0	0.640 G3@0	0.860 D4@0	1.080 D4@0	1.300 D4@0	1.660 stream@25
+FX04	星河引牌	0.000 summer-night@12	0.130 glock_medium_G4@0	0.240 triangle2_hit_mp@0	0.350 glock_medium_G5@0	0.460 fx1_short_r01@0	0.570 glock_medium_C5@0	0.680 fx1_short_r06@0	0.790 glock_medium_C6@0	0.900 fx2_short_r05@0	1.010 glock_medium_G4@0	1.120 glock_medium_G5@0	1.230 triangle2_hit_mp@0	1.340 glock_medium_C5@0	1.450 glock_medium_C5@0	1.700 glock_medium_C5@0
+FX05	金鸡报晓	0.000 birds@14	0.450 shake1@0	1.100 claves_ff@0	0.820 slitdrum0_ff_1@0
+FX06	竹露鸣翠	0.000 stream@35	0.800 slitdrum0_ff_1@0	1.120 claves_ff@0	1.440 slitdrum0_ff_1@0	0.950 flute@0
+FX07	画卷行舟	0.000 wind@7	0.550 slitdrum0_ff_1@0	0.840 shake1@0	1.130 slitdrum0_ff_1@0	1.420 shake1@0	1.710 slitdrum0_ff_1@0	0.370 boat@13
+FX08	旌旗列阵	0.000 wind@4	0.920 bdrum_muted_mp_2@0	1.040 bdrum3_mp_1@0	1.160 tenor_f_2@0	1.280 bdrum_ff_1@0	1.400 claves_ff@0	1.570 claves_ff@0
+FX09	九盏莲灯	0.000 fireplace@9	0.230 fx1_short_r01@0	0.375 fx1_short_r06@0	0.520 fx2_short_r05@0	0.665 fx3_short_r03@0	0.810 fx1_short_r01@0	0.955 fx1_short_r06@0	1.100 fx2_short_r05@0	1.245 fx3_short_r03@0	1.390 triangle2_hit_mp@0	1.590 gong_hit_p_hard@0
+FX10	花牌入雕	0.000 rain@47	0.240 slitdrum0_ff_1@0	0.480 shake1@0	0.720 claves_ff@0	0.960 shake1@0	1.200 slitdrum0_ff_1@0	1.300 E5@0
+FX11	日月三元	0.000 wind@1	0.250 D2@0	0.880 glock_medium_G4@0	1.400 triangle2_hit_mp@0	1.200 cymb_gong@0
+FX12	花影独坐	0.000 birds@63	1.250 E3@0	1.500 triangle2_hit_mp@0	1.680 claves_ff@0
+FX13	翡翠听泉	0.000 stream@76	0.810 fx1_short_r06@0	1.230 fx2_short_r05@0	1.510 A2@0
+FX14	四风轮转	0.000 birds@7	0.170 shake1@0	0.690 sleighbell1_hit_1@0	1.210 shake1@0	1.730 fx1_short_r01@0	0.620 summer-night@3	1.440 wind@7	2.010 BellTree_Stroke1@0
+FX15	云海初照	0.000 wind@11	0.310 G3@0	0.517 D4@0	0.724 G3@0	0.931 D4@0	1.138 G3@0	1.345 D4@0	1.552 G3@0	1.550 D2@0
+FX16	古殿钟鸣	0.000 fireplace@13	0.280 gong_hit_mp-mf@0	0.290 fx1_short_r01@0	0.340 gong_hit_p_hard@0	0.400 bdrum3_mp_1@0
+FX17	枫塔映秋	0.000 stream@6	0.150 shake1@0	0.490 shake1@0	0.840 shake1@0	0.810 C3@0	1.460 fx3_short_r03@0
+FX18	苍龙逐珠	0.000 waves@17	0.360 bdrum_muted_mp_2@0	1.190 bdrum3_mp_1@0	2.340 gong_hit_f@0	1.320 wind@3	2.450 D2@0
+FX19	墨海归墟	0.000 wind@6	0.260 shake1@0	0.860 shake1@0	1.480 bdrum_muted_mp_2@0	1.880 bdrum_ff_1@0
+FX20	月下捞牌	0.000 stream@99	0.650 glock_medium_C5@0	0.950 glock_medium_G5@0	1.250 glock_medium_C6@0	1.340 flute@0
+FX21	夜行暗阵	0.000 summer-night@4	0.360 bdrum_muted_mp_2@0	0.530 slitdrum0_ff_1@0	0.700 bdrum_muted_mp_2@0	0.870 slitdrum0_ff_1@0	1.310 claves_ff@0	1.510 tenor_f_2@0
+FX22	群仙踏浪	0.000 waves@52	0.360 slitdrum0_ff_1@0	0.605 triangle2_hit_mp@0	0.850 shake1@0	1.095 fx1_short_r01@0	1.340 claves_ff@0	1.585 glock_medium_G4@0	1.830 sleighbell1_hit_1@0	2.075 fx2_short_r05@0	1.820 flute@0
+FX23	莲灯过港	0.000 boat@24	0.240 slitdrum0_ff_1@0	0.780 slitdrum0_ff_1@0	1.320 slitdrum0_ff_1@0	1.410 A2@0	1.850 E3@0
+FX24	孤钩钓月	0.000 waves@81	0.420 triangle2_hit_mp@0	1.250 E5@0	1.590 claves_ff@0	1.670 slitdrum0_ff_1@0
+FX25	雷动牌山	0.000 storm@9	0.700 bdrum_muted_mp_2@0	0.820 tenor_f_2@0	0.940 bdrum3_mp_1@0	1.060 bdrum_ff_1@0	1.180 claves_ff@0	1.530 sleighbell1_hit_1@0	1.700 fireplace@6
+FX26	早茶开局	0.000 fireplace@17	0.550 fx1_short_r06@0	1.040 claves_ff@0	0.710 stream@21	1.030 glock_medium_C5@0
+FX27	茶楼候局	0.000 coffee-shop@6	0.900 shake1@0	1.360 slitdrum0_ff_1@0	1.730 claves_ff@0	1.850 fx2_short_r05@0

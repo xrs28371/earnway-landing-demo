@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="room.css?v=1225r28">
   <link rel="stylesheet" href="courtyard.css?v=1225r28">
   <link rel="stylesheet" href="atlas.css?v=1225r28">
-  <link rel="stylesheet" href="house.css?v=4202">
-  <body>
+  <link rel="stylesheet" href="house.css?v=1231">
+  <body><script src="../manifest.js"></script><script src="../gate.js"></script><script src="../final.js"></script>
     <header></header>
     <canvas id="GameCanvas"></canvas><div id="app"></div>
     <dialog></dialog>
@@ -296,7 +296,7 @@ function blood(i,self,r){
  const from=self?null:M.last[0], value=2**r.total+Number(self);
  transfer(i,from,value,self?"自摸":"接炮");
  M.out.push(i);
- M.results.push({i,self,r,from,value});
+ M.results.push({i,self,r,from,value,tile:self?M.newTile:M.last[1]});
  delete M.rob; M.queue=[]; M.sel=-1; M.afterDraw=false;
  if(M.out.length===3||!M.w.length)return true;
  M.mode="watch";M.info=seats[i]+" 已胡 · 继续血战";
@@ -956,6 +956,9 @@ function endM(j, self) {
   m.sel = -1;
   m.info = "本局结束";
   const res=game===5&&j>=0?m.results.at(-1).r:j<0?{total:0,rows:[]}:score(j,m.h[j],self);
+  return finaleMJ(m,j,self,res,()=>completeMJ(m,j,self,res))
+}
+function completeMJ(m,j,self,res){
   const {total:f,rows}=res;
   if(game===5){
     settle(-1,false,res);
@@ -1013,6 +1016,8 @@ function summaryPanel(){
 function choose(i){
   const forced=M.h[i].findIndex(t=>missing(i,t));
   if(forced>=0)return forced;
+  const strength=i?difficultyMJ:4;
+  if(Math.random()<[.56,.28,.11,.035,0][strength])return Math.floor(Math.random()*M.h[i].length);
   if(game===3)return longChoice(i);
   const a=M.h[i], threats=seq(M.n).filter(j=>j!==i&&(M.ready[j]||M.open[j].length>=3));
   let best=Infinity,choice=0;
@@ -1039,7 +1044,7 @@ function choose(i){
       if(M.chi&&!targets.some(x=>score(i,[...b,x],true).ok))value-=9;
     }
     const honor=t>=31||t===27||t===27+wind(i);
-    const cost=dist*16+risk*(dist>1?2.4:1)+shape+(honor&&count(a,t)>=2?4:0)-Math.min(10,value)+Math.random();
+    const cost=dist*16+risk*(dist>1?2.4:1)*[0,.25,.55,.82,1][strength]+shape+(honor&&count(a,t)>=2?4:0)-Math.min(10,value)+Math.random()*[13,8,4,2,.15][strength];
     if(cost<best){best=cost;choice=k}
   }
   return choice;
@@ -2759,10 +2764,10 @@ function mount() {
       spring = requestAnimationFrame(step);
     };
     const large = document.createElement("button");
-    state.large = true;
+    state.large = false;
     fit();
-    root.classList.add("wide");
-    large.textContent = "改单行";
+    root.classList.remove("wide");
+    large.textContent = "双排大牌";
     large.className = "enlarge";
     large.onclick = () => {
       state.large = !state.large;
@@ -3114,27 +3119,7 @@ function victory(j, self, caption, onSettle) {
     effect("结算", null, scores.流局, onSettle);
     return;
   }
-  const tile = self ? M.newTile : M.h[j].at(-1);
-  const dragons=[31,32,33].filter(n=>faces.reduce((v,x)=>v+(x===n),0)>=3)
-  const winningIndex=self&&j===0?M.drawIndex:M.h[j].length-1
-  if(window.FxService && faces[winningIndex]===tile){
-    RoundFX.settle(faces,winningIndex,game===1?M.open[j].filter(g=>g.closed&&g.length===4).length:0,M.flowers[j])
-    const fx=winningScene(faces,j,self,winningIndex)
-    modal.append(document.querySelector('[data-skip29]')||document.createElement("span"))
-    modal.onclose=()=>{fx.cancel();modal.classList.remove("reveal")}
-    const owner=modal.querySelector(".settle"), round=M, generation=epoch
-    fx.finished.then(reason=>{
-      if(reason!=="cancelled" && M===round && generation===epoch &&
-         modal.open && owner && modal.contains(owner)) effect("结算",null,0,onSettle)
-    })
-    return
-  }
-  effect("胡", { faces, caption, tile, seat: j });
-  // 从第二段真正开始时计时，慢帧也给自摸留足完整时长。
-  effect(self ? "自摸" : "点炮", {
-    faces: [tile],
-    seat: self ? j : M.last[0],
-  }, scores.胡, () => effect("结算", null, scores.自摸 + 10, onSettle));
+  effect("结算",null,120,onSettle);
 }
 
 </script>
@@ -3275,7 +3260,7 @@ addEventListener("pagehide",()=>closeLens());
         if(prepareRoom.started)return;
         prepareRoom.started=true;
         const model=document.createElement("script");
-        model.src="model.js?v=43";
+        model.src="model.js?v=1231";
         function ready(el){
           return new Promise(resolve=>{el.onload=el.onerror=resolve;document.head.append(el)});
         }
@@ -3290,7 +3275,10 @@ addEventListener("pagehide",()=>closeLens());
             if(page){showM();if(M.mode==="end"&&modal.open)resultView(M.summary.j<0?[27,28,29,30]:M.h[M.summary.j].concat(M.open[M.summary.j].flat()))}
           }else{
             studio.loading=false;
-            if($(".notice"))$(".notice").textContent="基础牌桌";
+            curtain.remove();
+            document.querySelector("#threshold")?.remove();
+            mount();
+            if (M.mode !== "deal") showM();
           }
         });
       }

@@ -268,7 +268,7 @@ function blood(i,self,r){
  const from=self?null:M.last[0], value=2**r.total+Number(self);
  transfer(i,from,value,self?"自摸":"接炮");
  M.out.push(i);
- M.results.push({i,self,r,from,value});
+ M.results.push({i,self,r,from,value,tile:self?M.newTile:M.last[1]});
  delete M.rob; M.queue=[]; M.sel=-1; M.afterDraw=false;
  if(M.out.length===3||!M.w.length)return true;
  M.mode="watch";M.info=seats[i]+" 已胡 · 继续血战";

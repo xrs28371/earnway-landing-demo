@@ -429,6 +429,9 @@ function endM(j, self) {
   m.sel = -1;
   m.info = "本局结束";
   const res=game===5&&j>=0?m.results.at(-1).r:j<0?{total:0,rows:[]}:score(j,m.h[j],self);
+  return finaleMJ(m,j,self,res,()=>completeMJ(m,j,self,res))
+}
+function completeMJ(m,j,self,res){
   const {total:f,rows}=res;
   if(game===5){
     settle(-1,false,res);
@@ -486,6 +489,8 @@ function summaryPanel(){
 function choose(i){
   const forced=M.h[i].findIndex(t=>missing(i,t));
   if(forced>=0)return forced;
+  const strength=i?difficultyMJ:4;
+  if(Math.random()<[.56,.28,.11,.035,0][strength])return Math.floor(Math.random()*M.h[i].length);
   if(game===3)return longChoice(i);
   const a=M.h[i], threats=seq(M.n).filter(j=>j!==i&&(M.ready[j]||M.open[j].length>=3));
   let best=Infinity,choice=0;
@@ -512,7 +517,7 @@ function choose(i){
       if(M.chi&&!targets.some(x=>score(i,[...b,x],true).ok))value-=9;
     }
     const honor=t>=31||t===27||t===27+wind(i);
-    const cost=dist*16+risk*(dist>1?2.4:1)+shape+(honor&&count(a,t)>=2?4:0)-Math.min(10,value)+Math.random();
+    const cost=dist*16+risk*(dist>1?2.4:1)*[0,.25,.55,.82,1][strength]+shape+(honor&&count(a,t)>=2?4:0)-Math.min(10,value)+Math.random()*[13,8,4,2,.15][strength];
     if(cost<best){best=cost;choice=k}
   }
   return choice;

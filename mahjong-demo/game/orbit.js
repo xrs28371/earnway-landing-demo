@@ -64,10 +64,10 @@ function mount() {
       spring = requestAnimationFrame(step);
     };
     const large = document.createElement("button");
-    state.large = true;
+    state.large = false;
     fit();
-    root.classList.add("wide");
-    large.textContent = "改单行";
+    root.classList.remove("wide");
+    large.textContent = "双排大牌";
     large.className = "enlarge";
     large.onclick = () => {
       state.large = !state.large;

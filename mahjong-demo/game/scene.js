@@ -149,25 +149,5 @@ function victory(j, self, caption, onSettle) {
     effect("结算", null, scores.流局, onSettle);
     return;
   }
-  const tile = self ? M.newTile : M.h[j].at(-1);
-  const dragons=[31,32,33].filter(n=>faces.reduce((v,x)=>v+(x===n),0)>=3)
-  const winningIndex=self&&j===0?M.drawIndex:M.h[j].length-1
-  if(window.FxService && faces[winningIndex]===tile){
-    RoundFX.settle(faces,winningIndex);const tri=dragons.length===3
-    const fx=FxService.play({eventId:String(performance.now()),effectId:tri?"FX11":game===5&&faces.some(t=>t>=18&&t<27)?"FX06":"FX04",seed:M.serial,quality:innerWidth<600?"low":"high",reducedMotion:quietView.matches,params:tri?{dragonSlots:dragons}:{orderedTiles:faces,winningIndex,suitedIndices:faces.flatMap((t,k)=>t>=18&&t<27?[k]:[])}})
-    modal.append(document.querySelector('[data-skip29]')||document.createElement("span"))
-    modal.onclose=()=>{fx.cancel();modal.classList.remove("reveal")}
-    const owner=modal.querySelector(".settle"), round=M, generation=epoch
-    fx.finished.then(reason=>{
-      if(reason!=="cancelled" && M===round && generation===epoch &&
-         modal.open && owner && modal.contains(owner)) effect("结算",null,0,onSettle)
-    })
-    return
-  }
-  effect("胡", { faces, caption, tile, seat: j });
-  // 从第二段真正开始时计时，慢帧也给自摸留足完整时长。
-  effect(self ? "自摸" : "点炮", {
-    faces: [tile],
-    seat: self ? j : M.last[0],
-  }, scores.胡, () => effect("结算", null, scores.自摸 + 10, onSettle));
+  effect("结算",null,120,onSettle);
 }

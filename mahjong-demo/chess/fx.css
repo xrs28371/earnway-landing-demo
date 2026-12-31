@@ -1,0 +1,21 @@
+#poem{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;background:linear-gradient(#08131f,var(--sky) 38%,var(--gold) 67%,#091924);color:#fff4d9;text-align:center;font-family:STKaiti,KaiTi,"Noto Serif CJK SC",serif}
+#poem[open]{display:grid;place-items:center}
+#poem svg,#poem:before{position:absolute;inset:0;width:100%;height:100%}
+#poem svg{animation:pushIn 10s ease-out both}
+#poem:before{content:"";z-index:1;background:radial-gradient(ellipse,#080e16a8,transparent 62%,#020b1499)}
+#poem article{position:relative;z-index:2;text-shadow:0 3px 16px #000}
+#poem section{display:flex;justify-content:center;margin:5vh 0;font-size:min(15vw,19vh);line-height:1.2}
+#poem b{animation:inkHit .77s backwards;display:inline-block}
+#poem p{color:#fff4d9;font-size:min(5.6vw,5vh);letter-spacing:.16em;animation:inkHit 1.5s 1s backwards}
+#poem small{letter-spacing:.24em;color:white}
+#poem em{display:inline-block;background:#992c1e;padding:6px;border:1px solid #ffd2a2;writing-mode:vertical-rl;font-style:normal;animation:inkHit .5s 2.1s backwards}
+#poem i{position:absolute;top:105%;height:4px;width:4px;background:var(--gold);box-shadow:0 0 9px var(--gold);animation:ash linear infinite;border-radius:50%;z-index:1}
+@keyframes ash{to{transform:translate(10vw,-110vh)}}
+@keyframes pushIn{from{transform:scale(1.16)}}
+@keyframes inkHit{from{opacity:0;filter:blur(15px);transform:scale(1.6)}}
+.bolt{animation:boltFlash 2s infinite}
+@keyframes boltFlash{0%,20%,27%,50%,100%{opacity:.1}23%,31%{opacity:1}}
+.rush{stroke-dasharray:250 1200;animation:sweep 2s infinite}
+@keyframes sweep{to{stroke-dashoffset:-1450}}
+.slash{animation:inkHit .4s .3s backwards}
+@media(max-aspect-ratio:3/4){#poem svg{width:166%;left:-33%;height:65%;top:35%}#poem article{margin-top:-19vh}}

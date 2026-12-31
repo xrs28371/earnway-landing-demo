@@ -3162,6 +3162,7 @@ void ENTRY(){
     let tiles = result ? result.faces : M.h[0],
       n = tiles.length;
     const big = !result && orbitState.large && w < 700 && innerHeight > w;
+    const single = !result && !big && w < innerHeight;
     let pitch = result
       ? 0.21 + result.pitch
       : clip(0.54 + orbitState.x * 0.12, 0.47, 0.59);
@@ -3175,8 +3176,14 @@ void ENTRY(){
       : big
         ? Math.max(game===3?10.4:8.52, w/Math.min(.526*w,canvas.clientHeight*.31)*3.92)*(canvas.clientHeight>w*1.65?1.23:1.41)
         : Math.max(16.1, w/Math.min(.18*w,canvas.clientHeight*.264)*2.33) * (innerWidth<950 ? 1.52 : 1.71);
+    // Keep the rack square to the player even when the table orbits.
+    if (single) {
+      pitch = .29;
+      yaw = 0;
+      span = Math.max(game===3 ? 19.2 : 15.85, n*1.037 + 1.25);
+    }
     let zoom = result ? result.zoom : clip(orbitState.zoom, 0.91, 1.021);
-    let dist = (result ? 39 : big ? 12 : 21) / zoom;
+    let dist = single ? 42 : (result ? 39 : big ? 12 : 21) / zoom;
     camera(
       0,
       big ? 1.47 : 0.69,
@@ -3234,11 +3241,11 @@ void ENTRY(){
       }
       const lift = !result && held?.k === k;
       let sel = !result && M.sel === k;
-      const turn = result
+      const turn = result || single
         ? 0
         : -x * (big ? 0.028 : 0.013) + 0.014 * S(k * 22.3);
       if (!result) {
-        z += x * x * (big ? 0.018 : 0.009) + 0.022 * C(k * 4);
+        if (!single) z += x * x * (big ? 0.018 : 0.009) + 0.022 * C(k * 4);
         y += 0.016;
         if (big && !autoSort && M.drawn && k === n - 1) x += 0.16;
       }
@@ -3270,7 +3277,7 @@ void ENTRY(){
               ? 0.23
               : sel
                 ? -0.056
-                : 0.081 + 0.018 * C(17 * k)) +
+                : single ? .081 : 0.081 + 0.018 * C(17 * k)) +
           (1 - b) * (deal ? PI : 1.28),
         roll = 0.08 * S(PI * b) + (lift ? -0.09 : 0);
       if (!result && draw && k===M.drawIndex && M.drawn && !quietView.matches) {
@@ -3293,7 +3300,7 @@ void ENTRY(){
         true,
       );
       if (!result) {
-        const rest=sel&&!lift?{x,y:y-.365,z:z-.185,k,basis:axes(turn,.081+.018*C(17*k),0)}:null;
+        const rest=sel&&!lift?{x,y:y-.365,z:z-.185,k,basis:axes(turn,single?.081:.081+.018*C(17*k),0)}:null;
         hits.push({ x, y, z, k, basis: axes(angle, tilt, roll), rest });
       }
     });
@@ -3634,6 +3641,7 @@ void ENTRY(){
     if(lost)return;
     requestAnimationFrame(frame);
     if (document.hidden || window.loadingSet) return;
+    if (software && quietView.matches && page && M.mode === "deal") return;
     // 全屏画卷盖住牌桌时避免把软件光栅队列占满。
     if (software && document.getElementById("verse")) { dirty=true; return; }
     if(!dirty && !page && canvas.style.visibility==="hidden" && frames>=2)return;

@@ -1,3 +1,4 @@
+const supports3D=!!document.createElement('canvas').getContext('webgl2')
 const venues=[
 ['广州','西关茶楼','广东推倒胡','一番起胡',1],
 ['成都','蓉城茶院','四川血战','先定缺',5],
@@ -13,7 +14,7 @@ function select(i){
  $('#visit').hidden=false; $('#tour').textContent=i>2?"近赏窗景　↗":i===2?'近赏维港　↗':i===1?'近赏茶院　↗':'近赏茶楼　↗'
  active=i
  let [city,title,game,rule,id]=venues[i]
- document.querySelector('#view').src='room/index.html?hall='+[0,5,4,3,2,1][i]
+ if(!supports3D){$('#view').hidden=true;$('#visit').hidden=true;document.body.style.background='url(room'+(id+1)+'.webp) center/cover fixed'}else document.querySelector('#view').src='room/index.html?hall='+[0,5,4,3,2,1][i]
  $('#place').textContent='0'+(i+1)+'　／　'+city
  $('h1').textContent=title
  $('p').textContent=game+'　·　'+rule
@@ -29,7 +30,7 @@ venues.forEach(([city,title],i)=>{
 })
 select(+location.hash.slice(1) in venues?+location.hash.slice(1):0)
 onkeydown=e=>{if(e.target.matches('button,select'))return;if(e.key==='Enter')$('#go').click();if(['ArrowRight','ArrowLeft'].includes(e.key)) select((active+(e.key==='ArrowRight'?1:5))%6)}
-const canvas=$('canvas'),gl=canvas.getContext('webgl2',{alpha:true}),program=gl.createProgram()
+const canvas=$('canvas'),gl=canvas.getContext('webgl2',{alpha:true});if(gl){const program=gl.createProgram()
 function shader(type,src){
  let s=gl.createShader(type)
  gl.shaderSource(s,'#version 300 es\n'+src)
@@ -51,4 +52,4 @@ function frame(t){
  })
  gl.clear(gl.COLOR_BUFFER_BIT);gl.bufferData(gl.ARRAY_BUFFER,points,gl.DYNAMIC_DRAW);gl.drawArrays(gl.POINTS,0,active===0?18:80);setTimeout(()=>requestAnimationFrame(frame),55)
 }
-canvas.hidden=true
+}canvas.hidden=true

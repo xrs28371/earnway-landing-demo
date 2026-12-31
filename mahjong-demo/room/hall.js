@@ -1170,22 +1170,26 @@ function renderHall(){
 }
 
 let drag,zoom=1,tilt=0
-az=[.193,-.15,.072,.116,-.1,.26][id]
+// Keep the drag delta independent of the initial camera azimuth.
+const startAngle=[.193,-.15,.072,.116,-.1,.26][id]
 function draw(){
+ const portrait=innerHeight>innerWidth
+ cam.aspect=innerWidth/innerHeight
+ const angle=az+(portrait?0:startAngle)
  const d=zoom*168
  cam.near=zoom*69
- view.setPosition(d*Math.sin(az),[136,130,145,138,125,142][id]+tilt,d*Math.cos(az))
+ view.setPosition(d*Math.sin(angle),[136,130,145,138,125,142][id]+tilt,d*Math.cos(angle))
  view.lookAt(new ccm.Vec3(0,[109,114,108,112,111,110][id],0))
  cam.position.copy(view.position);cam.quaternion.copy(view.rotation)
  cam.fov=cam.aspect<1?73:[50,53,51,49,47,51][id]
- cam.setViewOffset(innerWidth,innerHeight,innerWidth>700?-innerWidth*.105:0,0,innerWidth,innerHeight)
+ cam.setViewOffset(innerWidth,innerHeight,!portrait&&innerWidth>700?-innerWidth*.105:0,0,innerWidth,innerHeight)
  if(!id||window.shot){
  cam.clearViewOffset()
- const [x,y,z,a,b,c,f]=window.shot||[[20,137,181,-29,107,0,48],[10,148,211,0,103,0,69]][+(cam.aspect<1)]
+ const [x,y,z,a,b,c,f]=window.shot||[[20,137,181,-29,107,0,48],[0,148,211,0,103,0,69]][+(cam.aspect<1)]
  cam.near=window.shot?1:zoom*65
  cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.fov=cam.aspect<.8&&window.shot?Math.min(84,f*(z<0?1.12:1.52)):f
  grade.uniforms.focal.value=cam.position.distanceTo(new T.Vector3(a,b,c))
- if(!window.shot){cam.position.x+=168*(Math.sin(az)-Math.sin(.193));cam.position.y+=tilt;cam.position.z*=zoom;cam.lookAt(a,b,c)}
+ if(!window.shot){cam.position.x+=168*(Math.sin(angle)-Math.sin(portrait?0:startAngle));cam.position.y+=tilt;cam.position.z*=zoom;cam.lookAt(a,b,c)}
  }
  cam.updateProjectionMatrix();renderHall()
 }
